@@ -1,0 +1,1 @@
+Read AGENTS.md before changing native code. The Tarle Mail Web fork is the source of feature truth. Use SwiftUI Expert Skill, Apple Design and Apple HIG Skill, as described in AGENTS.md. Never add Paymug licensing or one-click upstream replacement updates.
