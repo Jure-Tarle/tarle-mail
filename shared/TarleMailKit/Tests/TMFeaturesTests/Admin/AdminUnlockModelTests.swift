@@ -215,9 +215,18 @@ struct AdminUnlockModelTests {
 
     @Test func webOnlyActionsLinkIntoTheServersAdministration() {
         let server = URL(string: "https://mail.example.test")!
+        // The web admin pages live at the top level (src/app/(admin)/*), not under /admin/.
+        let expected: [WebOnlyAction: String] = [
+            .providerCredentials: "https://mail.example.test/domains",
+            .brandingEdit: "https://mail.example.test/branding",
+            .backupRestore: "https://mail.example.test/backups",
+            .backupDownload: "https://mail.example.test/backups",
+            .primaryTransfer: "https://mail.example.test/accounts",
+            .adminAPIKeys: "https://mail.example.test/api-keys",
+            .administration: "https://mail.example.test/admin",
+        ]
         for action in WebOnlyAction.allCases {
-            let url = action.url(server: server)
-            #expect(url.absoluteString.hasPrefix("https://mail.example.test/admin"))
+            #expect(action.url(server: server).absoluteString == expected[action])
         }
         #expect(WebOnlyAction.providerCredentials.url(server: server) != WebOnlyAction.brandingEdit.url(server: server))
         #expect(Set(WebOnlyAction.allCases.map(\.path)).count >= 5)
