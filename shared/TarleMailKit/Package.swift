@@ -21,6 +21,9 @@ let modules: [(name: String, dependencies: [Target.Dependency])] = [
     ("TMTestSupport", ["TMModel", "TMNetworking", "TMAuth", "TMJMAP", "TMServerAPI", "TMStore", "TMSync", "TMMailContent", "TMPush", "TMFeatures", "TMDesign"]),
 ]
 
+// Non-Swift helper files kept next to tests.
+let testExcludes: [String: [String]] = ["TMPush": ["make-vector.mjs"]]
+
 let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
 
 let package = Package(
@@ -34,7 +37,7 @@ let package = Package(
     targets: modules.flatMap { module -> [Target] in
         [
             .target(name: module.name, dependencies: module.dependencies, swiftSettings: strict),
-            .testTarget(name: "\(module.name)Tests", dependencies: [.target(name: module.name)], swiftSettings: strict),
+            .testTarget(name: "\(module.name)Tests", dependencies: [.target(name: module.name)], exclude: testExcludes[module.name] ?? [], swiftSettings: strict),
         ]
     },
     swiftLanguageModes: [.v6]
