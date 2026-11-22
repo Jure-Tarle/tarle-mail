@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import TMFeatures
 import TMModel
 import TMServerAPI
 
@@ -8,40 +7,40 @@ import TMServerAPI
 /// reading needs read access to it, every change needs full access (the server answers 404 otherwise).
 @MainActor
 @Observable
-final class ContactsModel {
-    enum State: Equatable {
+public final class ContactsModel {
+    public enum State: Equatable, Sendable {
         case loading
         case loaded
         case failed(LoadFailure)
     }
 
-    let session: AccountSession
-    private(set) var state: State = .loading
-    private(set) var contacts: [Contact] = []
-    private(set) var mailboxID: String?
+    public let session: AccountSession
+    public private(set) var state: State = .loading
+    public private(set) var contacts: [Contact] = []
+    public private(set) var mailboxID: String?
     private var loads = 0
 
-    init(session: AccountSession) {
+    public init(session: AccountSession) {
         self.session = session
     }
 
     /// The mailboxes whose address book the user may read, the primary one first.
-    var mailboxes: [MeProfile.Mailbox] {
+    public var mailboxes: [MeProfile.Mailbox] {
         (session.profile?.mailboxes ?? []).filter(\.permission.canRead).sorted { ($0.isPrimary ? 0 : 1, $0.address) < ($1.isPrimary ? 0 : 1, $1.address) }
     }
 
-    var currentMailbox: MeProfile.Mailbox? { mailboxes.first { $0.id == mailboxID } }
+    public var currentMailbox: MeProfile.Mailbox? { mailboxes.first { $0.id == mailboxID } }
 
     /// Whether the user may add, edit, block and delete here.
-    var canManage: Bool { currentMailbox?.permission.canManage ?? false }
+    public var canManage: Bool { currentMailbox?.permission.canManage ?? false }
 
-    func select(mailbox id: String, query: String) async {
+    public func select(mailbox id: String, query: String) async {
         mailboxID = id
         await load(query: query)
     }
 
     /// Loads the list for the current mailbox (the first one the first time). `query` filters by name or address.
-    func load(query: String = "") async {
+    public func load(query: String = "") async {
         loads += 1
         let current = loads
         if mailboxID == nil || currentMailbox == nil { mailboxID = mailboxes.first?.id }
@@ -68,14 +67,14 @@ final class ContactsModel {
         }
     }
 
-    func contact(address: String) -> Contact? {
+    public func contact(address: String) -> Contact? {
         contacts.first { $0.email.caseInsensitiveCompare(address) == .orderedSame }
     }
 
     // MARK: Changes
 
     /// Each returns why the change failed, nil when it worked.
-    func save(address: String, name: String, isNew: Bool) async -> LoadFailure? {
+    public func save(address: String, name: String, isNew: Bool) async -> LoadFailure? {
         await change { api, mailbox in
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
             return isNew
@@ -84,7 +83,7 @@ final class ContactsModel {
         }
     }
 
-    func setBlocked(_ blocked: Bool, address: String) async -> LoadFailure? {
+    public func setBlocked(_ blocked: Bool, address: String) async -> LoadFailure? {
         await change { api, mailbox in
             blocked
                 ? try await api.block(mailboxID: mailbox, address: address)
@@ -92,7 +91,7 @@ final class ContactsModel {
         }
     }
 
-    func delete(address: String) async -> LoadFailure? {
+    public func delete(address: String) async -> LoadFailure? {
         guard let mailboxID else { return .notFound }
         do {
             try await session.services.api.contacts.delete(mailboxID: mailboxID, address: address)
@@ -133,10 +132,10 @@ final class ContactsModel {
 }
 
 extension Contact {
-    var title: String {
+    public var title: String {
         let name = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return name.isEmpty ? email : name
     }
 
-    var sortKey: String { title }
+    public var sortKey: String { title }
 }

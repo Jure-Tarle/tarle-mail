@@ -66,16 +66,16 @@ private struct ReadOnlyNote: View {
 struct SignatureSettingsScreen: View {
     let session: AccountSession
     let mailbox: MailboxInfo
-    @State private var model: Loadable<MailboxSettings>
+    @State private var model: MailboxSettingsModel
 
     init(session: AccountSession, mailbox: MailboxInfo) {
         self.session = session
         self.mailbox = mailbox
-        _model = State(initialValue: Loadable { try await session.services.api.settings.mailbox(id: mailbox.id) })
+        _model = State(initialValue: MailboxSettingsModel(session: session, mailboxID: mailbox.id))
     }
 
     var body: some View {
-        LoadablePane(model: model) { settings in
+        LoadablePane(model: model.loadable) { settings in
             SignatureForm(session: session, mailbox: mailbox, settings: settings, model: model)
         }
         .navigationTitle(mailbox.name)
@@ -87,13 +87,13 @@ private struct SignatureForm: View {
     let session: AccountSession
     let mailbox: MailboxInfo
     let settings: MailboxSettings
-    let model: Loadable<MailboxSettings>
+    let model: MailboxSettingsModel
     /// Seeded once from the stored signature; the editor changes it from there.
     @State private var html: String
     @State private var saved = 0
     @Environment(\.dismiss) private var dismiss
 
-    init(session: AccountSession, mailbox: MailboxInfo, settings: MailboxSettings, model: Loadable<MailboxSettings>) {
+    init(session: AccountSession, mailbox: MailboxInfo, settings: MailboxSettings, model: MailboxSettingsModel) {
         self.session = session
         self.mailbox = mailbox
         self.settings = settings
@@ -125,18 +125,13 @@ private struct SignatureForm: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
                     Task {
-                        let value = html
-                        let ok = await model.save {
-                            try await session.services.api.settings.updateMailbox(
-                                id: mailbox.id, MailboxSettingsUpdate(signature: value.isEmpty ? .clear : .set(value)))
-                        }
-                        if ok {
+                        if await model.saveSignature(html: html) {
                             saved += 1
                             dismiss()
                         }
                     }
                 }
-                .disabled(!mailbox.canManage || !changed || model.isSaving)
+                .disabled(!mailbox.canManage || !changed || model.loadable.isSaving)
                 .accessibilityIdentifier("signature-save")
             }
         }
@@ -149,16 +144,16 @@ private struct SignatureForm: View {
 struct AutoReplySettingsScreen: View {
     let session: AccountSession
     let mailbox: MailboxInfo
-    @State private var model: Loadable<MailboxSettings>
+    @State private var model: MailboxSettingsModel
 
     init(session: AccountSession, mailbox: MailboxInfo) {
         self.session = session
         self.mailbox = mailbox
-        _model = State(initialValue: Loadable { try await session.services.api.settings.mailbox(id: mailbox.id) })
+        _model = State(initialValue: MailboxSettingsModel(session: session, mailboxID: mailbox.id))
     }
 
     var body: some View {
-        LoadablePane(model: model) { settings in
+        LoadablePane(model: model.loadable) { settings in
             AutoReplyForm(session: session, mailbox: mailbox, settings: settings, model: model)
         }
         .navigationTitle(mailbox.name)
@@ -170,14 +165,14 @@ private struct AutoReplyForm: View {
     let session: AccountSession
     let mailbox: MailboxInfo
     let settings: MailboxSettings
-    let model: Loadable<MailboxSettings>
+    let model: MailboxSettingsModel
     @State private var enabled: Bool
     @State private var subject: String
     @State private var message: String
     @State private var saved = 0
     @Environment(\.dismiss) private var dismiss
 
-    init(session: AccountSession, mailbox: MailboxInfo, settings: MailboxSettings, model: Loadable<MailboxSettings>) {
+    init(session: AccountSession, mailbox: MailboxInfo, settings: MailboxSettings, model: MailboxSettingsModel) {
         self.session = session
         self.mailbox = mailbox
         self.settings = settings
@@ -215,14 +210,13 @@ private struct AutoReplyForm: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
                     Task {
-                        let update = MailboxSettingsUpdate(autoReplyEnabled: enabled, autoReplySubject: subject, autoReplyBody: message)
-                        if await model.save({ try await session.services.api.settings.updateMailbox(id: mailbox.id, update) }) {
+                        if await model.saveAutoReply(enabled: enabled, subject: subject, message: message) {
                             saved += 1
                             dismiss()
                         }
                     }
                 }
-                .disabled(!mailbox.canManage || !changed || model.isSaving)
+                .disabled(!mailbox.canManage || !changed || model.loadable.isSaving)
                 .accessibilityIdentifier("autoreply-save")
             }
         }
@@ -235,14 +229,14 @@ private struct AutoReplyForm: View {
 struct RoutingRulesScreen: View {
     let session: AccountSession
     let mailbox: MailboxInfo
-    @State private var model: Loadable<[RoutingRule]>
+    @State private var model: RoutingRulesModel
     @State private var editor: RuleEditorTarget?
     @State private var folders: MailboxListModel
 
     init(session: AccountSession, mailbox: MailboxInfo) {
         self.session = session
         self.mailbox = mailbox
-        _model = State(initialValue: Loadable { try await session.services.api.settings.routingRules(mailboxID: mailbox.id) })
+        _model = State(initialValue: RoutingRulesModel(session: session, mailboxID: mailbox.id))
         _folders = State(initialValue: MailboxListModel(session: session))
     }
 
@@ -257,7 +251,7 @@ struct RoutingRulesScreen: View {
     var body: some View {
         Group {
             if mailbox.canManage {
-                LoadablePane(model: model) { rules in
+                LoadablePane(model: model.loadable) { rules in
                     if rules.isEmpty {
                         EmptyStateView(
                             title: "No rules", systemImage: "arrow.triangle.branch",
@@ -294,20 +288,13 @@ struct RoutingRulesScreen: View {
                 } label: {
                     Label("Add Rule", systemImage: "plus")
                 }
-                .disabled(!mailbox.canManage || model.state != .loaded)
+                .disabled(!mailbox.canManage || model.loadable.state != .loaded)
                 .accessibilityIdentifier("rule-add")
             }
         }
         .sheet(item: $editor) { target in
-            RuleEditorSheet(mailbox: mailbox, target: target, folders: folderChoices, ruleCount: model.value?.count ?? 0) { input, existing in
-                await model.save {
-                    if let existing {
-                        try await session.services.api.settings.updateRoutingRule(id: existing.id, input)
-                    } else {
-                        _ = try await session.services.api.settings.createRoutingRule(input)
-                    }
-                    return try await session.services.api.settings.routingRules(mailboxID: mailbox.id)
-                }
+            RuleEditorSheet(mailbox: mailbox, target: target, folders: folderChoices, ruleCount: model.loadable.value?.count ?? 0) { input, existing in
+                await model.save(input, replacing: existing)
             }
         }
         .task { await folders.start() }
@@ -315,12 +302,7 @@ struct RoutingRulesScreen: View {
     }
 
     private func delete(_ rule: RoutingRule) {
-        Task {
-            await model.save {
-                try await session.services.api.settings.deleteRoutingRule(id: rule.id)
-                return try await session.services.api.settings.routingRules(mailboxID: mailbox.id)
-            }
-        }
+        Task { await model.delete(rule) }
     }
 }
 

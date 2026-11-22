@@ -1,4 +1,3 @@
-import Observation
 import SwiftUI
 import TMDesign
 import TMFeatures
@@ -6,62 +5,7 @@ import TMModel
 import TMServerAPI
 import WebKit
 
-/// What the server knows about the sender of one message: SPF, DKIM and DMARC, the BIMI logo and, for sent mail,
-/// who opened it (`mail:extras`).
-@MainActor
-@Observable
-final class SenderInfoModel {
-    enum State: Equatable {
-        case loading
-        case loaded
-        case failed(LoadFailure)
-    }
-
-    let session: AccountSession
-    let messageID: String
-    private(set) var state: State = .loading
-    private(set) var authentication: MessageAuthenticationResult?
-    private(set) var logo: Data?
-    private(set) var tracking: MessageTrackingSummary?
-
-    init(session: AccountSession, messageID: String) {
-        self.session = session
-        self.messageID = messageID
-    }
-
-    func load() async {
-        state = .loading
-        let api = session.services.api.mailExtras
-        do {
-            authentication = try await api.authentication(messageID: messageID)
-        } catch {
-            state = .failed(LoadFailure(error))
-            return
-        }
-        // The logo and the opens are extras: a failure leaves them out and does not fail the sheet.
-        logo = (try? await api.bimiLogo(messageID: messageID)) ?? nil
-        tracking = (try? await api.opens(messageID: messageID)) ?? nil
-        state = .loaded
-    }
-}
-
-/// How the three checks add up, in words a person can act on.
-enum SenderVerdict {
-    case verified, partial, failed, unknown
-
-    init(_ authentication: MessageAuthentication) {
-        let results = [authentication.spf, authentication.dkim, authentication.dmarc].compactMap { $0?.status.uppercased() }
-        if results.isEmpty {
-            self = .unknown
-        } else if results.contains(where: { ["FAIL", "SOFTFAIL", "PERMERROR", "TEMPERROR"].contains($0) }) {
-            self = .failed
-        } else if results.count == 3, results.allSatisfy({ $0 == "PASS" }) {
-            self = .verified
-        } else {
-            self = .partial
-        }
-    }
-
+extension SenderVerdict {
     var title: LocalizedStringKey {
         switch self {
         case .verified: "The sender is verified"
@@ -81,10 +25,10 @@ enum SenderVerdict {
     }
 
     var tint: Color {
-        switch self {
-        case .verified: .green
-        case .partial, .unknown: TMColor.warning
-        case .failed: TMColor.danger
+        switch tone {
+        case .good: .green
+        case .caution: TMColor.warning
+        case .bad: TMColor.danger
         }
     }
 }
@@ -280,68 +224,6 @@ private struct BIMILogoView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: WKWebView, context: Context) {}
-}
-
-// MARK: Unsubscribe
-
-/// Whether a message can be unsubscribed from, and doing it (`POST /api/v1/messages/{id}/unsubscribe`).
-@MainActor
-@Observable
-final class UnsubscribeModel {
-    enum Availability: Equatable {
-        case checking
-        case unavailable
-        /// `count` is how many earlier messages of the sender "Unsubscribe and move to Trash" would move.
-        case available(sender: String, count: Int)
-    }
-
-    enum Outcome: Equatable {
-        case done(trashed: Int)
-        /// The sender wants the person to finish on its page.
-        case openPage(URL)
-        case failed(LoadFailure)
-    }
-
-    let session: AccountSession
-    let messageID: String
-    private(set) var availability: Availability = .checking
-    private(set) var isWorking = false
-
-    init(session: AccountSession, messageID: String) {
-        self.session = session
-        self.messageID = messageID
-    }
-
-    /// Asks the server without doing anything. An answer that is not "yes" hides the button: most mail has no way
-    /// to unsubscribe, and a failed check is not worth a message.
-    func check() async {
-        do {
-            let result = try await session.services.api.mailExtras.unsubscribe(messageID: messageID, previewOnly: true)
-            if result.ok, let preview = result.preview {
-                availability = .available(sender: preview.sender, count: preview.count)
-            } else {
-                availability = .unavailable
-            }
-        } catch {
-            availability = .unavailable
-        }
-    }
-
-    func unsubscribe(andTrash: Bool) async -> Outcome {
-        isWorking = true
-        defer { isWorking = false }
-        do {
-            let result = try await session.services.api.mailExtras.unsubscribe(
-                messageID: messageID, action: andTrash ? .unsubscribeAndTrash : .unsubscribe)
-            if result.method == .link, let url = result.url, url.scheme == "https" || url.scheme == "http" {
-                return .openPage(url)
-            }
-            availability = .unavailable
-            return .done(trashed: result.trashedCount ?? 0)
-        } catch {
-            return .failed(LoadFailure(error))
-        }
-    }
 }
 
 /// The extras of a message header: the sender info and, when the sender offers it, the unsubscribe button.

@@ -588,6 +588,29 @@ struct ComposerModelTests {
         #expect(try await f.store.outbox().isEmpty)
     }
 
+    @Test func scheduledSendCarriesTheFollowUpDays() async throws {
+        let f = try await fixture()
+        f.http.json("POST", "/api/v1/send", #"{"messageId":"m1","scheduled":true,"scheduledAt":"2026-12-01T08:00:00.000Z"}"#)
+        let model = await composer(f)
+        model.addRecipients("bob@example.com", to: .to)
+        await model.schedule(at: Date(timeIntervalSince1970: 1_796_000_000), followUpDays: 3)
+
+        guard case .scheduled = model.sendState else {
+            Issue.record("expected scheduled, got \(model.sendState)")
+            return
+        }
+        #expect(try jsonBody(f.http.requests("POST", "/api/v1/send").first)["followUpDays"] as? Int == 3)
+    }
+
+    @Test func scheduledSendWithoutAReminderSendsNoFollowUpDays() async throws {
+        let f = try await fixture()
+        f.http.json("POST", "/api/v1/send", #"{"messageId":"m1","scheduled":true,"scheduledAt":"2026-12-01T08:00:00.000Z"}"#)
+        let model = await composer(f)
+        model.addRecipients("bob@example.com", to: .to)
+        await model.schedule(at: Date(timeIntervalSince1970: 1_796_000_000))
+        #expect(try jsonBody(f.http.requests("POST", "/api/v1/send").first)["followUpDays"] == nil)
+    }
+
     @Test func scheduledSendNeedsTheExtrasScope() async throws {
         let f = try await Fixture.make(
             keyKind: .legacy, scopes: ["jmap"], profile: profileJSON(keyKind: "legacy", scopes: ["jmap"], sharedPermission: "send_as"))
