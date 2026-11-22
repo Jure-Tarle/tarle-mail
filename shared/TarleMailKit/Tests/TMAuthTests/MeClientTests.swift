@@ -76,7 +76,7 @@ struct MeClientTests {
 
     @Test func revokedKeyIsUnauthorized() async {
         let server = StubServer { _ in .response(status: 401) }
-        await #expect(throws: HTTPError.unauthorized) {
+        await #expect(throws: HTTPError.unauthorized(body: Data())) {
             try await MeClient(client: server.client).fetch(using: credential(for: server))
         }
     }

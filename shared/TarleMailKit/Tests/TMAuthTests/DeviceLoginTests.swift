@@ -245,7 +245,7 @@ struct SignInStorageTests {
         let credential = AccountCredential(
             key: "ep_bad", keyId: nil, keyKind: .legacy, email: "me@example.com", scopes: ["jmap"],
             sessionURL: server.url.appending(path: "jmap/session"))
-        await #expect(throws: HTTPError.unauthorized) {
+        await #expect(throws: HTTPError.unauthorized(body: jsonData(["error": "Unauthorized"]))) {
             try await AccountSignIn(client: server.client, store: spy).finish(credential)
         }
         #expect(spy.saves.isEmpty)

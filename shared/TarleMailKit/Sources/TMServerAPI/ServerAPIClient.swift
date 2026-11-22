@@ -23,15 +23,21 @@ public struct ServerAPIClient: Sendable {
     public var mailExtras: MailExtrasAPI { MailExtrasAPI(client: self) }
     public var settings: SettingsAPI { SettingsAPI(client: self) }
     public var remoteImages: RemoteImageProxy { RemoteImageProxy(baseURL: baseURL) }
+    public var contacts: ContactsAPI { ContactsAPI(client: self) }
+    public var drive: DriveAPI { DriveAPI(client: self) }
 
     // MARK: Transport
 
     /// `idempotent` defaults to the method's semantics (GET, PUT, DELETE true; POST, PATCH false).
+    /// `headers` override the defaults (`Accept: application/json`, and `Content-Type: application/json` with a body).
+    /// `maxResponseBytes` raises the transport's cap for answers that are not small JSON.
     func perform(
         _ method: HTTPMethod,
         _ path: [String],
         query: [URLQueryItem] = [],
         rawBody: Data? = nil,
+        headers extraHeaders: [String: String] = [:],
+        maxResponseBytes: Int? = nil,
         idempotent: Bool? = nil,
         admin: Bool = false
     ) async throws -> HTTPResponse {
@@ -39,10 +45,12 @@ public struct ServerAPIClient: Sendable {
         if !query.isEmpty { url.append(queryItems: query) }
         var headers = ["Accept": "application/json"]
         if rawBody != nil { headers["Content-Type"] = "application/json" }
+        headers.merge(extraHeaders) { _, new in new }
         if admin, let token = await adminToken?() { headers["X-Tarle-Admin-Token"] = token }
-        let request = HTTPRequest(
+        var request = HTTPRequest(
             method: method, url: url, headers: headers, body: rawBody, credential: credential, idempotent: idempotent
         )
+        if let maxResponseBytes { request.maxResponseBytes = maxResponseBytes }
         do {
             return try await http.send(request)
         } catch let error as HTTPError {

@@ -29,7 +29,7 @@ struct ContractMeTests {
     }
 
     @Test func unknownKeyIsUnauthorized() async throws {
-        await #expect(throws: APIError.unauthorized) {
+        await #expect(throws: APIError.unauthorized(message: "Unauthorized")) {
             try await liveClient(key: "tm_invalid_contract_key").me.profile()
         }
     }
