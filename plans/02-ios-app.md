@@ -1,127 +1,197 @@
-# I. Detaillierter Ableitungsplan für Tarle Mail auf iPhone und iPad
+# I. Bauplan Tarle Mail für iPhone und iPad
 
-## Ausgangspunkt
+**Status:** Bauplan mit agententauglichen Arbeitspaketen. Kein Code in dieser Phase. Umsetzung erst nach Gate D (`plans/04-tests-und-release.md`).
 
-Die mobile App wird **aus der fachlichen macOS-Spezifikation abgeleitet**, nicht aus deren Fensterlayout oder SwiftUI-Views. Grundlage bleiben die aktuellen Tarle-Mail-Webfunktionen. Apple HIG für iPhone und iPad hat Vorrang vor der Nachbildung von Desktop-Bedienung.
+**Bezug:** Gemeinsame Architektur und S-Pakete in `plans/03-gemeinsame-architektur.md`, Server-Erweiterungen in `plans/05-server-erweiterungen.md`, Funktionsmodell aus `plans/01-macos-app.md`.
 
-**Das bedeutet:** gleiches Konto, gleiche Mailboxen, gleiche serverseitige Daten, gleiche Rechte, gleiche zentrale Mailfunktionalität. Unterschiedlich sind Navigation, Composer, Gesten, Benachrichtigungen, Hintergrundbetrieb und Bildschirmorganisation.
+## 1. Zielbild und Ableitungsregel
 
-## Vererbte und eigene Bausteine
+Eine native iOS/iPadOS-27-App mit **demselben Funktionsumfang wie die macOS-App**: Mail mit allen Tarle-Funktionen, Drive und Administration. Kalender und Booking sind zurückgestellt.
 
-| Gleich zwischen Mac und iOS | Eigene mobile Entscheidung |
+Die App teilt mit macOS das gesamte Package `TarleMailKit` (Modelle, JMAP, Sync, Outbox, Server-APIs, Feature-Modelle). **Eigenständig** sind Navigation, Views, Gesten, Composer-Darstellung, Hintergrundbetrieb, Benachrichtigungen und Systemintegration. Mac-Views werden nicht verkleinert übernommen.
+
+| Gleich wie macOS | iOS-eigen |
 | --- | --- |
-| JMAP-Vertrag, Nachrichten und Rechte | Kompakte Navigationshierarchie |
-| Identitäten und Mailboxen | Einhandbedienung, Swipe-Aktionen |
-| Nachrichten- und Kalenderdaten | Listen, Karten, Tabs und Sheets |
-| Versandregeln und Entwürfe | Mobiler Composer, Keyboard-Handling |
-| Sicherheit und Schlüsselstrategie | Face ID/Touch ID nach Freigabe |
-| Fehlerzustände und Offline-Regeln | Hintergrundverhalten und APNs |
-| Tarle-Mail-Funktionsinventar | Files-App, Share Sheet, iOS-Systempicker |
+| Konten, Scopes, Rechte, Identitäten | Tab-Navigation, Navigation Stacks, Sheets |
+| Sync-Regeln, Outbox, Idempotenz, Konfliktregeln | Hintergrund nur im iOS-Rahmen (Push, Background Refresh) |
+| Suche (Syntax und Ergebnisse) | Suche als eigener Tab mit Tokens und Bereichen |
+| Mail-Funktionen, Drive, Administration | Swipe-Aktionen, Kontextmenüs mit Vorschau, Bearbeiten-Modus |
+| Sicherheitsregeln | Optionale Face-ID-/Touch-ID-Sperre, Dateischutz |
+| Feature-Modelle aus `TMFeatures` | Photos Picker, Files, Share Sheet, Share Extension, Dokumentenscanner |
 
-## I0. Abnahme der Mac-Vorarbeit
+## 2. Informationsarchitektur
 
-1. Funktionsmatrix, Informationsarchitektur, Zustandsmodelle und API-Liste aus dem Mac-Plan übernehmen.
-2. Für jede Mac-Funktion den wichtigsten mobilen Use Case und dessen Häufigkeit bestimmen.
-3. Jede Funktion als vollständig nativ umsetzbar, angepasst umsetzbar oder vorläufig zurückgestellt klassifizieren.
-4. Abhängigkeiten von Desktop-only APIs, großen Tabellen und Multiwindow-Funktionen markieren.
-5. Mobile Screens nicht aus den Mac-Ansichten 1:1 kopieren.
+`TabView` mit `.tabViewStyle(.sidebarAdaptable)`: auf dem iPhone eine Tab-Leiste, auf dem iPad eine einklappbare Sidebar.
 
-**Ergebnis:** Mobile Funktionsmatrix und Liste der Plattformabweichungen.
+| Tab | iPhone | iPad |
+| --- | --- | --- |
+| **Mail** | `NavigationStack`: Postfächer (Favoriten, je Postfach die Ordner, geteilte mit Rechte-Symbol) → Nachrichtenliste → Konversation | `NavigationSplitView` dreispaltig wie macOS |
+| **Drive** | Stack: Bereiche (Meine Dateien, Freigegeben, Anhänge, Papierkorb) → Ordner → Vorschau | zweispaltig: Ordner/Liste + Vorschau |
+| **Kontakte** | Liste → Detail | zweispaltig |
+| **Verwaltung** | nur bei Admin-Scope: Bereiche → Liste → Formular | zweispaltig |
+| **Suche** (`Tab(role: .search)`) | Suchfeld mit Tokens, Bereich „Dieser Ordner / Alle“ | gleich, Ergebnisse im Split |
 
-## I1. Native Informationsarchitektur
+Einstellungen liegen hinter dem Konto-Button in der Navigationsleiste der Postfachübersicht (Sheet), Konto-Wechsel ebenso. Neue E-Mail über einen festen Button unten rechts in Mail (Toolbar `bottomBar`) auf dem iPhone und in der Toolbar auf dem iPad.
 
-**Zu entwerfende Wege:**
-1. App-Start und Kontoauswahl.
-2. Navigation zwischen Mail, Kalender, Booking, Drive und gegebenenfalls Assistent.
-3. Innerhalb von Mail: Postfachübersicht, Nachrichtenliste, Conversation-Ansicht und Lesen.
-4. Öffnen einer Nachricht aus einer Push-Benachrichtigung, einem Link oder der Suche.
-5. Rücknavigation mit korrekter Beibehaltung von Filter, Scrollposition und ausgewähltem Account.
+**Deep Links** (`tarlemail://`, intern per `NavigationPath`): `account/<id>/mailbox/<id>`, `…/email/<id>`, `compose?to=`, `drive/item/<id>`. Quellen: Push, Share Extension, `mailto:`-Links (App als Mail-Handler nur, wenn iOS das für die private Installation zulässt; sonst offen), Handoff von macOS (`NSUserActivity` für geöffnete Nachricht und Entwurf).
 
-**Entscheidungsfrage:** Wird eine Tabbar für Hauptprodukte eingeführt oder eine zentrale Bereichsauswahl? Vor dem Umsetzen zwei Wireframe-Varianten vergleichen.
+**Zustandserhalt:** Ausgewählter Tab, Navigationspfad, Scrollposition der Liste und Suchanfrage überleben App-Wechsel und Neustart (`@SceneStorage`, serialisierter Pfad).
 
-**iPad:** Größere Breite soll Multi-Column-Layouts ermöglichen; iPhone bleibt in der Regel einspaltig.
+## 3. Etappen und Arbeitspakete
 
-**Abnahme:** Jede wichtige Aktion ist mit wenigen Schritten erreichbar, auch ohne Maus und Tastatur.
+Format: **Abhängig von**, **Pfade**, **Umfang**, **Akzeptanz**, **Prüfung**. App-Code unter `apps/iOS/TarleMail/`.
 
-## I2. Anmeldung und Konten
+Standardprüfungen:
+- `swift test --package-path shared/TarleMailKit`
+- `xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-iOS -destination 'platform=iOS Simulator,name=<iPhone laut xcrun simctl list>' -testPlan Unit`
+- iPad-Lauf mit einem iPad-Simulator, E2E mit `-testPlan E2E` gegen `scripts/contract-server.sh`
 
-1. Sichere Servererkennung für eigene HTTPS-Domain.
-2. Device-Login inklusive MFA oder ein JMAP-App-Passwort als explizite Alternative.
-3. Keychain, optional biometrische Sperre und nachvollziehbares Session-Verhalten.
-4. Mehrere Accounts, Domainwechsel und Absenderidentitäten.
-5. Berechtigungen geteilter Postfächer sichtbar machen.
-6. Abmelden, Schlüsselwiderruf, Cachelöschung, Neuinstallation und Gerätewechsel beschreiben.
-7. Anmeldung über Cloudflare Access nicht fälschlich für JMAP voraussetzen.
+**Startbedingung:** macOS-Etappe M3 abgeschlossen, d. h. S1–S9, S12a, B11 und S11.extras/S11.settings (B3, B4) stabil.
 
-**Abnahme:** Keine Secrets in Log, Notification oder ungeschützter lokaler Speicherung.
+### I0. Ableitung und Vorbereitung
 
-## I3. Inbox, Suche und Lesen
+| Paket | Inhalt | Akzeptanz |
+| --- | --- | --- |
+| I0.1 | Mobile Funktionsmatrix: jede macOS-Funktion aus `plans/01` mit iOS-Einstieg, Häufigkeit und Abweichung; Ergebnis als Spalte in `docs/FEATURE_PARITY.md` | Keine macOS-Funktion ohne iOS-Zuordnung oder begründete Abweichung |
+| I0.2 | iOS-Bundle-ID `<präfix>.ios`, gleiche App Group und Keychain Group wie macOS; APNs-Entitlement | Profile in Xcode gültig |
+| I0.3 | Wireframes für iPhone (klein und groß) und iPad aller Tabs in `docs/reference/ios/` | HIG-Review mit `apple-hig-skill` dokumentiert |
+| I0.4 | Testumgebung: `scripts/contract-server.sh` mit B11-Testdaten auch für iOS-E2E; Simulator erreicht `localhost:3000` direkt | E2E-Smoke-Test meldet sich mit einem B11-Konto an |
 
-1. Große, gut erfassbare Nachrichtenliste mit Absender, Betreff, Vorschau, Zeit und Lesestatus.
-2. Native Swipe-Aktionen für Archiv, Löschen, Gelesen/ungelesen und Snooze, abgestimmt auf Nutzerpräferenzen.
-3. Conversation-Ansicht mit aufklappbaren Nachrichten und deutlichen Trennungen zwischen Antworten.
-4. Safe-HTML-Darstellung und Blockade externer Bilder bis zur Freigabe.
-5. Suche als eigenständiger Zustand mit Filtern und zuletzt verwendeten Suchbegriffen.
-6. Geteilte Postfächer, Aliasrechte, Mehrfachauswahl und Batch-Aktionen.
-7. Listen-Pagination, Pull to Refresh, Offline-Indikatoren und neue Nachrichten ohne Springen des Lesefokus.
+### I1. Gerüst und App-Shell
 
-**Abnahme:** Gesten besitzen alternative sichtbare Buttons und VoiceOver-Aktionen.
+- **Abhängig von:** S1, I0
+- **Pfade:** `apps/iOS/TarleMail/App/`, `…/Shell/`, `…/Routing/`
+- **Umfang:** `@main`-App mit `WindowGroup` (mehrere Szenen auf dem iPad), `TabView` wie Abschnitt 2, Router für Deep Links, Dependency-Container aus dem Package, Zustandsansichten aus `TMDesign`, Szenenwiederherstellung.
+- **Akzeptanz:** 1. Alle Tabs erscheinen auf iPhone und iPad korrekt (Screenshot-Test). 2. Ein Deep Link öffnet den richtigen Tab und Pfad aus kaltem Start. 3. VoiceOver-Reihenfolge stimmt.
 
-## I4. Mobile Compose-Erfahrung
+### I2. Anmeldung, Konten, Sperre
 
-1. Neue Mail als native Vollbild- oder Sheet-Interaktion.
-2. An, Cc, Bcc, Absenderauswahl, Kontakte und Empfängerchips.
-3. Keyboard-verträgliche Eingabe, Formatierung, Anhänge, Entwürfe und Autosave.
-4. Antwort, Weiterleitung, Thread-Zitate und Vorlagen.
-5. Fotos/Dateien über Photos Picker und Files Picker, Teilen aus anderen Apps über systemnahe Wege.
-6. Anzeigen von Limits und Versandproblemen, Umgang mit geplanter Zustellung und Undo Send.
-7. Bei instabiler Verbindung sichere Wiederaufnahme; keine doppelte Zustellung.
+- **Abhängig von:** S4, B1
+- **I2.1 Onboarding:** gleiche Schritte und Zustände wie M2.1, als Vollbild-Flow; Passwort-AutoFill (`textContentType(.username/.password)`), Code-AutoFill (`.oneTimeCode`); Gerätename Standard „iPhone von …“ aus `UIDevice.name` (bei iOS-Einschränkung frei wählbar); Link „App-Passwort erstellen“ öffnet Safari.
+- **I2.2 Konten:** Kontoliste im Einstellungen-Sheet; Abmelden wie M2.2 (Unterschied Geräteschlüssel/App-Passwort nach S4) inklusive `DELETE /api/mobile/push`; App-Passwort-Konten ohne Tabs Drive, Kontakte, Verwaltung und ohne Extras, mit Erklärung; Neuinstallation: Keychain-Reste beim ersten Start erkennen und entweder übernehmen (wenn gültig) oder entfernen.
+- **I2.3 App-Sperre (optional):** Face ID/Touch ID beim Öffnen und nach einstellbarer Zeit im Hintergrund (`LocalAuthentication`); Schutzbild im App-Umschalter.
+- **I2.4 Rechte und Postfächer:** wie M2.3.
+- **Akzeptanz:** wie M2; zusätzlich: Ein Push nach dem Abmelden wird nicht mehr zugestellt (Server-Abmeldung belegt).
 
-**Abnahme:** Entwurf bleibt nach App-Wechsel, Unterbrechung oder Abbruch nachvollziehbar erhalten.
+### I3. Mail lesen
 
-## I5. Offline-Nutzung und Hintergrundregeln
+- **Abhängig von:** S5–S7, S9, I2, S11.extras (B3), S11.settings (B4); „In Drive speichern“ erst ab S11.drive (B6)
+- **Pfade:** `apps/iOS/TarleMail/Mail/Mailboxes/`, `…/Mail/List/`, `…/Reader/`
+- **I3.1 Postfachübersicht:** Favoriten (Alle Eingänge, Markiert, Snoozed, Geplant, Entwürfe, Gesendet), Postfächer mit Ordnern, Ungelesen-Zähler, Bearbeiten zum Ein-/Ausblenden und Umsortieren von Favoriten.
+- **I3.2 Nachrichtenliste:** große Zeilen (Absender, Betreff, Vorschau 0–3 Zeilen, Zeit, Indikatoren, Avatar/BIMI); Swipe-Aktionen führend und nachfolgend, in den Einstellungen belegbar (Standard: rechts Archiv, links Gelesen; Löschen und Snooze im Vollswipe-Menü); Kontextmenü mit Vorschau; Pull-to-Refresh; Nachladen beim Scrollen; Hinweis-Pille „Neue Nachrichten“ statt Springen; Offline-Banner.
+- **I3.3 Konversation:** aufklappbare Nachrichten, Header kompakt mit Aufklappen, HTML über `TMMailContent` und `WKWebView` (UIViewRepresentable, gleiche Schutzregeln und Navigationsregel wie M3.3, Remote-Bilder nur über den Proxy), Banner für externe Inhalte, Linkvorschau beim langen Drücken, Anhänge mit `QLPreviewController`, Teilen, „In Dateien sichern“, „In Drive speichern“; Toolbar unten: Archiv, Löschen, Verschieben, Antworten-Menü, Mehr; Wischen zur nächsten/vorherigen Konversation.
+- **Akzeptanz:** 1. Gesten haben sichtbare Alternativen und VoiceOver-Aktionen (`accessibilityActions`). 2. 10 000 Mails scrollen ohne Hänger auf dem kleinsten unterstützten iPhone. 3. Keine Netzlast für blockierte Inhalte.
 
-1. Welche Ordner und wie viele Nachrichten offline gespeichert werden, als konfigurierbare Vorgabe.
-2. Konfliktstrategie für Flags, Move, Delete und Drafts identisch zur Mac-Fachlogik.
-3. Mobile Daten und Akku schonen: Pagination, Delta-Sync, Netzwerkwechsel, Background Tasks nur im von iOS erlaubten Rahmen.
-4. Keine Zusage von dauerhaft laufender Synchronisierung im Hintergrund.
-5. Sichtbare Outbox und Fehlerbehebung für unerledigte Aktionen.
-6. Dateischutz und lokale Löschung bei Abmeldung.
+### I4. Organisieren und Suche
 
-## I6. APNs und Mitteilungen
+- **Abhängig von:** I3, S11.settings (B4)
+- **Pfade:** `apps/iOS/TarleMail/Mail/Actions/`, `…/Search/`
+- **I4.1 Bearbeiten-Modus:** Mehrfachauswahl mit Leiste (Archiv, Löschen, Verschieben, Markieren, Gelesen); Verschieben als Sheet mit Ordnerbaum; Rückgängig per Toast und Schütteln.
+- **I4.2 Ordnerverwaltung:** wie M4.2 in einem Bearbeiten-Bildschirm.
+- **I4.3 Suche:** gleicher Parser wie M4.3; Tokens über Vorschläge (`searchSuggestions`: Von, An, Hat Anhang, Ungelesen, Markiert, Zeitraum); Bereich per `searchScopes`; lokale Treffer sofort, Servertreffer nachgeladen; letzte Suchen.
+- **Akzeptanz:** wie M4.1 und M4.3; jede Aktion mit Rechteprüfung.
 
-1. Apple Developer Team, Bundle-ID, APNs-Entitlements und Permission-Dialog konzeptionell festlegen.
-2. Tarle-Mail-Endpunkt `/api/mobile/push` und vorhandene mobile Push-Regeln auf Tokenregistrierung, Gerätbindung und Widerruf prüfen.
-3. Datenschutzgerechte Payloads entwerfen: zunächst ohne Nachrichtentext auf Sperrbildschirm.
-4. Notification Deep Links zu Account, Mailbox oder Conversation spezifizieren.
-5. Keine doppelten Alerts zwischen Client-Polling und Push.
-6. Fokusmodus, Benachrichtigungskategorien, Badge-Zähler und Stummschaltung einplanen.
+### I5. Verfassen und Versand
 
-**Abnahme:** Jeder Push- und Token-Lebenszyklus ist beschrieben, auch bei Gerätewechsel und Abmeldung.
+- **Abhängig von:** S8, I3, S11.extras (B3), S11.settings (B4), S11.contacts (B5); Drive-Link erst ab S11.drive (B6)
+- **Pfade:** `apps/iOS/TarleMail/Compose/`, `apps/iOS/ShareExtension/`
+- **I5.1 Composer:** Sheet mit großem Detent auf dem iPhone (Wischen nach unten fragt bei Inhalt: Entwurf sichern/Löschen), eigenes Fenster auf dem iPad (`openWindow`); Absender, An/Cc/Bcc (Cc/Bcc eingeklappt), Empfänger-Chips mit Vervollständigung, Betreff, Rich-Text-Editor mit Formatierung über die Tastatur-Toolbar, Signatur automatisch.
+- **I5.2 Anhänge:** Photos Picker, Dateien (`fileImporter`), Kamera, Dokumentenscanner (VisionKit), Einfügen; Größenregeln wie M5.2 inklusive Drive-Link.
+- **I5.3 Entwürfe und Unterbrechung:** Autosave bei jeder Pause und beim Wechsel in den Hintergrund (`scenePhase`); Wiederherstellung nach Beenden durch das System; Konfliktregel wie M5.3.
+- **I5.4 Versand:** Rückgängig-Toast während der Verzögerung; Senden läuft weiter, wenn die App in den Hintergrund geht (`beginBackgroundTask` bis zum Abschluss der Submission, danach Outbox-Fortsetzung); Vorlagen; geplanter Versand mit Datumsauswahl.
+- **I5.5 Share Extension:** Texte, Links, Bilder und Dateien aus anderen Apps als neue E-Mail oder als Drive-Upload; schreibt einen Entwurf bzw. Upload-Auftrag in die App Group, die App übernimmt beim nächsten Start (`apps/iOS/ShareExtension/`).
+- **Akzeptanz:** 1. Entwurf überlebt App-Beenden durch das System (UI-Test mit `XCUIApplication.terminate()`). 2. Kein Doppelversand bei Netzwechsel WLAN → Mobilfunk während des Sendens. 3. Share Extension bleibt unter dem Speicherlimit von Extensions.
 
-## I7. Mobile Erweiterungen aus Tarle Mail Web
+### I6. Tarle-spezifische Mailfunktionen und Einstellungen
 
-**Kalender:** Agenda als mobiler Einstieg, Tag/Monat, Zeitzonen, Einladungen, Serientermine und Systemkalender-Berechtigungen nur bei konkretem Bedarf.
+- **Abhängig von:** S11.extras, S11.settings, S11.contacts (B3, B4, B5), I4, I5
+- **Pfade:** `apps/iOS/TarleMail/Mail/Extras/`, `…/Contacts/`, `…/Settings/`
 
-**Booking:** Buchungsarten und Verfügbarkeiten verwalten, Buchungslink über Share Sheet teilen, Gästeansicht mobil prüfen.
+| Paket | Funktion | iOS-Einstieg |
+| --- | --- | --- |
+| I6.1 | Snooze | Swipe-Aktion und Konversations-Menü, Sheet mit Vorschlägen und Datumsauswahl |
+| I6.2 | Follow-ups | Composer-Menü, Konversations-Menü; fällige Follow-ups als Abschnitt oben in Alle Eingänge |
+| I6.3 | Vorlagen | Composer-Toolbar; Verwaltung in Einstellungen |
+| I6.4 | Notizen | Abschnitt am Ende der Konversation |
+| I6.5 | Abmelden, Absenderprüfung, Spam-Score | Header-Button und Info-Sheet am Absender |
+| I6.6 | Kontakte | Tab „Kontakte“ mit Bearbeiten und Sperren |
+| I6.7 | Einstellungen (gleiche Inhalte wie M6.7, als gruppierte Formulare); Swipe-Belegung; Sicherheitsthemen als Link ins Web | Einstellungen-Sheet |
 
-**Drive:** Dateien und Ordner, Upload aus Files, Vorschau mit Quick Look, Export und Link teilen, Zustände für große Dateien und schlechte Verbindungen.
+**Akzeptanz je Paket:** wie M6; Bedienung einhändig erreichbar (primäre Aktionen in der unteren Bildschirmhälfte).
 
-**KI/MCP:** Kompakte Assistenzansicht, eindeutige Berechtigungsdialoge und Bestätigung vor externen Aktionen.
+### I7. Offline, Hintergrund und Push
 
-**Administration:** Nur nach Rechte- und Screenprüfung, für sehr komplexe Aufgaben gegebenenfalls zunächst informative Mobile-Ansicht statt riskanter Vollkonfiguration.
+- **Abhängig von:** S7, S8, S10, B10
+- **Pfade:** `apps/iOS/TarleMail/Background/`, `apps/iOS/NotificationService/`
+- **I7.1 Offline:** wie M7.1 (Offline-Testkatalog `plans/04` Q6); Outbox im Einstellungen-Sheet und als Banner bei ausstehenden Aktionen; Speichergrenzen kleiner als macOS (Standard 30 Tage oder 2 000 Mails je Ordner, einstellbar); WLAN-only für Anhänge-Vorabladen einstellbar.
+- **I7.2 Live-Updates:** EventSource nur im Vordergrund; beim Wechsel in den Hintergrund trennen.
+- **I7.3 Push:** Registrierung nach der ersten Anmeldung im sinnvollen Moment (nach dem ersten Öffnen des Eingangs, mit Vorab-Erklärung); Notification Service Extension (`apps/iOS/NotificationService/`) entschlüsselt `mf.enc` mit dem Secure-Enclave-Schlüssel aus `TMPush` und setzt Absender und Betreff; ohne Vorschau-Freigabe nur „Neue Nachricht“; Gruppierung per `thread-id` (Postfach); Aktionen Archivieren, Als gelesen, Antworten (Textantwort direkt aus der Mitteilung über die Outbox); Tippen öffnet die Konversation per Deep Link; Badge = Ungelesen in Eingängen; Token-Rotation bei jedem Start abgleichen.
+- **I7.4 Hintergrundaktualisierung:** `BGAppRefreshTask` für Delta-Sync und Outbox-Abarbeitung; keine Zusage dauerhafter Synchronisation; Push mit `content-available` stößt ebenfalls einen kurzen Sync an.
+- **Akzeptanz:** 1. Push-Testvektor wird in der Extension entschlüsselt (Unit) und auf dem Gerät angezeigt (manuell, Beleg Screenshot). 2. Keine doppelte Mitteilung bei Push plus Hintergrund-Sync. 3. Sperrbildschirm zeigt bei deaktivierter Vorschau keinen Inhalt.
 
-## I8. Apple-spezifische Qualität
+### I8. Drive
 
-1. VoiceOver, Dynamic Type, hoher Kontrast und Reduced Motion.
-2. Safe Areas, Dynamic Island und Tastatur, falls verbunden.
-3. iPhone SE beziehungsweise kleine Displayklassen, Standard- und große iPhones, iPad Split View und Rotation.
-4. Touchflächen, Fehlertoleranz von Swipe und Abbruch von Gesten.
-5. Licht/Dunkel, Lokalisierung und längere deutsche Texte.
-6. Energiebedarf, Mobilfunknutzung, Dateigrößen und Speicherverbrauch.
+- **Abhängig von:** S11.drive (B6), S12b
+- **Pfade:** `apps/iOS/TarleMail/Drive/`
+- **I8.1 Browser:** Liste und Raster umschaltbar, Sortierung, Suche, Typfilter, Speicheranzeige; Bereiche wie M8.1.
+- **I8.2 Aktionen:** Kontextmenü und Swipe: Umbenennen, Verschieben (Ordner-Sheet), Teilen, Papierkorb, Wiederherstellen, endgültig löschen; Bearbeiten-Modus für Mehrfachauswahl.
+- **I8.3 Upload und Download:** aus Dateien, Fotos, Kamera und Share Extension; 64-MiB-Teile als Hintergrund-Uploads (`URLSession` mit Background-Konfiguration), Fortsetzen nach App-Beenden; Download in den App-Cache mit „In Dateien sichern“ und Share Sheet; Hinweis bei Mobilfunk für große Dateien.
+- **I8.4 Vorschau und Freigaben:** `QLPreviewController`; Freigabe an Nutzer, öffentlicher Link mit Teilen-Sheet und Hinweis „ohne Ablaufdatum“.
+- **Optional später (I10):** File Provider Extension, damit Drive direkt in der Dateien-App erscheint.
+- **Akzeptanz:** 1. Upload 1 GiB läuft im Hintergrund weiter und schließt ab. 2. Rechte steuern Aktionen korrekt. 3. Quota-Fehler verständlich.
 
-## I9. Mobile Freigabegate
+### I9. Administration
 
-Vor dem späteren Codieren müssen vorliegen: Screenflows für iPhone und iPad, eindeutig gemappte Mac-Funktionen, API-Verträge, Auth-Scopes, Offline- und Push-Spezifikation, Accessibility- und Testfälle sowie eine Liste bewusst unterschiedlicher Plattforminteraktionen.
+- **Abhängig von:** S11.admin.* (B2, B7, B8, B9), S12c
+- **Pfade:** `apps/iOS/TarleMail/Admin/`
+- **Umfang:** Entsperren mit Passwort und TOTP-Code (Admin-Token, B2) wie M9, zusätzlich optional mit Face ID vor dem Code-Sheet; gleiche Funktionen wie M9.1–M9.4, mobil aufbereitet: Listen mit Suche und Filtern, Detail als gruppiertes Formular, Anlegen als Sheet, Step-up als kompaktes Code-Sheet, Diagramme mit Swift Charts in voller Breite, Audit-Log als Liste mit Filter-Sheet. Destruktive Aktionen mit Bestätigungsdialog, der den Objektnamen nennt. Web-only-Punkte wie M9 als Link.
+- **Akzeptanz:** wie M9; zusätzlich: alle Formulare mit Dynamic Type bis AX5 bedienbar.
 
-**Nicht in dieser Phase:** Swift-Dateien, SwiftUI-Ansichten, Xcode-Projekte, Tests oder installierbare Apps.
+### I10. Systemintegration (optional, nach I1–I9)
+
+| Paket | Inhalt |
+| --- | --- |
+| I10.1 | Handoff zwischen Mac und iPhone für geöffnete Nachricht und Entwurf |
+| I10.2 | App Intents: „Neue E-Mail an …“, „Ungelesene anzeigen“, Kurzbefehle-Unterstützung |
+| I10.3 | Widget „Ungelesen“ und Steuerelement „Neue E-Mail“ |
+| I10.4 | File Provider Extension für Drive |
+
+### I11. Qualität und private Installation
+
+- **Pfade:** `docs/qa/ios/` (Prüfprotokolle), Korrekturen in den jeweiligen App-Ordnern
+- **I11.1 Gerätematrix:** kleinstes und größtes unterstütztes iPhone, ein iPad mit Split View und Stage Manager, Hoch- und Querformat, Hardware-Tastatur am iPad (Kurzbefehle wie macOS über `keyboardShortcut`).
+- **I11.2 Barrierefreiheit:** VoiceOver, Dynamic Type bis AX5, Kontrast, Reduced Motion, Touch-Ziele ≥ 44 pt, Gesten-Alternativen.
+- **I11.3 Lokalisierung:** Deutsch und Englisch, lange deutsche Texte geprüft.
+- **I11.4 Energie und Daten:** Hintergrundaufwand und Mobilfunknutzung mit Instruments (Energy Log) gemessen, dokumentiert in `docs/perf/ios.md`.
+- **I11.5 Installation:** Build über Xcode auf eigene Geräte mit dem eigenen Team (bezahlte Mitgliedschaft: Profil 1 Jahr gültig, Push möglich; kostenloses Team: 7 Tage, kein Push); Testflight ist optional und nicht vorausgesetzt.
+- **Akzeptanz:** Release-Checkliste iOS/iPadOS in `plans/04` (Q7) vollständig mit Belegen.
+
+## 4. Reihenfolge und Parallelität
+
+```text
+(macOS M3 fertig) → I0 → I1 → I2 → I3 → I4 ─┬─ I5 → I6 → I7 → I11
+                                              ├─ I8   (B6, S12b)
+                                              └─ I9   (B2, B7–B9, S12c)
+I10 optional nach I9
+```
+
+I8 und I9 berühren getrennte Ordner (`…/Drive/`, `…/Admin/`) und können parallel zu I5–I7 laufen. Änderungen an `TarleMailKit`, die iOS braucht, werden als eigenes S-Paket geschnitten und vor dem iOS-Paket gemergt, damit macOS nicht bricht.
+
+## 5. Bewusste Plattformunterschiede
+
+| Thema | macOS | iOS/iPadOS | Grund |
+| --- | --- | --- | --- |
+| Live-Updates | EventSource dauerhaft | nur Vordergrund, sonst Push und Background Refresh | iOS-Hintergrundregeln |
+| Composer | eigenes Fenster | Sheet (iPhone), Fenster (iPad) | Bildschirmgröße |
+| Mehrfachauswahl | ⌘/⇧-Klick | Bearbeiten-Modus, Zwei-Finger-Wischen | Eingabemethode |
+| Kürzel | Menü und optional Web-Einzeltasten | nur mit Hardware-Tastatur | Eingabemethode |
+| Offline-Standardgrenze | 90 Tage / 5 000 je Ordner | 30 Tage / 2 000 je Ordner | Speicher und Datenvolumen |
+| App-Sperre | keine (Mac-Sperre genügt) | optional Face ID/Touch ID | Mobile Nutzung |
+| Drive in Systemdateien | Drag & Drop mit Finder | Dateien-App über Export, später File Provider | Plattformmittel |
+
+## 6. Definition of Done der iOS-App
+
+1. Alle Pakete I0–I9 und I11 mit Belegen abgeschlossen.
+2. Feature-Matrix: jede Zeile für iOS „umgesetzt“ oder begründet „Web-only“/„zurückgestellt“.
+3. Kein Paymug-, Aktivierungs- oder Updater-Code.
+4. E2E-Testplan grün auf iPhone- und iPad-Simulator; manueller Push- und Hintergrundtest auf einem echten iPhone.

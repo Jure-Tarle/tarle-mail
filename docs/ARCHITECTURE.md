@@ -49,12 +49,6 @@ Die JMAP-Session meldet Mail, Submission und Core. Die JMAP-Schnittstelle implem
 
 Das Tarle-Mail-JMAP-Modell hat Hauptpostfächer und Unterordner, etwa `<mailbox-id>~inbox` und `<mailbox-id>~drafts`. Geteilte Postfächer unterliegen Rechteprüfungen. Antworten, Entwürfe und Submission müssen an die echte API angepasst werden.
 
-## Noch offene Architekturentscheidungen
+## Entscheidungsstand
 
-- Gemeinsamer Swift-Transport oder zusätzliche Bibliothek: Auswahl erst nach prototypischer Prüfung.
-- Lokale Persistenz, Verschlüsselung, Migrations- und Konfliktstrategie: vor Offline-Milestone spezifizieren.
-- Deployment Targets und Apple-SDK-Versionen vor Projektstart mit verfügbarer Xcode-Version abgleichen.
-- REST-Authentifizierung für jeden erweiterten Bereich anhand der verfügbaren Scope-Modelle prüfen.
-- APNs-Registrierung, Entzug, Entitlements und Push-Routing gesondert konzipieren.
-
-Die technische Architektur gilt erst als freigegeben, wenn alle Blocker in `plans/03-gemeinsame-architektur.md` entschieden sind.
+Die zuvor offenen Architekturentscheidungen (Transport, Persistenz, Deployment Targets, REST-Authentifizierung, APNs) sind am 22.11.2026 in `plans/03-gemeinsame-architektur.md` (Abschnitt 1) und `plans/05-server-erweiterungen.md` entschieden. Verbleibende offene Punkte stehen dort jeweils im letzten Abschnitt.

@@ -14,10 +14,20 @@ Dieses private Repository dokumentiert den geplanten Aufbau von zwei **echten na
 ## Pläne, in Umsetzungsreihenfolge
 
 1. [Bestandsaufnahme und gemeinsame Produktdefinition](plans/00-bestandsaufnahme-und-grundlagen.md)
-2. [Native macOS-App, vollständiger Etappenplan](plans/01-macos-app.md)
-3. [Native iOS-App als Ableitung, vollständiger Etappenplan](plans/02-ios-app.md)
-4. [Gemeinsame Komponenten und API-Integration](plans/03-gemeinsame-architektur.md)
+2. [Bauplan macOS-App](plans/01-macos-app.md)
+3. [Bauplan iOS- und iPadOS-App](plans/02-ios-app.md)
+4. [Gemeinsame Architektur, Projektaufbau und Shared-Pakete](plans/03-gemeinsame-architektur.md)
 5. [Qualitätssicherung und Release-Abnahme](plans/04-tests-und-release.md)
+6. [Server-Erweiterungen im Web-Repo](plans/05-server-erweiterungen.md)
+
+Umsetzungsreihenfolge:
+
+1. Grundlagen: S0–S9 und S12a (gemeinsam), B0, B1, B11, B3, B4 (Server), S11.me (nur `GET /api/v1/me`; Admin-Token folgt mit B2), S11.extras, S11.settings.
+2. macOS-Kern: M0–M4.
+3. Parallel: macOS M5–M9, iOS I0–I9, Server B2, B5–B10 mit den zugehörigen S10, S11.* und S12b/S12c.
+4. Abnahme: M11, I11 nach `plans/04` Q7.
+
+**Entscheidungen vom 22.11.2026:** macOS 27 und iOS 27 als Mindestversion, nur private Verteilung, Server wird um schlüsselauthentifizierte `/api/v1`-Routen erweitert (Cloudflare Access ist aktiv), Drive und Nutzerverwaltung gehören zum Umfang, Kalender und Booking sind zurückgestellt.
 
 ## Hintergrunddokumentation
 
