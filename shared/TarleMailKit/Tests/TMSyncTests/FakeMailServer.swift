@@ -8,7 +8,7 @@ import TMNetworking
 /// An in-memory Tarle Mail server behind the ``MailService`` seam. It models what the sync and the outbox rely on:
 /// a change log with one sequence for all types (`s<seq>`), threads derived from emails, mailbox counts, drafts that
 /// only live in Drafts, a submission that deletes its draft and files a new message in Sent, and a JSON draft
-/// create that keeps no client Message-ID (unless `recordsClientMessageId` is set).
+/// create that stores the client's Message-ID and keeps it on the sent copy, as the server does.
 final class FakeMailServer: MailService, Sendable {
     enum Kind: String, Sendable { case mailbox, email, thread }
     enum Op: Sendable { case created, updated, destroyed }
@@ -43,7 +43,6 @@ final class FakeMailServer: MailService, Sendable {
         var identities: [Identity] = []
         var log: [Change] = []
         var readOnlyMailboxes: Set<String> = []
-        var recordsClientMessageId = false
         var clientMessageIds: [String: String] = [:]
         var submissions: [Submission] = []
         var nextId = 1
@@ -85,7 +84,6 @@ final class FakeMailServer: MailService, Sendable {
         }
     }
 
-    func setRecordsClientMessageId(_ value: Bool) { data.withLock { $0.recordsClientMessageId = value } }
 
     func inject(_ fault: Fault, into operation: String) {
         data.withLock { $0.faults[operation, default: []].append(fault) }
@@ -403,7 +401,7 @@ final class FakeMailServer: MailService, Sendable {
                 preview: draft.textBody ?? ""
             )
             Self.write(&data, email)
-            if data.recordsClientMessageId { data.clientMessageIds[id] = messageId }
+            data.clientMessageIds[id] = messageId
             for old in destroying where data.emails[old]?.keywords.contains(.draft) == true {
                 Self.remove(&data, old)
             }
@@ -428,6 +426,7 @@ final class FakeMailServer: MailService, Sendable {
             sent.keywords = [.seen]
             sent.mailboxIds = [MailboxRef.role(mailboxId: identityId.mailboxId, role: .sent).encoded]
             Self.write(&data, sent)
+            data.clientMessageIds[sentId] = data.clientMessageIds[emailId]
             data.submissions.append(Submission(id: sentId, identityId: identityId, draftEmailId: emailId, sentEmailId: sentId))
             return .created(id: sentId)
         }

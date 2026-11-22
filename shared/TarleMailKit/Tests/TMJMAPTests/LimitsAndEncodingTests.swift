@@ -305,7 +305,7 @@ private extension JSONValue {
         let draft = EmailDraft(
             mailbox: .role(mailboxId: "mb1", role: .drafts), from: EmailAddress(name: "Jure", email: "jure@example.com"),
             to: [EmailAddress(email: "anna@example.org")], subject: "Hi", textBody: "Hello", htmlBody: "<p>Hello</p>",
-            inReplyTo: ["a@x"], references: ["r@x", "a@x"],
+            inReplyTo: ["a@x"], references: ["r@x", "a@x"], messageId: "m1@tarle.test",
             attachments: [.init(blobId: BlobRef(kind: .upload, id: "u1"), name: "a.pdf", type: "application/pdf")]
         )
         let set = EmailSet(
@@ -319,6 +319,7 @@ private extension JSONValue {
                     "mailboxIds": ["mb1~drafts": true], "keywords": ["$draft": true],
                     "from": [["name": "Jure", "email": "jure@example.com"]], "to": [["email": "anna@example.org"]],
                     "subject": "Hi", "inReplyTo": ["a@x"], "references": ["r@x", "a@x"],
+                    "messageId": ["m1@tarle.test"],
                     "bodyValues": ["1": ["value": "Hello"], "2": ["value": "<p>Hello</p>"]],
                     "textBody": [["partId": "1", "type": "text/plain"]],
                     "htmlBody": [["partId": "2", "type": "text/html"]],
@@ -329,6 +330,11 @@ private extension JSONValue {
             "destroy": ["m2"],
         ]
         #expect(set.arguments() == expected)
+    }
+
+    @Test func draftWithoutMessageIdOmitsTheProperty() throws {
+        let draft = EmailDraft(mailbox: .role(mailboxId: "mb1", role: .drafts), from: EmailAddress(email: "a@example.com"))
+        #expect(draft.json["messageId"] == nil)
     }
 
     @Test func emailSubmissionSetEncodesOnSuccessUpdateEmail() throws {
