@@ -1,0 +1,270 @@
+import Foundation
+import Observation
+import TMMailContent
+import TMModel
+import TMNetworking
+import TMServerAPI
+import TMStore
+import TMSync
+
+/// When opening a message marks it read (plans/01 M3.3: immediately, after a time, never).
+public enum MarkReadPolicy: Equatable, Sendable {
+    case immediately
+    case after(Duration)
+    case never
+}
+
+/// What happens to the remote content (images) of the open message.
+public enum RemoteContentDecision: Equatable, Sendable {
+    /// The message references nothing remote.
+    case notNeeded
+    /// Blocked; the banner offers "load once" and "always for this sender".
+    case blocked
+    case allowedOnce
+    /// The user allowed this sender, or the account setting allows it for new senders.
+    case allowedForSender
+    /// The account setting allows remote content for everybody.
+    case allowedAlways
+}
+
+public enum ReaderError: Error, Equatable, Sendable {
+    /// Only http(s) image URLs go to the proxy.
+    case unsupportedImageURL
+    /// The proxy answered with something that is not an image.
+    case notAnImage(mimeType: String?)
+}
+
+/// Loads and renders one message: the body from the cache or the server, sanitized HTML from `TMMailContent` rendered
+/// off the main actor, the remote content decision, the image proxy loader and the mark-as-read policy.
+@MainActor
+@Observable
+public final class ReaderModel {
+    public enum State: Equatable {
+        case idle
+        case loading
+        case loaded
+        /// Offline without a cached body, 404, 403 or another failure.
+        case failed(LoadFailure)
+    }
+
+    /// Largest proxied image the loader returns.
+    public static let maxImageBytes = 10 * 1024 * 1024
+
+    public let session: AccountSession
+    public var markReadPolicy: MarkReadPolicy
+    public let linkPolicy: LinkPolicy
+    public private(set) var state: State = .idle
+    public private(set) var emailId: String?
+    public private(set) var detail: EmailDetail?
+    public private(set) var rendered: RenderedMail?
+    public private(set) var remoteDecision: RemoteContentDecision = .notNeeded
+    /// Why saving "always for this sender" failed.
+    public private(set) var settingsFailure: LoadFailure?
+    public private(set) var isMarkedRead = false
+
+    private let sleep: @Sendable (Duration) async throws -> Void
+    private var generation = 0
+    private var markReadTask: Task<Void, Never>?
+
+    public init(
+        session: AccountSession, markReadPolicy: MarkReadPolicy = .after(.seconds(1)),
+        linkPolicy: LinkPolicy = LinkPolicy(allowsCalls: false),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.session = session
+        self.markReadPolicy = markReadPolicy
+        self.linkPolicy = linkPolicy
+        self.sleep = sleep
+    }
+
+    // MARK: Opening
+
+    public func open(emailId: String) async {
+        close()
+        generation += 1
+        let current = generation
+        self.emailId = emailId
+        state = .loading
+        let store = session.services.store
+        do {
+            let summary = try await store.email(id: emailId)
+            let loaded: EmailDetail
+            if let summary, let body = try? await store.body(emailId: emailId) {
+                loaded = EmailDetail(
+                    summary: summary, cc: body.cc, textBody: body.text, htmlBody: body.html, attachments: body.attachments)
+            } else {
+                loaded = try await session.services.backend.detail(emailId: emailId)
+                if summary != nil { try? await store.storeBody(Self.body(of: loaded)) }
+            }
+            guard current == generation else { return }
+            detail = loaded
+            await render(allowRemote: false, generation: current)
+            guard current == generation else { return }
+            state = .loaded
+            await decideRemoteContent(generation: current)
+            await scheduleMarkRead(summary: loaded.summary, generation: current)
+        } catch {
+            guard current == generation else { return }
+            state = .failed(LoadFailure(error))
+        }
+    }
+
+    /// Cancels pending work (the mark-as-read timer) and forgets the message.
+    public func close() {
+        generation += 1
+        markReadTask?.cancel()
+        markReadTask = nil
+        emailId = nil
+        detail = nil
+        rendered = nil
+        remoteDecision = .notNeeded
+        settingsFailure = nil
+        isMarkedRead = false
+        state = .idle
+    }
+
+    private static func body(of detail: EmailDetail) -> EmailBody {
+        EmailBody(
+            emailId: detail.id, text: detail.textBody, html: detail.htmlBody, cc: detail.cc, attachments: detail.attachments,
+            fetchedAt: Date())
+    }
+
+    /// The detail with `Message-ID`, `In-Reply-To` and `References`, which a cached body does not have. For replies.
+    public func completeDetail() async throws -> EmailDetail {
+        guard let detail else { throw LoadFailure.notFound }
+        guard detail.messageId.isEmpty else { return detail }
+        return try await session.services.backend.detail(emailId: detail.id)
+    }
+
+    // MARK: Rendering and remote content
+
+    private func render(allowRemote: Bool, generation current: Int) async {
+        guard let detail else { return }
+        let api = session.services.api
+        let proxy = RemoteProxy(origin: api.baseURL, rewrite: api.remoteImages.rewrite)
+        let options = RenderOptions(allowRemote: allowRemote, proxy: proxy)
+        let result = await Task.detached(priority: .userInitiated) { MailRenderer.render(detail, options: options) }.value
+        guard current == generation else { return }
+        rendered = result
+    }
+
+    /// The account's remote-content setting (`settings` scope) decides; without it everything stays blocked until the
+    /// user allows it once.
+    private func decideRemoteContent(generation current: Int) async {
+        guard let rendered, rendered.hasRemoteContent else {
+            remoteDecision = .notNeeded
+            return
+        }
+        remoteDecision = rendered.remoteContentLoaded ? .allowedOnce : .blocked
+        guard session.features.settings, let sender = senderAddress else { return }
+        guard let setting = try? await session.services.api.settings.remoteContent(sender: sender), current == generation else { return }
+        let decision: RemoteContentDecision? = switch setting.mode {
+        case .allow: .allowedAlways
+        case .newSender: setting.senderAllowed == true ? .allowedForSender : nil
+        case .ask: nil
+        }
+        if let decision {
+            await render(allowRemote: true, generation: current)
+            guard current == generation else { return }
+            remoteDecision = decision
+        }
+    }
+
+    private var senderAddress: String? {
+        detail?.summary.from.first?.email.lowercased()
+    }
+
+    /// "Load once": this message only, through the image proxy.
+    public func allowRemoteContentOnce() async {
+        guard remoteDecision == .blocked else { return }
+        await render(allowRemote: true, generation: generation)
+        remoteDecision = .allowedOnce
+    }
+
+    /// "Always for this sender": saved on the server (`settings` scope), then loaded.
+    public func alwaysAllowRemoteContentFromSender() async {
+        guard remoteDecision == .blocked, let sender = senderAddress else { return }
+        guard session.features.settings else {
+            settingsFailure = .forbidden
+            return
+        }
+        do {
+            try await session.services.api.settings.allowRemoteContent(from: sender)
+            settingsFailure = nil
+            await render(allowRemote: true, generation: generation)
+            remoteDecision = .allowedForSender
+        } catch {
+            settingsFailure = LoadFailure(error)
+        }
+    }
+
+    // MARK: Image proxy
+
+    /// Loads an image through the server's proxy with the account's key, for a `WKURLSchemeHandler`: the web view
+    /// cannot send the bearer header itself. `url` is the remote image URL or the proxy URL the renderer produced; the
+    /// key only ever goes to the account's server, never to the remote host.
+    public func loadProxiedImage(url: URL) async throws -> (Data, String) {
+        let api = session.services.api
+        let proxied: URL
+        if Self.isProxyURL(url, of: api.baseURL) {
+            proxied = url
+        } else if let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host() != nil {
+            proxied = api.remoteImages.proxiedURL(for: url)
+        } else {
+            throw ReaderError.unsupportedImageURL
+        }
+        let request = HTTPRequest(
+            url: proxied, headers: ["Accept": "image/*"], credential: session.credential.bearer,
+            maxResponseBytes: Self.maxImageBytes)
+        let response: HTTPResponse
+        do {
+            response = try await session.services.http.send(request)
+        } catch let error as HTTPError {
+            throw LoadFailure(error)
+        }
+        let mime = response.header("content-type")?.split(separator: ";").first
+            .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+        guard let mime, mime.hasPrefix("image/") else { throw ReaderError.notAnImage(mimeType: mime) }
+        return (response.body, mime)
+    }
+
+    private static func isProxyURL(_ url: URL, of base: URL) -> Bool {
+        url.scheme?.lowercased() == base.scheme?.lowercased() && url.host()?.lowercased() == base.host()?.lowercased()
+            && url.port == base.port && url.path == "/api/v1/remote-images"
+    }
+
+    // MARK: Links
+
+    /// What a navigation in the mail view may do (`TMMailContent.LinkPolicy`): open externally after showing the
+    /// real target, compose, confirm a call, or nothing.
+    public func decide(link: URL) -> LinkDecision {
+        linkPolicy.decide(url: link)
+    }
+
+    // MARK: Mark as read
+
+    private func scheduleMarkRead(summary: EmailSummary, generation current: Int) async {
+        guard summary.isUnread, markReadPolicy != .never else { return }
+        let mailboxId = summary.mailboxIds.sorted().first
+        let record = try? await session.services.store.mailboxes().first { $0.id == mailboxId }
+        let capabilities = mailboxId.map { session.services.capabilities(of: record, id: $0) } ?? .none
+        guard capabilities.canMarkRead, current == generation else { return }
+        let id = summary.id
+        let policy = markReadPolicy
+        markReadTask = Task { [weak self, sleep] in
+            if case .after(let delay) = policy {
+                do { try await sleep(delay) } catch { return }
+            }
+            guard let self, self.generation == current else { return }
+            _ = try? await self.session.services.outbox.setKeywords(emailId: id, add: [.seen])
+            guard self.generation == current else { return }
+            self.isMarkedRead = true
+            self.session.notifyChanged()
+        }
+    }
+
+    /// Waits for the mark-as-read timer, for callers that need the result (tests, shortcuts).
+    public func waitForMarkRead() async {
+        await markReadTask?.value
+    }
+}

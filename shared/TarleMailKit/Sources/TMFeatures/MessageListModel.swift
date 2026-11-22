@@ -1,0 +1,388 @@
+import Foundation
+import Observation
+import TMModel
+import TMServerAPI
+import TMStore
+import TMSync
+
+/// An action on messages of the list (plans/01 M4.1).
+public enum MailAction: Hashable, Sendable {
+    case archive
+    /// From Trash and Drafts the message is destroyed; ``MessageListModel/deleteIsPermanent(ids:)`` tells.
+    case delete
+    case markSpam
+    case notSpam
+    /// A JMAP mailbox id of the same Tarle Mail mailbox.
+    case move(to: String)
+    case setFlagged(Bool)
+    case setRead(Bool)
+}
+
+public enum DisabledReason: Equatable, Sendable {
+    case nothingSelected
+    /// The user's permission on the mailbox does not allow it (for example `read_only`).
+    case noPermission(MailboxPermission?)
+    /// Rows of the server-side lists (snoozed, scheduled) take no cache actions.
+    case notAvailableHere
+    /// Nothing to do: already archived, already in Spam, already in that mailbox.
+    case alreadyDone
+    /// Messages cannot move to another Tarle Mail mailbox.
+    case otherMailbox
+}
+
+public enum ActionAvailability: Equatable, Sendable {
+    case enabled
+    case disabled(DisabledReason)
+
+    public var isEnabled: Bool { self == .enabled }
+}
+
+/// A queued action the server refused (its change was rolled back) or that could not be queued.
+public struct ActionError: Equatable, Identifiable, Sendable {
+    public var id = UUID()
+    public var kind: OutboxKind?
+    public var emailIds: [String]
+    public var message: String
+    /// 403: the account may not do this.
+    public var isForbidden: Bool
+}
+
+/// One row of a message list with what the user may do to it.
+public struct MessageRow: Identifiable, Equatable, Sendable {
+    public var email: EmailSummary
+    /// JMAP mailbox the message is in, nil for rows from the server-side lists.
+    public var mailboxId: String?
+    public var capabilities: MailboxCapabilities
+    public var isServerBacked: Bool
+
+    public var id: String { email.id }
+    public var isUnread: Bool { email.isUnread }
+    public var isFlagged: Bool { email.isFlagged }
+}
+
+/// The messages of one mailbox or unified view, newest first, with selection, paging and actions.
+@MainActor
+@Observable
+public final class MessageListModel {
+    public enum State: Equatable {
+        case loading
+        case loaded
+        case empty
+        /// Offline with nothing cached, 401, 403 (for example a key without `mail:extras`) or another failure.
+        case failed(LoadFailure)
+    }
+
+    public let session: AccountSession
+    public let selection: MailSelection
+    public let pageSize: Int
+    public private(set) var state: State = .loading
+    public private(set) var rows: [MessageRow] = []
+    /// Ids of the selected rows; survives reloads for rows that are still listed.
+    public var selectedIDs: Set<String> = []
+    public private(set) var hasMore = true
+    public private(set) var isLoadingOlder = false
+    public private(set) var olderFailure: LoadFailure?
+    /// Messages that arrived while the list is held (see ``holdsNewMail``); ``showNewMail()`` lists them.
+    public private(set) var newMailCount = 0
+    /// The view sets this while the user is away from the top. Arrivals are also held while rows are selected, so the
+    /// list never moves under the selection.
+    public var holdsNewMail = false
+    public private(set) var lastError: ActionError?
+
+    public var isOffline: Bool { session.syncStatus == .offline }
+
+    private var sources: [String]?
+    private var mailboxes: [Mailbox] = []
+    private var limit: Int
+    private var heldIDs: Set<String> = []
+    private var revealHeld = false
+    private var serverExhausted = false
+    private var hasMoreLocal = false
+    private var changesTask: Task<Void, Never>?
+    private var eventsTask: Task<Void, Never>?
+
+    public init(session: AccountSession, selection: MailSelection, pageSize: Int = 100) {
+        self.session = session
+        self.selection = selection
+        self.pageSize = pageSize
+        limit = pageSize
+    }
+
+    // MARK: Lifecycle
+
+    /// Loads the first page and follows sync results and outbox failures until ``stop()``.
+    public func start() async {
+        guard changesTask == nil else { return }
+        let changes = session.changes()
+        let events = await session.services.outbox.events()
+        changesTask = Task { [weak self] in
+            for await _ in changes {
+                await self?.reload()
+            }
+        }
+        eventsTask = Task { [weak self] in
+            for await event in events {
+                if case .failed(let failure) = event {
+                    await self?.handle(failure)
+                }
+            }
+        }
+        if case .mailbox(let id) = selection {
+            await session.services.engine.setVisibleMailbox(id)
+        }
+        await reload()
+    }
+
+    public func stop() {
+        changesTask?.cancel()
+        eventsTask?.cancel()
+        changesTask = nil
+        eventsTask = nil
+    }
+
+    public func dismissError() {
+        lastError = nil
+    }
+
+    /// The outbox has rolled the change back by now; the list shows the server's version again.
+    private func handle(_ failure: OutboxFailure) async {
+        guard !failure.emailIds.isEmpty else { return }
+        lastError = ActionError(
+            kind: failure.kind, emailIds: failure.emailIds, message: failure.reason, isForbidden: failure.isForbidden)
+        await reload()
+    }
+
+    // MARK: Loading
+
+    /// Reads the cache again, keeping as many rows as are listed now. Selection and position stay: newer arrivals are
+    /// held back while rows are selected or ``holdsNewMail`` is set.
+    public func reload() async {
+        do {
+            if let failure = unavailable { return fail(failure) }
+            mailboxes = try await session.services.store.mailboxes()
+            let fetched: [EmailSummary]
+            if let server = serverView {
+                fetched = try await loadServerPage(server, offset: 0, count: max(limit, rows.count))
+            } else {
+                sources = MessageFeed.sources(for: selection, mailboxes: mailboxes)
+                let feed = MessageFeed(store: session.services.store)
+                let page = try await feed.page(
+                    sources: sources ?? [], keyword: selection == .flagged ? .flagged : nil, after: nil, limit: limit + 1)
+                hasMoreLocal = page.count > limit
+                fetched = Array(page.prefix(limit))
+            }
+            apply(fetched)
+        } catch {
+            fail(LoadFailure(error))
+        }
+    }
+
+    private func apply(_ fetched: [EmailSummary]) {
+        let shown = Set(rows.map(\.id))
+        let top = rows.first?.email.receivedAt
+        let holding = !rows.isEmpty && !revealHeld && (holdsNewMail || !selectedIDs.isEmpty)
+        revealHeld = false
+        if holding, let top {
+            let arrived = fetched.filter { !shown.contains($0.id) && $0.receivedAt >= top }.map(\.id)
+            heldIDs.formUnion(arrived)
+            heldIDs.formIntersection(fetched.map(\.id))
+        } else {
+            heldIDs = []
+        }
+        let visible = fetched.filter { !heldIDs.contains($0.id) }
+        rows = visible.map(row(for:))
+        selectedIDs.formIntersection(visible.map(\.id))
+        newMailCount = heldIDs.count
+        hasMore = serverView != nil ? serverHasMore : (hasMoreLocal || !serverExhausted)
+        olderFailure = nil
+        state = visible.isEmpty ? emptyState : .loaded
+    }
+
+    /// With nothing to show, what the sync status says decides between loading, empty and a failure.
+    private var emptyState: State {
+        switch session.syncStatus {
+        case .idle, .syncing: .loading
+        case .upToDate: .empty
+        case .offline: .failed(.offline)
+        case .authFailed: .failed(.unauthorized)
+        case .error(let failure): .failed(LoadFailure(failure))
+        }
+    }
+
+    private func fail(_ failure: LoadFailure) {
+        // A failure with rows on screen keeps them; the caller sees it through ``olderFailure`` or the sync status.
+        if rows.isEmpty { state = .failed(failure) }
+    }
+
+    /// Lists the messages held back by ``holdsNewMail``.
+    public func showNewMail() async {
+        revealHeld = true
+        await reload()
+    }
+
+    /// The next page: from the cache if it has more, else from the server.
+    public func loadOlder() async {
+        guard hasMore, !isLoadingOlder else { return }
+        isLoadingOlder = true
+        defer { isLoadingOlder = false }
+        olderFailure = nil
+        if serverView != nil {
+            limit += pageSize
+            await reload()
+            return
+        }
+        if !hasMoreLocal {
+            do {
+                var loaded = 0
+                for source in sources ?? [] {
+                    loaded += try await session.services.engine.loadOlder(mailboxId: source)
+                }
+                if loaded == 0 {
+                    serverExhausted = true
+                    hasMore = false
+                    return
+                }
+            } catch {
+                olderFailure = LoadFailure(error)
+                return
+            }
+        }
+        limit += pageSize
+        await reload()
+    }
+
+    // MARK: Server-side views
+
+    private var serverView: MessageListView? {
+        switch selection {
+        case .snoozed: .snoozed
+        case .scheduled: .scheduled
+        default: nil
+        }
+    }
+
+    private var serverHasMore = false
+
+    /// Snoozed and scheduled mail need `mail:extras`; without it the view is permission denied.
+    private var unavailable: LoadFailure? {
+        serverView != nil && !session.features.extras ? .forbidden : nil
+    }
+
+    private func loadServerPage(_ view: MessageListView, offset: Int, count: Int) async throws -> [EmailSummary] {
+        let query = MessageListQuery(limit: min(count, 100), offset: offset)
+        let page = try await session.services.api.mailExtras.list(view: view, query: query)
+        serverHasMore = page.offset + page.messages.count < page.total
+        return page.messages.map(EmailSummary.init(listed:))
+    }
+
+    private func row(for email: EmailSummary) -> MessageRow {
+        guard serverView == nil else {
+            return MessageRow(email: email, mailboxId: nil, capabilities: .none, isServerBacked: true)
+        }
+        let mailboxId = email.mailboxIds.sorted().first
+        let record = mailboxId.flatMap { id in mailboxes.first { $0.id == id } }
+        let capabilities = mailboxId.map { session.services.capabilities(of: record, id: $0) } ?? .none
+        return MessageRow(email: email, mailboxId: mailboxId, capabilities: capabilities, isServerBacked: false)
+    }
+
+    // MARK: Actions
+
+    private func targets(_ ids: Set<String>?) -> [MessageRow] {
+        let wanted = ids ?? selectedIDs
+        return rows.filter { wanted.contains($0.id) }
+    }
+
+    /// Whether `action` can run on `ids` (the selection by default), or why not, for a disabled button with a reason.
+    public func availability(of action: MailAction, ids: Set<String>? = nil) -> ActionAvailability {
+        let rows = targets(ids)
+        guard !rows.isEmpty else { return .disabled(.nothingSelected) }
+        guard rows.allSatisfy({ !$0.isServerBacked }) else { return .disabled(.notAvailableHere) }
+        var applicable = 0
+        for row in rows {
+            switch check(action, row) {
+            case .enabled: applicable += 1
+            case .disabled(.alreadyDone): continue
+            case .disabled(let reason): return .disabled(reason)
+            }
+        }
+        return applicable > 0 ? .enabled : .disabled(.alreadyDone)
+    }
+
+    private func check(_ action: MailAction, _ row: MessageRow) -> ActionAvailability {
+        let capabilities = row.capabilities
+        let denied = ActionAvailability.disabled(.noPermission(capabilities.permission))
+        guard let mailboxId = row.mailboxId else { return .disabled(.notAvailableHere) }
+        let role = (MailboxRef(encoded: mailboxId)).flatMap { ref -> SystemRole? in
+            if case .role(_, let role) = ref { return role }
+            return nil
+        }
+        switch action {
+        case .archive:
+            guard capabilities.canMove else { return denied }
+            return role == .archive ? .disabled(.alreadyDone) : .enabled
+        case .delete:
+            return capabilities.canDelete ? .enabled : denied
+        case .markSpam:
+            guard capabilities.canMove else { return denied }
+            return role == .junk ? .disabled(.alreadyDone) : .enabled
+        case .notSpam:
+            guard capabilities.canMove else { return denied }
+            return role == .junk ? .enabled : .disabled(.alreadyDone)
+        case .move(let target):
+            guard capabilities.canMove else { return denied }
+            guard MailboxRef.owner(of: target) == MailboxRef.owner(of: mailboxId) else { return .disabled(.otherMailbox) }
+            return target == mailboxId ? .disabled(.alreadyDone) : .enabled
+        case .setFlagged(let flagged):
+            guard capabilities.canFlag else { return denied }
+            return row.isFlagged == flagged ? .disabled(.alreadyDone) : .enabled
+        case .setRead(let read):
+            guard capabilities.canMarkRead else { return denied }
+            return row.isUnread == read ? .enabled : .disabled(.alreadyDone)
+        }
+    }
+
+    /// True when deleting would destroy the messages for good (from Trash or Drafts): the UI asks first.
+    public func deleteIsPermanent(ids: Set<String>? = nil) -> Bool {
+        targets(ids).contains { row in
+            guard let mailboxId = row.mailboxId, case .role(_, let role)? = MailboxRef(encoded: mailboxId) else { return false }
+            return role == .trash || role == .drafts
+        }
+    }
+
+    /// Queues `action` for each applicable row: the cache changes at once, the server follows, and a refusal comes
+    /// back as ``lastError`` after the change was rolled back. Rows the action does not apply to are skipped.
+    public func perform(_ action: MailAction, ids: Set<String>? = nil) async {
+        guard availability(of: action, ids: ids).isEnabled else { return }
+        let outbox = session.services.outbox
+        do {
+            for row in targets(ids) where check(action, row) == .enabled {
+                guard let mailboxId = row.mailboxId else { continue }
+                let owner = MailboxRef.owner(of: mailboxId)
+                switch action {
+                case .archive:
+                    try await outbox.move(emailId: row.id, from: mailboxId, to: MailboxRef.role(mailboxId: owner, role: .archive).encoded)
+                case .delete:
+                    try await outbox.delete(emailId: row.id)
+                case .markSpam:
+                    try await outbox.move(emailId: row.id, from: mailboxId, to: MailboxRef.role(mailboxId: owner, role: .junk).encoded)
+                case .notSpam:
+                    try await outbox.move(emailId: row.id, from: mailboxId, to: MailboxRef.role(mailboxId: owner, role: .inbox).encoded)
+                case .move(let target):
+                    try await outbox.move(emailId: row.id, from: mailboxId, to: target)
+                case .setFlagged(let flagged):
+                    try await outbox.setKeywords(
+                        emailId: row.id, add: flagged ? [.flagged] : [], remove: flagged ? [] : [.flagged])
+                case .setRead(let read):
+                    try await outbox.setKeywords(emailId: row.id, add: read ? [.seen] : [], remove: read ? [] : [.seen])
+                }
+            }
+        } catch {
+            let failure = LoadFailure(error)
+            lastError = ActionError(
+                kind: nil, emailIds: Array(ids ?? selectedIDs), message: String(describing: failure),
+                isForbidden: failure == .forbidden)
+        }
+        session.notifyChanged()
+        await reload()
+    }
+}

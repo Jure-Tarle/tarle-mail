@@ -1,6 +1,4 @@
-import SwiftUI
-
-/// Placeholder until the module's work package lands (plans/03, section 7).
+/// Platform-neutral feature models (plans/03, section 4). Views live in the app targets.
 public enum TMFeaturesModule {
     public static let name = "TMFeatures"
 }
