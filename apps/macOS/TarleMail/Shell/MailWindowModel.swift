@@ -3,10 +3,17 @@ import Observation
 import TMFeatures
 import TMMailContent
 import TMModel
+import TMServerAPI
 
 /// The three columns of the main window, for the keyboard (plans/01 section 2).
 enum MailColumn: Hashable {
     case sidebar, list, reader
+}
+
+/// What the sidebar selects: a mail folder or a Drive place.
+enum SidebarItem: Hashable {
+    case mail(MailSelection)
+    case drive(DriveView)
 }
 
 /// What the search looks at: the open folder or every mailbox (plans/01 M4.3).
@@ -27,6 +34,9 @@ final class MailWindowModel {
     private(set) var search: SearchModel?
     private(set) var outbox: OutboxModel?
     private(set) var selection: MailSelection?
+    /// The Drive place shown instead of the mail columns, and what the window shows of Drive.
+    private(set) var drivePlace: DriveView?
+    private(set) var drive: DriveWorkspace?
     /// Set by the menu; the window moves the keyboard focus and clears it.
     var focusRequest: MailColumn?
     var isSearchPresented = false
@@ -44,17 +54,20 @@ final class MailWindowModel {
     /// The window's undo manager; the actions register their reversal there, so Edit > Undo and ⌘Z work.
     @ObservationIgnored var undoManager: UndoManager?
     @ObservationIgnored private let recents: any RecentSearchStore
+    @ObservationIgnored private let driveHub: DriveHub?
 
     @ObservationIgnored private var listTask: Task<Void, Never>?
     @ObservationIgnored private var mailboxesTask: Task<Void, Never>?
 
-    init(environment: AppEnvironment, recents: any RecentSearchStore = InMemoryRecentSearchStore()) {
+    init(environment: AppEnvironment, recents: any RecentSearchStore = InMemoryRecentSearchStore(), driveHub: DriveHub? = nil) {
         self.environment = environment
         self.recents = recents
+        self.driveHub = driveHub
     }
 
     /// The title of the selected folder, for the window title.
     var title: String {
+        if let drivePlace { return String(localized: drivePlace.title) }
         guard let selection, let mailboxes else { return String(localized: "Tarle Mail") }
         let entries = mailboxes.favorites + mailboxes.groups.flatMap { $0.roleFolders + $0.customFolders }
         return entries.first { $0.selection == selection }?.title ?? String(localized: "Tarle Mail")
@@ -73,6 +86,48 @@ final class MailWindowModel {
         outbox = OutboxModel(session: session)
         mailboxesTask = Task { await mailboxes.start() }
         select(stored ?? .allInboxes)
+    }
+
+    var sidebarSelection: SidebarItem? {
+        if let drivePlace { return .drive(drivePlace) }
+        return selection.map(SidebarItem.mail)
+    }
+
+    func selectSidebar(_ item: SidebarItem?) {
+        switch item {
+        case .drive(let place)?:
+            showDrive(place)
+        case .mail(let selection)?:
+            leaveDrive()
+            select(selection)
+        case nil:
+            leaveDrive()
+            select(nil)
+        }
+    }
+
+    /// Brings the saved upload queue of the account back to life, whichever part of the app is open.
+    func resumeDriveTransfers() {
+        guard let session, session.features.drive, let driveHub else { return }
+        _ = driveHub.transfers(for: session)
+    }
+
+    /// Shows a Drive place in the content column. Does nothing for an account without Drive.
+    func showDrive(_ place: DriveView) {
+        guard let session, session.features.drive, let driveHub else { return }
+        drivePlace = place
+        if let drive, drive.session === session {
+            drive.show(place)
+        } else {
+            drive?.stop()
+            drive = DriveWorkspace(session: session, transfers: driveHub.transfers(for: session), view: place)
+        }
+    }
+
+    private func leaveDrive() {
+        drive?.stop()
+        drive = nil
+        drivePlace = nil
     }
 
     func select(_ selection: MailSelection?) {
@@ -98,6 +153,7 @@ final class MailWindowModel {
     }
 
     private func detach() {
+        leaveDrive()
         listTask?.cancel()
         mailboxesTask?.cancel()
         list?.stop()
@@ -122,6 +178,7 @@ final class MailWindowModel {
 
     /// The message the reader shows: the one selected row of the list, or the selected search result.
     var openEmailID: String? {
+        if drivePlace != nil { return nil }
         if isSearching { return searchSelection }
         guard let list, list.selectedIDs.count == 1 else { return nil }
         return list.selectedIDs.first
@@ -162,7 +219,9 @@ final class MailWindowModel {
     // MARK: Actions (plans/01 M4.1)
 
     func availability(of action: MailAction, ids: Set<String>? = nil) -> ActionAvailability {
-        guard let list, !isSearching else { return .disabled(isSearching ? .notAvailableHere : .nothingSelected) }
+        guard let list, !isSearching, drivePlace == nil else {
+            return .disabled(isSearching ? .notAvailableHere : .nothingSelected)
+        }
         return list.availability(of: action, ids: ids)
     }
 
