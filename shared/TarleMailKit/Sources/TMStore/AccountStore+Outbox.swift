@@ -20,8 +20,8 @@ public struct OutboxEntry: Hashable, Sendable, Identifiable {
 
 extension AccountStore {
     public func enqueue(_ item: OutboxItem) async throws {
-        try await database.write { db in
-            try Self.insertOutbox(db, item)
+        try await write { db, changes in
+            try Self.insertOutbox(db, item, &changes)
         }
     }
 
@@ -36,24 +36,33 @@ extension AccountStore {
     /// Returns false if the item is no longer queued.
     @discardableResult
     public func updateOutbox(_ item: OutboxItem, lastError: String? = nil) async throws -> Bool {
-        try await database.write { db in
+        try await write { db, changes in
             try db.execute(
                 sql: "UPDATE outbox SET kind = ?, payload = ?, attempts = ?, state = ?, lastError = ? WHERE id = ?",
                 arguments: [
                     item.kind.rawValue, try JSONColumn.encode(item.payload), item.attempts, item.state.rawValue, lastError,
                     item.id.uuidString,
                 ])
-            return db.changesCount > 0
+            return Self.outboxChanged(db, &changes)
         }
     }
 
     public func deleteOutbox(id: UUID) async throws {
-        try await database.write { db in
+        try await write { db, changes in
             try db.execute(sql: "DELETE FROM outbox WHERE id = ?", arguments: [id.uuidString])
+            _ = Self.outboxChanged(db, &changes)
         }
     }
 
-    static func insertOutbox(_ db: Database, _ item: OutboxItem) throws {
+    /// True if the last statement changed a row, which the outbox subscribers then hear about.
+    static func outboxChanged(_ db: Database, _ changes: inout ChangeSet) -> Bool {
+        guard db.changesCount > 0 else { return false }
+        changes.outboxChanged()
+        return true
+    }
+
+    static func insertOutbox(_ db: Database, _ item: OutboxItem, _ changes: inout ChangeSet) throws {
+        changes.outboxChanged()
         try db.execute(
             sql: """
                 INSERT INTO outbox (id, kind, payload, createdAt, attempts, state, lastError)

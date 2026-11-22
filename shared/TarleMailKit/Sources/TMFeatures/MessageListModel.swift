@@ -100,6 +100,9 @@ public final class MessageListModel {
     private var hasMoreLocal = false
     private var changesTask: Task<Void, Never>?
     private var eventsTask: Task<Void, Never>?
+    /// Reloads overlap when a store change lands while another reload is reading; only the newest read may win.
+    private var reloadsStarted = 0
+    private var lastAppliedReload = 0
 
     public init(session: AccountSession, selection: MailSelection, pageSize: Int = 100) {
         self.session = session
@@ -113,7 +116,7 @@ public final class MessageListModel {
     /// Loads the first page and follows sync results and outbox failures until ``stop()``.
     public func start() async {
         guard changesTask == nil else { return }
-        let changes = session.changes()
+        let changes = session.changes(of: [.mailboxes, .emails()])
         let events = await session.services.outbox.events()
         changesTask = Task { [weak self] in
             for await _ in changes {
@@ -157,6 +160,8 @@ public final class MessageListModel {
     /// Reads the cache again, keeping as many rows as are listed now. Selection and position stay: newer arrivals are
     /// held back while rows are selected or ``holdsNewMail`` is set.
     public func reload() async {
+        reloadsStarted += 1
+        let ticket = reloadsStarted
         do {
             if let failure = unavailable { return fail(failure) }
             mailboxes = try await session.services.store.mailboxes()
@@ -171,6 +176,8 @@ public final class MessageListModel {
                 hasMoreLocal = page.count > limit
                 fetched = Array(page.prefix(limit))
             }
+            guard ticket > lastAppliedReload else { return }
+            lastAppliedReload = ticket
             apply(fetched)
         } catch {
             fail(LoadFailure(error))

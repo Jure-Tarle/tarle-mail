@@ -99,7 +99,7 @@ public final class MailboxListModel {
     /// Loads the sidebar and keeps it current until ``stop()``.
     public func start() async {
         guard task == nil else { return }
-        let changes = session.changes()
+        let changes = session.changes(of: [.mailboxes, .emails()])
         task = Task { [weak self] in
             for await _ in changes {
                 await self?.reload()

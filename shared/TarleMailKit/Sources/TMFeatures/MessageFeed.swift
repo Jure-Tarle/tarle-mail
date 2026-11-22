@@ -21,32 +21,22 @@ struct MessageFeed: Sendable {
         }
     }
 
-    /// Up to `limit` emails after `cursor`. With a `keyword` only emails that carry it count, which the store cannot
-    /// filter: each mailbox is scanned in chunks until it has given `limit` matches or ends.
+    /// Up to `limit` emails after `cursor`. With a `keyword` only emails that carry it count; the store answers that
+    /// for the whole cache at once, so `sources` only says whether there is anything to read.
     func page(sources: [String], keyword: Keyword?, after cursor: EmailCursor?, limit: Int) async throws -> [EmailSummary] {
+        if let keyword {
+            guard !sources.isEmpty else { return [] }
+            return try await store.emails(withKeyword: keyword, limit: limit, before: cursor)
+        }
         var merged: [EmailSummary] = []
         for source in sources {
-            merged += try await collect(from: source, keyword: keyword, after: cursor, limit: limit)
+            merged += try await store.emails(inMailbox: source, before: cursor, limit: limit)
         }
         var seen: Set<String> = []
         return merged
             .sorted { ($0.receivedAt, $0.id) > ($1.receivedAt, $1.id) }
             .filter { seen.insert($0.id).inserted }
             .prefix(limit).map { $0 }
-    }
-
-    private func collect(from mailbox: String, keyword: Keyword?, after cursor: EmailCursor?, limit: Int) async throws -> [EmailSummary] {
-        guard let keyword else { return try await store.emails(inMailbox: mailbox, before: cursor, limit: limit) }
-        var matches: [EmailSummary] = []
-        var position = cursor
-        let chunk = max(limit * 2, 100)
-        while matches.count < limit {
-            let batch = try await store.emails(inMailbox: mailbox, before: position, limit: chunk)
-            matches += batch.filter { $0.keywords.contains(keyword) }
-            guard batch.count == chunk, let last = batch.last else { break }
-            position = EmailCursor(last)
-        }
-        return Array(matches.prefix(limit))
     }
 }
 

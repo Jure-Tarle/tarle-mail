@@ -39,14 +39,14 @@ extension AccountStore {
     /// Applies `batch` and stores its states in one transaction. Queued outbox items are replayed on the written
     /// emails afterwards, so optimistic changes survive the sync; the outbox itself is not touched.
     public func apply(_ batch: SyncBatch) async throws {
-        try await database.write { db in
-            try Self.upsertMailboxes(db, batch.mailboxes)
+        try await write { db, changes in
+            try Self.upsertMailboxes(db, batch.mailboxes, &changes)
 
             let deleted = Set(batch.deletedEmailIds)
             var emails: [String: EmailSummary] = [:]
             for email in batch.emails where !deleted.contains(email.id) { emails[email.id] = email }
-            try Self.upsertEmails(db, Array(emails.values))
-            try Self.deleteEmails(db, ids: batch.deletedEmailIds)
+            try Self.upsertEmails(db, Array(emails.values), &changes)
+            try Self.deleteEmails(db, ids: batch.deletedEmailIds, &changes)
 
             // After the emails, so mail that moved out of a removed mailbox keeps its cached body.
             var removedMailboxes = batch.deletedMailboxIds
@@ -54,19 +54,20 @@ extension AccountStore {
                 let kept = Set(batch.mailboxes.map(\.id))
                 removedMailboxes += try String.fetchAll(db, sql: "SELECT id FROM mailbox").filter { !kept.contains($0) }
             }
-            try Self.deleteMailboxes(db, ids: removedMailboxes)
+            try Self.deleteMailboxes(db, ids: removedMailboxes, &changes)
 
-            try Self.upsertThreads(db, batch.threads)
-            try Self.deleteThreads(db, ids: batch.deletedThreadIds)
+            try Self.upsertThreads(db, batch.threads, &changes)
+            try Self.deleteThreads(db, ids: batch.deletedThreadIds, &changes)
 
             if let identities = batch.identities {
                 try db.execute(sql: "DELETE FROM identity")
-                try Self.upsertIdentities(db, identities)
+                if db.changesCount > 0 { changes.identitiesChanged() }
+                try Self.upsertIdentities(db, identities, &changes)
             }
             for (key, state) in batch.states {
                 try Self.setSyncState(db, state, for: key)
             }
-            try Self.replayQueued(db, emailIds: Set(emails.keys))
+            try Self.replayQueued(db, emailIds: Set(emails.keys), &changes)
         }
     }
 

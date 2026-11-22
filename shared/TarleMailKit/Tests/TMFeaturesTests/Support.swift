@@ -89,6 +89,7 @@ final class FakeMailService: MailService, Sendable {
         var identities: [Identity] = []
         var emails: [String: EmailSummary] = [:]
         var updateOutcome: SetOutcome = .done
+        var updatesHeld = false
         var createOutcome: CreateOutcome?
         var error: JMAPError?
         var updates: [(String, EmailChange)] = []
@@ -113,6 +114,8 @@ final class FakeMailService: MailService, Sendable {
     }
 
     func setUpdateOutcome(_ outcome: SetOutcome) { state.withLock { $0.updateOutcome = outcome } }
+    /// Keeps `update` waiting, so a test can look at the optimistic state before the outbox gets an answer.
+    func holdUpdates(_ held: Bool) { state.withLock { $0.updatesHeld = held } }
     func setCreateOutcome(_ outcome: CreateOutcome?) { state.withLock { $0.createOutcome = outcome } }
     func setError(_ error: JMAPError?) { state.withLock { $0.error = error } }
 
@@ -174,6 +177,7 @@ final class FakeMailService: MailService, Sendable {
     }
 
     func update(emailId: String, _ change: EmailChange) async throws -> SetOutcome {
+        while state.withLock({ $0.updatesHeld }) { try await Task.sleep(for: .milliseconds(2)) }
         try check()
         return state.withLock { state in
             state.updates.append((emailId, change))

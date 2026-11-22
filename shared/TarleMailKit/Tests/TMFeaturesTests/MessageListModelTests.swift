@@ -346,11 +346,13 @@ struct MessageListModelTests {
         try await seed(f)
         try await f.copyCacheToServer()
         f.service.setUpdateOutcome(.rejected(SetRejection(type: "forbidden", description: "no access")))
+        f.service.holdUpdates(true)
         let list = model(f)
         await list.start()
 
         await list.perform(.setFlagged(true), ids: ["e1"])
         #expect(list.rows.first?.isFlagged == true)
+        f.service.holdUpdates(false)
         await run(f)
 
         #expect(try await eventually { list.lastError != nil })

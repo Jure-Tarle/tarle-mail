@@ -111,6 +111,25 @@ enum Schema {
             // Opaque per-item progress of the outbox processor, for example how far a send got.
             try db.execute(sql: "ALTER TABLE outbox ADD COLUMN progress TEXT")
         }
+        migrator.registerMigration("v3") { db in
+            // One row per keyword of an email, so "all flagged" and "unread in this mailbox" are index scans instead of a
+            // walk over the JSON in email.keywords, which stays the stored truth. receivedAt is copied for the page order,
+            // like in email_mailbox. A row is only touched when its email is written, usually 0 to 3 small rows; the
+            // primary key (emailId, keyword) serves the NOT EXISTS lookup, the second index the unified keyword page.
+            try db.execute(sql: """
+                CREATE TABLE email_keyword (
+                    emailId TEXT NOT NULL REFERENCES email(id) ON DELETE CASCADE,
+                    keyword TEXT NOT NULL,
+                    receivedAt REAL NOT NULL,
+                    PRIMARY KEY (emailId, keyword)
+                ) WITHOUT ROWID;
+                CREATE INDEX email_keyword_page ON email_keyword(keyword, receivedAt DESC, emailId DESC);
+
+                INSERT INTO email_keyword (emailId, keyword, receivedAt)
+                SELECT email.id, keyword.value, email.receivedAt FROM email, json_each(email.keywords) AS keyword
+                WHERE keyword.type = 'text';
+                """)
+        }
         return migrator
     }
 }

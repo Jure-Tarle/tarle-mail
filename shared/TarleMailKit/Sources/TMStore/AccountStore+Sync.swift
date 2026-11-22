@@ -32,14 +32,14 @@ extension AccountStore {
     // MARK: Threads
 
     public func upsertThreads(_ threads: [ThreadSummary]) async throws {
-        try await database.write { db in
-            try Self.upsertThreads(db, threads)
+        try await write { db, changes in
+            try Self.upsertThreads(db, threads, &changes)
         }
     }
 
     public func deleteThreads(ids: [String]) async throws {
-        try await database.write { db in
-            try Self.deleteThreads(db, ids: ids)
+        try await write { db, changes in
+            try Self.deleteThreads(db, ids: ids, &changes)
         }
     }
 
@@ -49,7 +49,8 @@ extension AccountStore {
         }
     }
 
-    static func upsertThreads(_ db: Database, _ threads: [ThreadSummary]) throws {
+    static func upsertThreads(_ db: Database, _ threads: [ThreadSummary], _ changes: inout ChangeSet) throws {
+        if !threads.isEmpty { changes.threadsChanged() }
         for thread in threads {
             try db.execute(
                 sql: """
@@ -67,24 +68,26 @@ extension AccountStore {
         }
     }
 
-    static func deleteThreads(_ db: Database, ids: [String]) throws {
+    static func deleteThreads(_ db: Database, ids: [String], _ changes: inout ChangeSet) throws {
         for chunk in chunks(of: ids) {
             try db.execute(sql: "DELETE FROM thread WHERE id IN (\(placeholders(chunk.count)))", arguments: StatementArguments(chunk))
+            if db.changesCount > 0 { changes.threadsChanged() }
         }
     }
 
     // MARK: Identities
 
     public func upsertIdentities(_ identities: [Identity]) async throws {
-        try await database.write { db in
-            try Self.upsertIdentities(db, identities)
+        try await write { db, changes in
+            try Self.upsertIdentities(db, identities, &changes)
         }
     }
 
     public func deleteIdentities(ids: [IdentityID]) async throws {
-        try await database.write { db in
+        try await write { db, changes in
             for chunk in chunks(of: ids.map(\.encoded)) {
                 try db.execute(sql: "DELETE FROM identity WHERE id IN (\(placeholders(chunk.count)))", arguments: StatementArguments(chunk))
+                if db.changesCount > 0 { changes.identitiesChanged() }
             }
         }
     }
@@ -95,7 +98,8 @@ extension AccountStore {
         }
     }
 
-    static func upsertIdentities(_ db: Database, _ identities: [Identity]) throws {
+    static func upsertIdentities(_ db: Database, _ identities: [Identity], _ changes: inout ChangeSet) throws {
+        if !identities.isEmpty { changes.identitiesChanged() }
         for identity in identities {
             try db.execute(
                 sql: """
