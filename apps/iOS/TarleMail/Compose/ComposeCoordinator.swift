@@ -1,0 +1,233 @@
+import Observation
+import SwiftUI
+import TMFeatures
+import TMMailContent
+import TMModel
+import UIKit
+
+/// One composer that is open (or being sent): the model, built from a request when the composer first needs it.
+@MainActor
+@Observable
+final class ComposeSession: Identifiable {
+    let request: ComposeRequest
+    let account: AccountSession
+    private(set) var model: ComposerModel?
+    private(set) var failure: LoadFailure?
+    /// Files of a shared item that are added once the model is ready.
+    private var sharedFiles: [URL] = []
+    private let undoDelay: Duration
+    private let vault: ComposeVault
+
+    nonisolated var id: UUID { request.id }
+
+    init(request: ComposeRequest, account: AccountSession, undoDelay: Duration, vault: ComposeVault) {
+        self.request = request
+        self.account = account
+        self.undoDelay = undoDelay
+        self.vault = vault
+    }
+
+    /// Builds the model for the request and prepares it (identities, fields, signature). Safe to call again.
+    func load() async {
+        guard model == nil else { return }
+        do {
+            let mode = try await mode()
+            let model = ComposerModel(session: account, mode: mode, undoDelay: undoDelay)
+            await model.prepare()
+            self.model = model
+            for file in sharedFiles { await attach(file, to: model) }
+            sharedFiles = []
+        } catch {
+            failure = LoadFailure(error)
+        }
+    }
+
+    private func mode() async throws -> ComposeMode {
+        let backend = account.services.backend
+        switch request.kind {
+        case .new:
+            return .new
+        case .reply(let id):
+            return .reply(try await backend.detail(emailId: id))
+        case .replyAll(let id):
+            return .replyAll(try await backend.detail(emailId: id))
+        case .forward(let id):
+            return .forward(try await backend.detail(emailId: id))
+        case .mailto(let text):
+            return .mailto(try Self.components(of: text))
+        case .resume:
+            guard let stored = vault.read(request.id) else { throw LoadFailure.notFound }
+            return .resume(stored.draft)
+        case .shared(let id):
+            guard let directory = SharedHandoff.directory(createIfNeeded: false),
+                let item = SharedHandoff.pending(in: directory).first(where: { $0.id == id })
+            else { throw LoadFailure.notFound }
+            let folder = SharedHandoff.folder(for: id, in: directory)
+            sharedFiles = item.files.map { folder.appending(path: $0) }
+            var body = [item.text].compactMap { $0 } + item.urls
+            body = body.filter { !$0.isEmpty }
+            var components = URLComponents()
+            components.scheme = "mailto"
+            components.queryItems = [URLQueryItem(name: "subject", value: item.title), URLQueryItem(name: "body", value: body.joined(separator: "\n\n"))]
+            return .mailto(try Self.components(of: components.url?.absoluteString ?? "mailto:"))
+        }
+    }
+
+    private static func components(of text: String) throws -> MailtoComponents {
+        guard let url = URL(string: text), case .compose(let components) = LinkPolicy(allowsCalls: false).decide(url: url) else {
+            throw LoadFailure.failed(String(localized: "This link cannot be opened as a message."))
+        }
+        return components
+    }
+
+    /// Reads a shared or picked file into the composer. Shared files are removed with their folder afterwards.
+    private func attach(_ url: URL, to model: ComposerModel) async {
+        guard let data = try? Data(contentsOf: url) else { return }
+        let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType?.preferredMIMEType ?? "application/octet-stream"
+        await model.addAttachment(name: url.lastPathComponent, type: type, data: data)
+    }
+}
+
+/// Opens composers, keeps the ones that were sent until the send is over, and carries the undo toast and the
+/// background task of a send (plans/02 I5.1, I5.4). One per process: scenes and the iPad composer windows share it.
+@MainActor
+@Observable
+final class ComposeCoordinator {
+    /// The composer shown as a sheet (iPhone).
+    var presented: ComposeSession?
+    /// A composer for which a window has to open (iPad); the scene that sees it opens the window and clears it.
+    var windowRequest: ComposeRequest?
+    private(set) var sessions: [UUID: ComposeSession] = [:]
+
+    let vault: ComposeVault
+    let undoDelay: Duration
+    private let toasts: ToastCenter
+
+    init(toasts: ToastCenter, vault: ComposeVault = ComposeVault(), undoDelay: Duration = .seconds(10)) {
+        self.toasts = toasts
+        self.vault = vault
+        self.undoDelay = undoDelay
+    }
+
+    var opensInWindow: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    // MARK: Opening
+
+    func open(_ kind: ComposeRequest.Kind, in account: AccountSession, id: UUID = UUID()) {
+        let request = ComposeRequest(id: id, account: account.id, kind: kind)
+        let session = self.session(for: request, account: account)
+        if opensInWindow { windowRequest = request } else { presented = session }
+    }
+
+    /// The session of a request, created when the request is new to this process (a window restored by the system).
+    func session(for request: ComposeRequest, account: AccountSession) -> ComposeSession {
+        if let existing = sessions[request.id] { return existing }
+        let session = ComposeSession(request: request, account: account, undoDelay: undoDelay, vault: vault)
+        sessions[request.id] = session
+        return session
+    }
+
+    /// Opens the drafts the app left unfinished the last time, and the items the Share Extension left.
+    func resumeUnfinished(in account: AccountSession) {
+        for entry in vault.unfinished(of: account.id) where sessions[entry.id] == nil {
+            open(.resume, in: account, id: entry.id)
+        }
+        guard let directory = SharedHandoff.directory(createIfNeeded: false) else { return }
+        for item in SharedHandoff.pending(in: directory) where !sessions.values.contains(where: { $0.request.kind == .shared(item.id) }) {
+            open(.shared(item.id), in: account)
+        }
+    }
+
+    func release(_ session: ComposeSession) {
+        if presented?.id == session.id { presented = nil }
+        sessions[session.id] = nil
+    }
+
+    // MARK: Closing
+
+    /// The user left the composer without sending: keep the draft (saved on the server through the outbox) or drop it.
+    func finish(_ session: ComposeSession, keepDraft: Bool) async {
+        if let model = session.model {
+            if keepDraft {
+                await model.autosaveIfNeeded()
+            } else if let serverID = model.makeDraft()?.emailId {
+                _ = try? await session.account.services.outbox.delete(emailId: serverID)
+            }
+            model.close()
+        }
+        vault.remove(session.id)
+        if case .shared(let id) = session.request.kind, let directory = SharedHandoff.directory(createIfNeeded: false) {
+            SharedHandoff.remove(id, in: directory)
+        }
+        release(session)
+    }
+
+    // MARK: Sending
+
+    /// The message is queued. Shows the undo toast for the length of the delay, keeps the app running until the
+    /// submission is done and reports how it ended.
+    func didQueueSend(_ session: ComposeSession) {
+        guard let model = session.model else { return }
+        vault.remove(session.id)
+        if case .shared(let id) = session.request.kind, let directory = SharedHandoff.directory(createIfNeeded: false) {
+            SharedHandoff.remove(id, in: directory)
+        }
+        if presented?.id == session.id { presented = nil }
+        let sendAfter: Date? = if case .sending(_, let date) = model.sendState { date } else { nil }
+        let delay = sendAfter.map { max($0.timeIntervalSinceNow, 1) } ?? 5
+        toasts.show(
+            Toast(
+                message: String(localized: "Sending message…"), actionTitle: "Undo",
+                action: { [weak self] in Task { await self?.undoSend(session) } }, duration: .seconds(delay)))
+        Task { await track(session) }
+    }
+
+    private func undoSend(_ session: ComposeSession) async {
+        guard let model = session.model else { return }
+        if await model.cancelSend() {
+            // Back to editing: the composer opens again with everything as it was.
+            if opensInWindow { windowRequest = session.request } else { presented = session }
+        } else {
+            toasts.show(Toast(message: String(localized: "The message was already sent.")))
+        }
+    }
+
+    /// Watches the send until it is over. The background task keeps the process alive while the submission runs.
+    private func track(_ session: ComposeSession) async {
+        guard let model = session.model else { return }
+        let work = BackgroundWork("tm.send")
+        defer { work.end() }
+        let deadline = Date().addingTimeInterval(600)
+        while Date() < deadline {
+            switch model.sendState {
+            case .sent:
+                toasts.show(Toast(message: String(localized: "Message sent")))
+                model.close()
+                release(session)
+                // The sent copy is on the server: pull it into the cache so Sent shows it without waiting for a push.
+                await session.account.refresh()
+                return
+            case .scheduled:
+                model.close()
+                release(session)
+                return
+            case .failed(let failure):
+                toasts.show(
+                    Toast(
+                        message: String(localized: "Message not sent. \(failure.userMessage)"), actionTitle: "Retry",
+                        action: { [weak self] in
+                            Task {
+                                await model.retrySend()
+                                await self?.track(session)
+                            }
+                        }, duration: .seconds(15)))
+                return
+            case .editing:
+                // Taken back by the undo: the composer owns it again.
+                return
+            case .sending:
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+    }
+}

@@ -7,9 +7,11 @@ struct RootView: View {
     let container: AppContainer
     @Environment(AppEnvironment.self) private var environment
     @Environment(AppLock.self) private var lock
+    @Environment(ComposeCoordinator.self) private var composer
     @Environment(\.scenePhase) private var scenePhase
     @State private var router = AppRouter()
     @State private var isReady = false
+    @State private var pendingCompose: ComposeRequest.Kind?
     @SceneStorage("tm.router") private var storedRouter = ""
 
     var body: some View {
@@ -25,8 +27,12 @@ struct RootView: View {
                     router.isAddingAccount = false
                 }
             }
-            .onOpenURL { router.handle($0, in: environment) }
-            .onChange(of: scenePhase) { lock.scenePhaseChanged(scenePhase) }
+            .onOpenURL { open($0) }
+            .onChange(of: scenePhase) {
+                lock.scenePhaseChanged(scenePhase)
+                // Items the Share Extension left while the app was in the background.
+                if scenePhase == .active, isReady, let session = environment.activeSession { composer.resumeUnfinished(in: session) }
+            }
             .onChange(of: environment.sessions.isEmpty) { _, isEmpty in
                 // The last account signed out: the settings sheet goes with the tabs and must not come back.
                 if isEmpty { router.isSettingsPresented = false }
@@ -49,10 +55,25 @@ struct RootView: View {
     private func start() async {
         await container.start()
         router.restore(from: storedRouter, in: environment)
-        if let url = container.launch.deepLink { router.handle(url, in: environment) }
+        if let url = container.launch.deepLink { open(url) }
         router.applyPending(in: environment)
         router.discardPending()
         isReady = true
+        // Drafts the system ended with the app, and what the Share Extension left, open again (plans/02 I5.3, I5.5).
+        if let session = environment.activeSession {
+            if let kind = pendingCompose { composer.open(kind, in: session) }
+            composer.resumeUnfinished(in: session)
+        }
+        pendingCompose = nil
+    }
+
+    /// `mailto:` and `tarlemail://compose` open the composer; the other links navigate.
+    private func open(_ url: URL) {
+        if let kind = ComposeLink.kind(for: url) {
+            if let session = environment.activeSession { composer.open(kind, in: session) } else { pendingCompose = kind }
+        } else {
+            router.handle(url, in: environment)
+        }
     }
 }
 

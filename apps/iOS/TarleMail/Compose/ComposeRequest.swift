@@ -1,0 +1,41 @@
+import Foundation
+import TMModel
+
+/// What to open the composer with. It is `Codable` so an iPad window can be opened (and restored by the system) from
+/// the value alone; the composer itself is built from it when the window appears.
+struct ComposeRequest: Codable, Hashable, Identifiable {
+    enum Kind: Codable, Hashable {
+        case new
+        case reply(String)
+        case replyAll(String)
+        case forward(String)
+        /// A `mailto:` URL, a `tarlemail://compose` link or content from the Share Extension, as `mailto:`.
+        case mailto(String)
+        /// A draft kept on this device after the app ended (``ComposeVault``).
+        case resume
+        /// An item the Share Extension left behind (``SharedItemStore``).
+        case shared(String)
+    }
+
+    var id = UUID()
+    var account: AccountID
+    var kind: Kind
+}
+
+/// `mailto:` links and `tarlemail://compose?to=&cc=&bcc=&subject=&body=` (plans/02 section 2).
+enum ComposeLink {
+    static func kind(for url: URL) -> ComposeRequest.Kind? {
+        switch url.scheme?.lowercased() {
+        case "mailto":
+            return .mailto(url.absoluteString)
+        case DeepLink.scheme where url.host()?.lowercased() == "compose":
+            guard let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return .mailto("mailto:") }
+            var components = URLComponents()
+            components.scheme = "mailto"
+            components.queryItems = items
+            return components.url.map { .mailto($0.absoluteString) }
+        default:
+            return nil
+        }
+    }
+}

@@ -10,8 +10,14 @@ struct MessageListView: View {
     let selection: MailSelection
     let style: MailRowStyle
     @Environment(AppRouter.self) private var router
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(ComposeCoordinator.self) private var composer
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var model: MessageListModel
     @State private var folderName: String?
+    @State private var editMode: EditMode = .inactive
+    @State private var isMoving = false
+    @State private var confirmsPermanentDelete = false
 
     init(session: AccountSession, selection: MailSelection, style: MailRowStyle) {
         self.session = session
@@ -22,8 +28,25 @@ struct MessageListView: View {
 
     var body: some View {
         content
-            .navigationTitle(title)
+            .navigationTitle(isEditing ? selectionTitle : title)
             .navigationBarTitleDisplayMode(.inline)
+            .environment(\.editMode, $editMode)
+            .toolbar { toolbar }
+            // The edit bar takes the place of the tab bar, as in Mail.
+            .toolbarVisibility(isEditing ? .hidden : .automatic, for: .tabBar)
+            .overlay(alignment: .bottomTrailing) {
+                if sizeClass == .compact, !isEditing { FloatingComposeButton(session: session) }
+            }
+            .sheet(isPresented: $isMoving) {
+                MoveToFolderSheet(session: session, model: model) { target in
+                    run(.move(to: target))
+                }
+            }
+            .confirmationDialog("Delete permanently?", isPresented: $confirmsPermanentDelete, titleVisibility: .visible) {
+                Button("Delete Permanently", role: .destructive) { run(.delete) }
+            } message: {
+                Text("These messages cannot be restored.")
+            }
             .safeAreaInset(edge: .top, spacing: 0) {
                 if model.isOffline {
                     OfflineBanner(detail: "Showing messages saved on this device.")
@@ -70,38 +93,53 @@ struct MessageListView: View {
         }
     }
 
+    @ViewBuilder
     private var list: some View {
         @Bindable var router = router
-        return List(selection: style == .select ? $router.emailID : nil) {
-            ForEach(model.rows) { row in
-                rowView(row)
-                    .modifier(MessageRowActions(model: model, row: row))
-                    .onAppear {
-                        if row.id == model.rows.last?.id { Task { await model.loadOlder() } }
-                    }
-            }
-            if model.isLoadingOlder {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .listRowSeparator(.hidden)
-            } else if let failure = model.olderFailure {
-                Button("Could not load older messages. \(failure.userMessage) Try Again") {
-                    Task { await model.loadOlder() }
+        @Bindable var model = model
+        if isEditing {
+            decorated(List(selection: $model.selectedIDs) { rows })
+        } else if style == .select {
+            decorated(List(selection: $router.emailID) { rows })
+        } else {
+            decorated(List { rows })
+        }
+    }
+
+    @ViewBuilder
+    private var rows: some View {
+        ForEach(model.rows) { row in
+            rowView(row)
+                .modifier(MessageRowActions(model: model, row: row))
+                .onAppear {
+                    if row.id == model.rows.last?.id { Task { await model.loadOlder() } }
                 }
-                .font(TMTypography.secondary)
+        }
+        if model.isLoadingOlder {
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .listRowSeparator(.hidden)
+        } else if let failure = model.olderFailure {
+            Button("Could not load older messages. \(failure.userMessage) Try Again") {
+                Task { await model.loadOlder() }
             }
+            .font(TMTypography.secondary)
         }
-        .listStyle(.plain)
-        .refreshable {
-            await session.refresh()
-            await model.reload()
-        }
-        .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentOffset.y > geometry.contentInsets.top + 60
-        } action: { _, awayFromTop in
-            model.holdsNewMail = awayFromTop
-        }
-        .accessibilityIdentifier("message-list")
+    }
+
+    private func decorated(_ list: some View) -> some View {
+        list
+            .listStyle(.plain)
+            .refreshable {
+                await session.refresh()
+                await model.reload()
+            }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y > geometry.contentInsets.top + 60
+            } action: { _, awayFromTop in
+                model.holdsNewMail = awayFromTop
+            }
+            .accessibilityIdentifier("message-list")
     }
 
     @ViewBuilder
@@ -110,12 +148,124 @@ struct MessageListView: View {
         switch style {
         case .push:
             NavigationLink(value: MailRoute.message(row.id)) { content }
+                .tag(row.id)
                 .accessibilityIdentifier("message-\(row.id)")
         case .select:
             content
                 .tag(row.id)
                 .accessibilityIdentifier("message-\(row.id)")
         }
+    }
+
+    // MARK: Edit mode
+
+    private var isEditing: Bool { editMode.isEditing }
+
+    private var selectionTitle: String {
+        model.selectedIDs.isEmpty ? String(localized: "Select Messages") : String(localized: "\(model.selectedIDs.count) selected")
+    }
+
+    private func run(_ action: MailAction) {
+        let ids = model.selectedIDs
+        Task {
+            await MailActionRunner.run(action, ids: ids, model: model, toasts: toasts)
+            model.selectedIDs = []
+        }
+    }
+
+    private var selectedRows: [MessageRow] { model.rows.filter { model.selectedIDs.contains($0.id) } }
+
+    private func can(_ action: MailAction) -> Bool {
+        model.availability(of: action).isEnabled
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        if case .mailbox(let mailboxId) = selection, !isEditing {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        Task {
+                            let folders = MailboxListModel(session: session)
+                            if await folders.markAllRead(in: mailboxId) {
+                                toasts.show(Toast(message: String(localized: "All messages marked as read")))
+                            }
+                            await model.reload()
+                        }
+                    } label: {
+                        Label("Mark All as Read", systemImage: "envelope.open")
+                    }
+                    .accessibilityIdentifier("mark-all-read")
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+                .accessibilityIdentifier("list-more")
+            }
+        }
+        if model.state == .loaded {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(isEditing ? "Done" : "Select") {
+                    withAnimation { editMode = isEditing ? .inactive : .active }
+                    model.selectedIDs = []
+                }
+                .accessibilityIdentifier("select-button")
+            }
+        }
+        if isEditing {
+            ToolbarItemGroup(placement: .bottomBar) {
+                Button {
+                    run(.archive)
+                } label: {
+                    Label("Archive", systemImage: "archivebox")
+                }
+                .disabled(!can(.archive))
+                .accessibilityIdentifier("bar-archive")
+                Spacer()
+                Button {
+                    if model.deleteIsPermanent() { confirmsPermanentDelete = true } else { run(.delete) }
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+                .disabled(!can(.delete))
+                .accessibilityIdentifier("bar-delete")
+                Spacer()
+                Button {
+                    isMoving = true
+                } label: {
+                    Label("Move", systemImage: "folder")
+                }
+                .disabled(model.selectedIDs.isEmpty || !canMoveSomewhere)
+                .accessibilityIdentifier("bar-move")
+                Spacer()
+                let flags = !selectedRows.allSatisfy(\.isFlagged)
+                Button {
+                    run(.setFlagged(flags))
+                } label: {
+                    Label(flags ? "Flag" : "Remove Flag", systemImage: flags ? "flag" : "flag.slash")
+                }
+                .disabled(!can(.setFlagged(flags)))
+                .accessibilityIdentifier("bar-flag")
+                Spacer()
+                let reads = selectedRows.contains(where: \.isUnread)
+                Button {
+                    run(.setRead(reads))
+                } label: {
+                    Label(
+                        reads ? "Mark as Read" : "Mark as Unread", systemImage: reads ? "envelope.open" : "envelope.badge")
+                }
+                .disabled(!can(.setRead(reads)))
+                .accessibilityIdentifier("bar-read")
+            }
+        } else if sizeClass != .compact {
+            ToolbarItem(placement: .primaryAction) {
+                ComposeButton(session: session)
+            }
+        }
+    }
+
+    /// Move needs a move right on every selected message; the target list narrows it to the mailbox they are in.
+    private var canMoveSomewhere: Bool {
+        !selectedRows.isEmpty && selectedRows.allSatisfy { $0.capabilities.canMove && $0.mailboxId != nil && !$0.isServerBacked }
     }
 
     private var newMailPill: some View {

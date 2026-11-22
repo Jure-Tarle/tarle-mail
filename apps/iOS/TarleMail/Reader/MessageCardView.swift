@@ -13,6 +13,7 @@ struct MessageCardView: View {
     let toggle: () -> Void
 
     @Environment(\.openURL) private var openURL
+    @Environment(ComposeCoordinator.self) private var composer
     @State private var reader: ReaderModel
     @State private var webHeight: CGFloat = 24
     @State private var showsDetails = false
@@ -54,13 +55,17 @@ struct MessageCardView: View {
             switch decision {
             case .openExternal(let url): Button("Open in Browser") { openURL(url) }
             case .confirmCall(let url): Button("Call") { openURL(url) }
-            case .compose, .block: EmptyView()
+            case .compose(let components):
+                Button("Write Message") {
+                    if let url = components.url { composer.open(.mailto(url.absoluteString), in: session) }
+                }
+            case .block: EmptyView()
             }
         } message: { decision in
             switch decision {
             case .openExternal(let url): Text(verbatim: url.absoluteString)
             case .confirmCall(let url): Text(verbatim: url.path(percentEncoded: false))
-            case .compose: Text("Writing mail from a link comes with a later update.")
+            case .compose(let components): Text(verbatim: components.to.joined(separator: ", "))
             case .block: EmptyView()
             }
         }
@@ -80,7 +85,7 @@ struct MessageCardView: View {
     private var linkTitle: LocalizedStringKey {
         switch pendingLink {
         case .confirmCall: "Call this number?"
-        case .compose: "Compose"
+        case .compose: "Write to this address?"
         default: "Open this link?"
         }
     }

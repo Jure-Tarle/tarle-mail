@@ -11,6 +11,8 @@ import TMSync
 final class FakeMailData: Sendable {
     static let personal = "mb-personal"
     static let shared = "mb-shared"
+    /// A user folder of the personal mailbox, for moving mail into.
+    static let projects = MailboxRef.folder(mailboxId: personal, folderId: "projects").encoded
 
     struct Message {
         var summary: EmailSummary
@@ -23,6 +25,9 @@ final class FakeMailData: Sendable {
         var version = 1
         var messages: [String: Message] = [:]
         var destroyed: [(version: Int, id: String)] = []
+        /// `Message-ID` of what the fake server created (drafts and sent mail), by email id.
+        var messageIds: [String: String] = [:]
+        var created = 0
     }
 
     private let state = Mutex(State())
@@ -107,6 +112,48 @@ final class FakeMailData: Sendable {
         }
     }
 
+    /// Stores a draft the client created, like `Email/set` create, and removes the drafts it replaces.
+    func createDraft(_ draft: EmailDraft, messageId: String, destroying: [String]) -> String {
+        state.withLock { state in
+            for id in destroying where state.messages.removeValue(forKey: id) != nil {
+                state.version += 1
+                state.destroyed.append((state.version, id))
+            }
+            state.created += 1
+            state.version += 1
+            let id = "d\(state.created)"
+            let text = draft.textBody ?? ""
+            let summary = EmailSummary(
+                id: id, threadId: "td\(state.created)", mailboxIds: [draft.mailbox.encoded], keywords: [.draft, .seen],
+                from: [draft.from], to: draft.to, subject: draft.subject, receivedAt: Date(),
+                preview: String(text.prefix(120)), hasAttachment: !draft.attachments.isEmpty)
+            state.messages[id] = Message(summary: summary, text: draft.textBody, html: draft.htmlBody, changedAt: state.version)
+            state.messageIds[id] = messageId
+            return id
+        }
+    }
+
+    /// Sending: the draft leaves Drafts and shows up in Sent of its mailbox. A subject with `FAILSEND` is refused.
+    func submit(_ emailId: String) -> Bool {
+        state.withLock { state in
+            guard var message = state.messages[emailId] else { return false }
+            if message.summary.subject?.contains("FAILSEND") == true { return false }
+            let owner = message.summary.mailboxIds.first.map { MailboxRef.owner(of: $0) } ?? Self.personal
+            state.version += 1
+            message.summary.mailboxIds = [Self.role(owner, .sent)]
+            message.summary.keywords = [.seen]
+            message.changedAt = state.version
+            state.messages[emailId] = message
+            return true
+        }
+    }
+
+    func messages(withMessageID messageId: String) -> [EmailSummary] {
+        state.withLock { state in
+            state.messageIds.filter { $0.value == messageId }.compactMap { state.messages[$0.key]?.summary }
+        }
+    }
+
     func changes(since token: String) -> (updated: [String], destroyed: [String], threads: [String]) {
         let since = Int(token.dropFirst()) ?? 0
         return state.withLock { state in
@@ -135,6 +182,13 @@ final class FakeMailData: Sendable {
         for (owner, rights) in [(Self.personal, full), (Self.shared, readOnly)] {
             result.append(
                 Mailbox(id: owner, name: owner, sortOrder: 0, totalEmails: 0, unreadEmails: 0, myRights: rights))
+            if owner == Self.personal {
+                result.append(
+                    Mailbox(
+                        id: Self.projects, name: "Projects", parentId: owner, role: nil, sortOrder: 20,
+                        totalEmails: count(Self.projects, unread: false), unreadEmails: count(Self.projects, unread: true),
+                        myRights: rights))
+            }
             for (index, role) in SystemRole.allCases.enumerated() {
                 let id = Self.role(owner, role)
                 result.append(
@@ -233,15 +287,17 @@ struct FakeMailService: MailService {
     }
 
     func createDraft(_ draft: EmailDraft, messageId: String, destroying: [String]) async throws -> CreateOutcome {
-        .rejected(SetRejection(type: "forbidden", description: "Sending is not part of the fake server."))
+        .created(id: data.createDraft(draft, messageId: messageId, destroying: destroying))
     }
 
     func submit(identityId: IdentityID, emailId: String) async throws -> CreateOutcome {
-        .rejected(SetRejection(type: "forbidden", description: "Sending is not part of the fake server."))
+        data.submit(emailId) ? .created(id: "sub-\(emailId)") : .rejected(SetRejection(type: "tooManyRecipients", description: "The fake server refused this message."))
     }
 
     func lookupSend(messageId: String, draftEmailId: String?) async throws -> SendLookup {
-        SendLookup(draftExists: nil, messages: [], submittedEmailIds: [])
+        SendLookup(
+            draftExists: draftEmailId.map { data.message($0) != nil }, messages: data.messages(withMessageID: messageId),
+            submittedEmailIds: [])
     }
 
     func stateChanges(onFatalError: @escaping @Sendable (JMAPError) -> Void) -> AsyncStream<Void> {
@@ -264,7 +320,7 @@ struct FakeMailBackend: MailBackend {
     func search(filter: EmailFilter, limit: Int) async throws -> [EmailSummary] { [] }
 
     func upload(_ data: Data, type: String, name: String) async throws -> BlobRef {
-        throw LoadFailure.forbidden
+        BlobRef(kind: .upload, id: UUID().uuidString)
     }
 }
 #endif

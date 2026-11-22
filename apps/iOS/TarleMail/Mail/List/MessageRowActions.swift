@@ -54,6 +54,7 @@ private enum RowAction: CaseIterable {
 struct MessageRowActions: ViewModifier {
     let model: MessageListModel
     let row: MessageRow
+    @Environment(ToastCenter.self) private var toasts
     @State private var confirmsPermanentDelete = false
 
     func body(content: Content) -> some View {
@@ -86,7 +87,7 @@ struct MessageRowActions: ViewModifier {
             }
             .confirmationDialog("Delete permanently?", isPresented: $confirmsPermanentDelete, titleVisibility: .visible) {
                 Button("Delete Permanently", role: .destructive) {
-                    Task { await model.perform(.delete, ids: [row.id]) }
+                    Task { await MailActionRunner.run(.delete, ids: [row.id], model: model, toasts: toasts) }
                 }
             } message: {
                 Text("This message cannot be restored.")
@@ -114,7 +115,7 @@ struct MessageRowActions: ViewModifier {
         if action == .delete, model.deleteIsPermanent(ids: [row.id]) {
             confirmsPermanentDelete = true
         } else {
-            Task { await model.perform(action.mailAction(for: row), ids: [row.id]) }
+            Task { await MailActionRunner.run(action.mailAction(for: row), ids: [row.id], model: model, toasts: toasts) }
         }
     }
 

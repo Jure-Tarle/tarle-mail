@@ -8,9 +8,13 @@ struct MainTabView: View {
     let accountsModel: AccountsModel
     @Environment(AppEnvironment.self) private var environment
     @Environment(AppRouter.self) private var router
+    @Environment(ComposeCoordinator.self) private var composer
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var router = router
+        @Bindable var composer = composer
         if let session = environment.activeSession {
             let features = session.features
             TabView(selection: $router.tab) {
@@ -42,6 +46,17 @@ struct MainTabView: View {
             .sheet(isPresented: $router.isSettingsPresented) {
                 SettingsView(accountsModel: accountsModel)
             }
+            .sheet(item: $composer.presented) { session in
+                ComposerView(session: session) { composer.presented = nil }
+                    .presentationDetents([.large])
+            }
+            .onChange(of: composer.windowRequest, initial: true) { _, request in
+                guard let request else { return }
+                composer.windowRequest = nil
+                openWindow(id: "compose", value: request)
+            }
+            .overlay { ToastOverlay(center: toasts) }
+            .onShake(isActive: toasts.current?.action != nil) { toasts.performAction() }
             .onChange(of: features) { _, features in
                 // The account lost the feature (or another account became active): do not stay on a tab that is gone.
                 switch router.tab {

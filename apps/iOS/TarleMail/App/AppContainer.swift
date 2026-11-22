@@ -11,6 +11,10 @@ struct LaunchOptions {
     var isUITesting = false
     var startsSignedIn = false
     var deepLink: URL?
+    /// `-uiUndoDelay <seconds>`: the undo-send delay, short enough for a test to wait for the send.
+    var undoSendSeconds: Int?
+    /// `-uiVault <name>`: where the drafts of the composer are kept, so a test can end the app and find its draft.
+    var vaultName: String?
 
     /// The test switches exist in debug builds only: a release build never swaps in the fake server.
     init(arguments: [String]) {
@@ -19,6 +23,12 @@ struct LaunchOptions {
         startsSignedIn = isUITesting && arguments.contains("-uiSignedIn")
         if isUITesting, let index = arguments.firstIndex(of: "-uiDeepLink"), arguments.indices.contains(index + 1) {
             deepLink = URL(string: arguments[index + 1])
+        }
+        if isUITesting, let index = arguments.firstIndex(of: "-uiUndoDelay"), arguments.indices.contains(index + 1) {
+            undoSendSeconds = Int(arguments[index + 1])
+        }
+        if isUITesting, let index = arguments.firstIndex(of: "-uiVault"), arguments.indices.contains(index + 1) {
+            vaultName = arguments[index + 1]
         }
         #endif
     }
@@ -31,6 +41,8 @@ final class AppContainer {
     let environment: AppEnvironment
     let accountsModel: AccountsModel
     let lock: AppLock
+    let toasts: ToastCenter
+    let compose: ComposeCoordinator
     private var isStarted = false
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
@@ -41,12 +53,22 @@ final class AppContainer {
         #if DEBUG
         if launch.isUITesting {
             configuration = UITestFixtures.configuration()
+            UserDefaults.standard.removePersistentDomain(forName: "tm.uitesting")
             defaults = UserDefaults(suiteName: "tm.uitesting") ?? defaults
         }
         #endif
         environment = AppEnvironment(configuration: configuration)
         accountsModel = AccountsModel(environment: environment, deviceName: UIDevice.current.name)
         lock = AppLock(defaults: defaults)
+        let toasts = ToastCenter()
+        self.toasts = toasts
+        var vault = ComposeVault()
+        var undoDelay = Duration.seconds(10)
+        if let name = launch.vaultName {
+            vault = ComposeVault(directory: FileManager.default.temporaryDirectory.appending(path: "tm-uivault-\(name)", directoryHint: .isDirectory))
+        }
+        if let seconds = launch.undoSendSeconds { undoDelay = .seconds(seconds) }
+        compose = ComposeCoordinator(toasts: toasts, vault: vault, undoDelay: undoDelay)
     }
 
     /// Opens the stored accounts. Safe to call from every scene; only the first call works.

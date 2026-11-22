@@ -9,6 +9,7 @@ struct ConversationView: View {
     let session: AccountSession
     let emailID: String
     @Environment(AppRouter.self) private var router
+    @Environment(ComposeCoordinator.self) private var composer
     @State private var model: ConversationModel
     @State private var canArchive = false
     @State private var canDelete = false
@@ -25,6 +26,8 @@ struct ConversationView: View {
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            // The bar of the conversation takes the place of the tab bar, as in Mail.
+            .toolbarVisibility(.hidden, for: .tabBar)
             .alert(
                 "Action failed",
                 isPresented: Binding(get: { model.actionFailure != nil }, set: { if !$0 { model.dismissActionFailure() } })
@@ -116,7 +119,28 @@ struct ConversationView: View {
             .disabled(!canDelete)
             .accessibilityIdentifier("reader-delete")
             Spacer()
+            Button {
+                compose(.reply)
+            } label: {
+                Label("Reply", systemImage: "arrowshape.turn.up.left")
+            }
+            .disabled(model.opened == nil)
+            .accessibilityIdentifier("reader-reply")
+            Spacer()
             Menu {
+                Button {
+                    compose(.replyAll)
+                } label: {
+                    Label("Reply All", systemImage: "arrowshape.turn.up.left.2")
+                }
+                .accessibilityIdentifier("reader-reply-all")
+                Button {
+                    compose(.forward)
+                } label: {
+                    Label("Forward", systemImage: "arrowshape.turn.up.right")
+                }
+                .accessibilityIdentifier("reader-forward")
+                Divider()
                 Button {
                     run(.toggleRead)
                 } label: {
@@ -139,6 +163,18 @@ struct ConversationView: View {
                 Label("More", systemImage: "ellipsis.circle")
             }
             .accessibilityIdentifier("reader-more")
+        }
+    }
+
+    private enum Compose { case reply, replyAll, forward }
+
+    /// Opens the composer for the message the user opened (the newest one when it is not in the list).
+    private func compose(_ kind: Compose) {
+        guard let id = model.opened?.id else { return }
+        switch kind {
+        case .reply: composer.open(.reply(id), in: session)
+        case .replyAll: composer.open(.replyAll(id), in: session)
+        case .forward: composer.open(.forward(id), in: session)
         }
     }
 
