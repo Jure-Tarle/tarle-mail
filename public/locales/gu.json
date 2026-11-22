@@ -867,6 +867,7 @@
 	"devices.empty": "કોઈ ઉપકરણ સાઇન ઇન કરેલું નથી.",
 	"devices.signedIn": "{date} ના રોજ સાઇન ઇન કર્યું",
 	"devices.push": "સૂચનાઓ ચાલુ",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "સાઇન આઉટ કરો",
 	"devices.signOutConfirm": "{name} ને સાઇન આઉટ કરીએ? ઍપ તમને ફરીથી પાસવર્ડ માટે પૂછશે.",
 	"settingsPage.appPasswords.title": "ઍપ પાસવર્ડ",

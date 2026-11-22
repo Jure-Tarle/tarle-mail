@@ -865,6 +865,7 @@
 	"devices.empty": "ఏ పరికరమూ సైన్ ఇన్ కాలేదు.",
 	"devices.signedIn": "{date}న సైన్ ఇన్ అయింది",
 	"devices.push": "నోటిఫికేషన్‌లు ఆన్‌లో ఉన్నాయి",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "సైన్ అవుట్ చేయండి",
 	"devices.signOutConfirm": "{name}ను సైన్ అవుట్ చేయాలా? యాప్ మీ పాస్‌వర్డ్‌ను మళ్లీ అడుగుతుంది.",
 	"settingsPage.appPasswords.title": "యాప్ పాస్‌వర్డ్‌లు",

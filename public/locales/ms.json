@@ -866,6 +866,7 @@
 	"devices.empty": "Tiada peranti yang log masuk.",
 	"devices.signedIn": "Log masuk {date}",
 	"devices.push": "Pemberitahuan dihidupkan",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "Log keluar",
 	"devices.signOutConfirm": "Log keluar {name}? Apl akan meminta kata laluan anda sekali lagi.",
 	"settingsPage.appPasswords.title": "Kata Laluan Apl",

@@ -867,6 +867,7 @@
 	"devices.empty": "هیچ دستگاهی وارد نشده است.",
 	"devices.signedIn": "ورود در {date}",
 	"devices.push": "اعلان‌ها روشن",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "خروج از حساب",
 	"devices.signOutConfirm": "{name} از حساب خارج شود؟ برنامه دوباره گذرواژه شما را می‌خواهد.",
 	"settingsPage.appPasswords.title": "گذرواژه‌های برنامه",

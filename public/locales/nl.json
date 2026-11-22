@@ -867,6 +867,7 @@
 	"devices.empty": "Er zijn geen apparaten ingelogd.",
 	"devices.signedIn": "Ingelogd op {date}",
 	"devices.push": "Meldingen aan",
+	"devices.scopes": "Toegang: {scopes}",
 	"devices.signOut": "Afmelden",
 	"devices.signOutConfirm": "{name} afmelden? De app vraagt dan opnieuw om je wachtwoord.",
 	"settingsPage.appPasswords.title": "App-wachtwoorden",

@@ -867,6 +867,7 @@
 	"devices.empty": "ಯಾವುದೇ ಸಾಧನ ಸೈನ್ ಇನ್ ಆಗಿಲ್ಲ.",
 	"devices.signedIn": "{date} ರಂದು ಸೈನ್ ಇನ್ ಆಗಿದೆ",
 	"devices.push": "ಅಧಿಸೂಚನೆಗಳು ಆನ್ ಆಗಿವೆ",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "ಸೈನ್ ಔಟ್ ಮಾಡಿ",
 	"devices.signOutConfirm": "{name} ಅನ್ನು ಸೈನ್ ಔಟ್ ಮಾಡಬೇಕೇ? ಆ್ಯಪ್ ನಿಮ್ಮ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ಮತ್ತೆ ಕೇಳುತ್ತದೆ.",
 	"settingsPage.appPasswords.title": "ಆ್ಯಪ್ ಪಾಸ್‌ವರ್ಡ್‌ಗಳು",

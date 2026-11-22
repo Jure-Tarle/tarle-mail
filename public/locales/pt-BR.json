@@ -873,6 +873,7 @@
 	"devices.empty": "Nenhum dispositivo conectado.",
 	"devices.signedIn": "Conectado em {date}",
 	"devices.push": "Notificações ativadas",
+	"devices.scopes": "Acesso: {scopes}",
 	"devices.signOut": "Desconectar",
 	"devices.signOutConfirm": "Desconectar {name}? O aplicativo pedirá sua senha novamente.",
 	"settingsPage.appPasswords.title": "Senhas de aplicativo",

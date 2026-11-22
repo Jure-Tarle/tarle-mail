@@ -867,6 +867,7 @@
 	"devices.empty": "ਕੋਈ ਡਿਵਾਈਸ ਸਾਈਨ ਇਨ ਨਹੀਂ ਹੈ।",
 	"devices.signedIn": "{date} ਨੂੰ ਸਾਈਨ ਇਨ ਕੀਤਾ",
 	"devices.push": "ਸੂਚਨਾਵਾਂ ਚਾਲੂ",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "ਸਾਈਨ ਆਊਟ ਕਰੋ",
 	"devices.signOutConfirm": "{name} ਨੂੰ ਸਾਈਨ ਆਊਟ ਕਰਨਾ ਹੈ? ਐਪ ਤੁਹਾਡਾ ਪਾਸਵਰਡ ਦੁਬਾਰਾ ਮੰਗੇਗੀ।",
 	"settingsPage.appPasswords.title": "ਐਪ ਪਾਸਵਰਡ",

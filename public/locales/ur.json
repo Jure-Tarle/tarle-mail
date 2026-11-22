@@ -865,6 +865,7 @@
 	"devices.empty": "کوئی آلہ سائن ان نہیں ہے۔",
 	"devices.signedIn": "{date} کو سائن ان کیا",
 	"devices.push": "اطلاعات آن ہیں",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "سائن آؤٹ",
 	"devices.signOutConfirm": "{name} کو سائن آؤٹ کریں؟ ایپ دوبارہ آپ کا پاس ورڈ طلب کرے گی۔",
 	"settingsPage.appPasswords.title": "ایپ پاس ورڈز",

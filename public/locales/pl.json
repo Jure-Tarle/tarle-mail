@@ -879,6 +879,7 @@
 	"devices.empty": "Brak zalogowanych urządzeń.",
 	"devices.signedIn": "Zalogowano {date}",
 	"devices.push": "Powiadomienia włączone",
+	"devices.scopes": "Dostęp: {scopes}",
 	"devices.signOut": "Wyloguj",
 	"devices.signOutConfirm": "Wylogować {name}? Aplikacja ponownie poprosi o hasło.",
 	"settingsPage.appPasswords.title": "Hasła aplikacji",

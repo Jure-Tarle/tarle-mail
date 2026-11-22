@@ -866,6 +866,7 @@
 	"devices.empty": "ไม่มีอุปกรณ์ที่ลงชื่อเข้าใช้อยู่",
 	"devices.signedIn": "ลงชื่อเข้าใช้เมื่อ {date}",
 	"devices.push": "เปิดการแจ้งเตือนอยู่",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "ออกจากระบบ",
 	"devices.signOutConfirm": "ออกจากระบบ {name} หรือไม่ แอปจะขอรหัสผ่านของคุณอีกครั้ง",
 	"settingsPage.appPasswords.title": "รหัสผ่านแอป",

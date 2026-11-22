@@ -891,6 +891,7 @@
 	"devices.empty": "لا توجد أجهزة مسجّل الدخول عليها.",
 	"devices.signedIn": "سُجّل الدخول في {date}",
 	"devices.push": "الإشعارات مفعّلة",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "تسجيل الخروج",
 	"devices.signOutConfirm": "هل تريد تسجيل خروج {name}؟ سيطلب التطبيق كلمة مرورك مرة أخرى.",
 	"settingsPage.appPasswords.title": "كلمات مرور التطبيقات",

@@ -865,6 +865,7 @@
 	"devices.empty": "কোনো ডিভাইস সাইন ইন করা নেই।",
 	"devices.signedIn": "{date}-এ সাইন ইন করা হয়েছে",
 	"devices.push": "বিজ্ঞপ্তি চালু",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "সাইন আউট",
 	"devices.signOutConfirm": "{name} সাইন আউট করবেন? অ্যাপটি আবার আপনার পাসওয়ার্ড চাইবে।",
 	"settingsPage.appPasswords.title": "অ্যাপ পাসওয়ার্ড",
