@@ -107,6 +107,10 @@ enum Schema {
                 );
                 """)
         }
+        migrator.registerMigration("v2") { db in
+            // Opaque per-item progress of the outbox processor, for example how far a send got.
+            try db.execute(sql: "ALTER TABLE outbox ADD COLUMN progress TEXT")
+        }
         return migrator
     }
 }
