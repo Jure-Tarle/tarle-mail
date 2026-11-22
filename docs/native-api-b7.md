@@ -20,10 +20,11 @@ Routes under `/api/v1/admin/accounts/**` and `/api/v1/admin/mailboxes/**`. Every
 | `GET /api/v1/admin/accounts/[id]` | `GET /api/accounts/[id]` | adds `editable`, `canChangeRole`, `canTransferPrimary`, `passwordSet`, `canForwardEmail` |
 | `PATCH /api/v1/admin/accounts/[id]` | `PATCH /api/accounts/[id]` | `{ name, role, disabled, canManageMailboxes, canManageDomains?, canManageUsers?, calendarEnabled?, driveEnabled?, forwardingEmail?, password?, stepUpToken? }`; `403` for admin targets and role changes unless primary; `409` for a deleted account; the primary admin stays an enabled admin |
 | `POST /api/v1/admin/accounts/[id]/recovery` | `POST /api/accounts/[id]/recovery` | body `{ stepUpToken }`; `200 { ok, link, expiresInMinutes: 30 }`, `Cache-Control: no-store` |
+| `GET /api/v1/admin/accounts/[id]/mailboxes` | `GET /api/accounts/[id]/mailboxes` | `{ mailboxes: [{ id, localPart, displayName, domainId, hostname }] }`; the admin's own account, or one they may manage (`canManageUserAccount`: a delegated admin sees plain users, not admins); otherwise `404` |
 | `DELETE /api/v1/admin/accounts` | `DELETE /api/accounts` | `{ ids: string[], transferToId?: string }`: soft delete, drive and calendar go to `transferToId`. Not yourself (`400`), not the primary admin (`403`), not twice (`409`) |
 | `POST /api/v1/admin/accounts/[id]/restore` | `POST /api/accounts/[id]/restore` | `409` if the account is not deleted |
 
-Not included: transfer of the primary admin role (web only, irreversible), TOTP reset of another user (does not exist on the web either), the account's mailbox list (`GET /api/accounts/[id]/mailboxes`), avatars.
+Not included: transfer of the primary admin role (web only, irreversible), TOTP reset of another user (does not exist on the web either), avatars.
 
 ### Password reset and recovery link: step-up
 
@@ -37,6 +38,7 @@ Without a token, with a made-up one, a wrong action, another target account, a g
 | Route | Same as web | Notes |
 | --- | --- | --- |
 | `POST /api/v1/admin/mailboxes` | `POST /api/mailboxes` | `{ domainId, localPart, displayName?, type?: "personal" \| "shared", ownerUserId? }`; shared needs the Team licence; `ownerUserId` must be an account this admin created. `409` if the address is a mailbox or alias |
+| `GET /api/v1/admin/mailboxes/[id]` | `GET /api/mailboxes/[id]` | the mailbox with `permission`, `isPrimary`, `canManageSharing`; `404` without read access (own, shared grant, or a plain user's for `canManageUsers`) |
 | `PATCH /api/v1/admin/mailboxes/[id]` | `PATCH /api/mailboxes/[id]` | `displayName`, `signature`, auto-reply fields, `useAllDomains`, and the admin limits `storageLimitGb` (`null` = default, `0` = unlimited) and `dailySendLimit`; limits need the admin role; answers `404` without manage access |
 | `DELETE /api/v1/admin/mailboxes/[id]` | `DELETE /api/mailboxes/[id]` | owner with `canManageMailboxes`, or an admin for mailboxes of accounts they created; removes the routing first (`502` if that fails) |
 | `GET`, `POST /api/v1/admin/mailboxes/[id]/ownership` | `/api/mailboxes/[id]/ownership` | `POST { type: "shared" }` or `{ type: "personal", ownerUserId }`. The primary mailbox of an account is `409`. Writes `mailbox.ownership_changed` |

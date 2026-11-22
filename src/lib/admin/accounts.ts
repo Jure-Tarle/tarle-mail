@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { users } from "@/db/schema";
+import { domains, mailboxes, users } from "@/db/schema";
 import { createAccountResponse } from "@/app/api/accounts/create";
 import { AccountSecurityChangedError, PasskeyOnlyPasswordError, selectAccountById, updateAccountCredentials } from "@/app/api/accounts/[id]/utils";
 import { accountListItemFromUser, listAccountsForAdmin } from "@/app/api/accounts/utils";
@@ -97,6 +97,23 @@ export async function getAccount(env: CloudflareEnv, actor: AdminActor, id: stri
 			canTransferPrimary: isPrimaryAdmin(actor) && !account.isPrimaryAdmin && !account.disabled,
 		},
 	});
+}
+
+/** The mailboxes of an account: the admin's own, or those of an account they may manage. */
+export async function listAccountMailboxes(env: CloudflareEnv, actor: AdminActor, id: string) {
+	const db = getDb(env);
+	const account = await selectAccountById(db, id);
+	if (!account || (account.id !== actor.id && !canManageUserAccount(actor, account))) {
+		return NextResponse.json({ error: "Account not found" }, { status: 404 });
+	}
+	const rows = await db.select({
+		id: mailboxes.id,
+		localPart: mailboxes.localPart,
+		displayName: mailboxes.displayName,
+		domainId: mailboxes.domainId,
+		hostname: domains.hostname,
+	}).from(mailboxes).innerJoin(domains, eq(mailboxes.domainId, domains.id)).where(eq(mailboxes.userId, id));
+	return NextResponse.json({ mailboxes: rows });
 }
 
 export async function updateAccount(env: CloudflareEnv, actor: AdminActor, id: string, request: Request, proof: StepUpProof) {

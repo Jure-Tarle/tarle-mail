@@ -24,6 +24,8 @@ await build({
 			export * as accessV1 from "./src/app/api/v1/admin/mailboxes/[id]/access/route.ts";
 			export * as aliasesV1 from "./src/app/api/v1/admin/mailboxes/[id]/aliases/route.ts";
 			export * as storageV1 from "./src/app/api/v1/admin/mailboxes/[id]/storage/route.ts";
+			export * as accountMailboxesV1 from "./src/app/api/v1/admin/accounts/[id]/mailboxes/route.ts";
+			export * as accountMailboxesWeb from "./src/app/api/accounts/[id]/mailboxes/route.ts";
 			export * as accountsWeb from "./src/app/api/accounts/route.ts";
 			export * as accountWeb from "./src/app/api/accounts/[id]/route.ts";
 			export * as recoveryWeb from "./src/app/api/accounts/[id]/recovery/route.ts";
@@ -165,6 +167,8 @@ test("401 without a key, 403 without an admin token or with a made-up one, on ev
 		[m.recoveryV1.POST, "POST", "/api/v1/admin/accounts/target/recovery", ctx("target")],
 		[m.restoreV1.POST, "POST", "/api/v1/admin/accounts/target/restore", ctx("target")],
 		[m.mailboxesV1.POST, "POST", "/api/v1/admin/mailboxes"],
+		[m.accountMailboxesV1.GET, "GET", "/api/v1/admin/accounts/member/mailboxes", ctx("member")],
+		[m.mailboxV1.GET, "GET", "/api/v1/admin/mailboxes/m-team1", ctx("m-team1")],
 		[m.mailboxV1.PATCH, "PATCH", "/api/v1/admin/mailboxes/m-team1", ctx("m-team1")],
 		[m.mailboxV1.DELETE, "DELETE", "/api/v1/admin/mailboxes/m-team1", ctx("m-team1")],
 		[m.ownershipV1.GET, "GET", "/api/v1/admin/mailboxes/m-team1/ownership", ctx("m-team1")],
@@ -596,4 +600,37 @@ test("ownership: share a personal mailbox, give one away, primary mailbox is 409
 	const webEntry = audits(f.sql, "mailbox.ownership_changed")[2];
 	assert.deepEqual([webEntry.actor_user_id, webEntry.target_user_id, webEntry.mailbox_id], ["admin", "member", "m-work2"]);
 	assert.deepEqual(JSON.parse(webEntry.metadata), { from: { type: "personal", ownerUserId: "member" }, to: { type: "shared" } });
+});
+
+test("account mailboxes and mailbox read: parity with the web, delegated admin limits", async (t) => {
+	const f = await createFixture(t);
+	const admin = await f.admin("admin");
+	const delegate = await f.admin("delegate");
+	const session = await f.session("admin");
+
+	const native = await m.accountMailboxesV1.GET(admin.call("GET", "/api/v1/admin/accounts/member/mailboxes"), ctx("member"));
+	const webResponse = await m.accountMailboxesWeb.GET(web(session, "GET", "/api/accounts/member/mailboxes"), ctx("member"));
+	assert.equal(native.status, 200);
+	const list = await native.json();
+	assert.deepEqual(list, await webResponse.json());
+	assert.deepEqual(list.mailboxes.map((mailbox) => mailbox.localPart).sort(), ["member", "work", "work2"]);
+	assert.equal((await m.accountMailboxesV1.GET(admin.call("GET", "/api/v1/admin/accounts/nobody/mailboxes"), ctx("nobody"))).status, 404);
+
+	// A delegated admin sees the mailboxes of plain users and their own, not those of other admins or the primary admin.
+	assert.equal((await m.accountMailboxesV1.GET(delegate.call("GET", "/api/v1/admin/accounts/member/mailboxes"), ctx("member"))).status, 200);
+	assert.equal((await m.accountMailboxesV1.GET(delegate.call("GET", "/api/v1/admin/accounts/delegate/mailboxes"), ctx("delegate"))).status, 200);
+	for (const id of ["otheradmin", "admin"]) {
+		assert.equal((await m.accountMailboxesV1.GET(delegate.call("GET", `/api/v1/admin/accounts/${id}/mailboxes`), ctx(id))).status, 404, id);
+	}
+
+	const one = await m.mailboxV1.GET(admin.call("GET", "/api/v1/admin/mailboxes/m-work"), ctx("m-work"));
+	const oneWeb = await m.mailboxWeb.GET(web(session, "GET", "/api/mailboxes/m-work"), ctx("m-work"));
+	assert.equal(one.status, 200);
+	assert.deepEqual(await one.json(), await oneWeb.json());
+	assert.equal((await m.mailboxV1.GET(admin.call("GET", "/api/v1/admin/mailboxes/nope"), ctx("nope"))).status, 404);
+	// A delegated admin reads a plain user's mailbox settings, not the primary admin's shared mailbox or another admin's.
+	f.sql.prepare("INSERT INTO mailboxes (id, user_id, domain_id, local_part, type, created_at) VALUES ('m-oa', 'otheradmin', 'd1', 'oa', 'personal', 1)").run();
+	assert.equal((await m.mailboxV1.GET(delegate.call("GET", "/api/v1/admin/mailboxes/m-work"), ctx("m-work"))).status, 200);
+	assert.equal((await m.mailboxV1.GET(delegate.call("GET", "/api/v1/admin/mailboxes/m-oa"), ctx("m-oa"))).status, 404);
+	assert.equal((await m.mailboxV1.GET(delegate.call("GET", "/api/v1/admin/mailboxes/m-team1"), ctx("m-team1"))).status, 404);
 });
