@@ -1,0 +1,151 @@
+#if DEBUG
+import Foundation
+import TMAuth
+import TMFeatures
+import TMModel
+import TMNetworking
+import TMServerAPI
+import TMStore
+import TMSync
+
+/// The in-app fake environment for the UI tests (`-uiTesting`): a fake server for the sign-in and `/api/v1` calls, an
+/// in-memory mail server behind the sync engine, and a fresh container per launch. Nothing here talks to the network.
+///
+/// Accounts the fake sign-in knows:
+/// - `ada@example.com` / `correct-horse`: signs in with a device key;
+/// - `mfa@example.com` / any password: asks for a code, which is `123456`;
+/// - `passkey@example.com`: 403, the account has passkeys only;
+/// - `limited@example.com`: 429 with `Retry-After: 3`;
+/// - app password `tm-app-password-ok`: signs in with a mail-only key.
+enum UITestFixtures {
+    static let serverURL = URL(string: "https://mail.example.com")!
+    static let sessionURL = URL(string: "https://mail.example.com/jmap/session")!
+    static let deviceKey = "tm_fake_device_key"
+    static let appPassword = "tm-app-password-ok"
+    static let accountID = "acct-ada"
+    static let scopes = ["jmap", "mail:extras", "settings", "contacts"]
+
+    static var deviceCredential: AccountCredential {
+        AccountCredential(
+            key: deviceKey, keyId: "key-1", keyKind: .device, email: "ada@example.com", scopes: Set(scopes),
+            sessionURL: sessionURL)
+    }
+
+    static func configuration() -> AppEnvironmentConfiguration {
+        let container = FileManager.default.temporaryDirectory.appending(path: "tm-uitest-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let http = FakeHTTPClient()
+        return AppEnvironmentConfiguration(
+            container: container, http: http, authTransport: FakeAuthTransport(), credentials: InMemoryCredentialStore(),
+            undoSendDelay: .zero,
+            makeServices: { _, credential, directory in
+                let store = try AccountStore(directory: directory)
+                let service = FakeMailService(FakeMailData())
+                let engine = SyncEngine(store: store, service: service)
+                let permissions = PermissionBook()
+                let outbox = OutboxProcessor(
+                    store: store, service: service, reconciler: engine, configuration: OutboxConfiguration(undoDelay: .zero),
+                    permissions: permissions)
+                return AccountServices(
+                    store: store, engine: engine, outbox: outbox, backend: FakeMailBackend(service.data),
+                    api: ServerAPIClient(baseURL: credential.serverURL, credential: credential.bearer, http: http), http: http,
+                    permissions: permissions)
+            })
+    }
+}
+
+// MARK: Sign-in transport
+
+struct FakeAuthTransport: AuthTransport {
+    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        let host = request.url.host() ?? ""
+        if host == "unreachable.example.com" { throw AuthError.transport(.cannotFindHost) }
+        switch (request.method, request.url.path) {
+        case (.get, "/.well-known/jmap"):
+            if host == "notmail.example.com" { return HTTPResponse(status: 200, body: Data("<html></html>".utf8)) }
+            return HTTPResponse(status: 301, headers: ["Location": "/jmap/session"])
+        case (.get, "/jmap/session"):
+            guard request.headers["Authorization"] == "Bearer \(UITestFixtures.appPassword)" else { return Self.json(401, ["error": "Unauthorized"]) }
+            return Self.json(200, ["username": "ada@example.com"])
+        case (.post, "/api/auth/device"):
+            return Self.deviceLogin(request)
+        default:
+            return Self.json(404, ["error": "Not found"])
+        }
+    }
+
+    private static func deviceLogin(_ request: HTTPRequest) -> HTTPResponse {
+        let body = (request.body.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+        if body["challengeToken"] != nil {
+            return (body["code"] as? String) == "123456" ? signedIn() : json(401, ["error": "Code did not match"])
+        }
+        let email = (body["email"] as? String)?.lowercased() ?? ""
+        let password = body["password"] as? String ?? ""
+        switch email {
+        case "mfa@example.com": return json(200, ["mfaRequired": true, "challengeToken": "challenge-1"])
+        case "passkey@example.com": return json(403, ["error": "This account requires a passkey"])
+        case "limited@example.com": return json(429, ["error": "Too many attempts"], headers: ["Retry-After": "3"])
+        case "ada@example.com" where password == "correct-horse": return signedIn()
+        default: return json(401, ["error": "Invalid credentials"])
+        }
+    }
+
+    private static func signedIn() -> HTTPResponse {
+        json(
+            200,
+            [
+                "key": UITestFixtures.deviceKey, "keyId": "key-1", "email": "ada@example.com",
+                "scopes": UITestFixtures.scopes, "sessionUrl": UITestFixtures.sessionURL.absoluteString,
+            ])
+    }
+
+    static func json(_ status: Int, _ object: [String: Any], headers: [String: String] = [:]) -> HTTPResponse {
+        var headers = headers
+        headers["Content-Type"] = "application/json"
+        return HTTPResponse(status: status, headers: headers, body: (try? JSONSerialization.data(withJSONObject: object)) ?? Data())
+    }
+}
+
+// MARK: Authenticated calls
+
+struct FakeHTTPClient: HTTPClient {
+    /// A 1x1 PNG, what the image proxy answers.
+    private static let pixel = Data(
+        base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==") ?? Data()
+
+    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        guard request.credential?.bearerKey == UITestFixtures.deviceKey || request.credential?.bearerKey == UITestFixtures.appPassword else {
+            throw HTTPError.unauthorized(body: Data())
+        }
+        switch (request.method, request.url.path) {
+        case (.get, "/api/v1/me"):
+            return FakeAuthTransport.json(200, Self.profile(legacy: request.credential?.bearerKey == UITestFixtures.appPassword))
+        case (.get, "/api/v1/remote-images"):
+            return HTTPResponse(status: 200, headers: ["Content-Type": "image/png"], body: Self.pixel)
+        case (.delete, "/api/auth/device"), (.delete, "/api/mobile/push"):
+            return FakeAuthTransport.json(200, ["ok": true])
+        default:
+            throw HTTPError.notFound(body: Data())
+        }
+    }
+
+    private static func profile(legacy: Bool) -> [String: Any] {
+        [
+            "id": UITestFixtures.accountID, "email": "ada@example.com", "name": "Ada Lovelace", "role": "user",
+            "isPrimaryAdmin": false, "canManageUsers": false, "canManageDomains": false, "driveEnabled": false,
+            "requireSecondFactor": false, "totpEnabled": false,
+            "scopes": legacy ? ["jmap"] : UITestFixtures.scopes, "keyKind": legacy ? "legacy" : "device",
+            "attachmentPolicy": ["maxMb": 20, "cloudThresholdBytes": 10_485_760],
+            "mailboxes": [
+                [
+                    "id": FakeMailData.personal, "address": "ada@example.com", "displayName": "Ada Lovelace",
+                    "type": "personal", "permission": "full_access", "isPrimary": true,
+                ],
+                [
+                    "id": FakeMailData.shared, "address": "team@example.com", "displayName": "Team Support",
+                    "type": "shared", "permission": "read_only", "isPrimary": false,
+                ],
+            ],
+        ]
+    }
+}
+#endif

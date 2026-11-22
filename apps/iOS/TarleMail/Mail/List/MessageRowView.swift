@@ -1,0 +1,84 @@
+import SwiftUI
+import TMDesign
+import TMModel
+
+/// A large row: avatar, sender, subject, a two-line preview, time and indicators.
+struct MessageRowView: View {
+    let email: EmailSummary
+    /// Sent and Drafts show who the message went to instead of who sent it.
+    var showsRecipient = false
+
+    private var isUnread: Bool { !email.keywords.contains(.seen) }
+    private var isFlagged: Bool { email.keywords.contains(.flagged) }
+    private var person: EmailAddress? { (showsRecipient ? email.to.first : email.from.first) }
+    private var personName: String {
+        let name = person?.name?.trimmingCharacters(in: .whitespaces) ?? ""
+        return name.isEmpty ? (person?.email ?? String(localized: "Unknown sender")) : name
+    }
+    private var subject: String {
+        let text = email.subject?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return text.isEmpty ? String(localized: "(No subject)") : text
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ZStack(alignment: .topLeading) {
+                AvatarView(name: person?.name, email: person?.email ?? "", size: 44)
+                if isUnread {
+                    Circle()
+                        .fill(TMColor.accent)
+                        .frame(width: 12, height: 12)
+                        .overlay(Circle().stroke(TMColor.background, lineWidth: 2))
+                        .offset(x: -4, y: -4)
+                }
+            }
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(verbatim: personName)
+                        .font(TMTypography.sender)
+                        .fontWeight(isUnread ? .bold : .regular)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(verbatim: email.receivedAt.rowTimestamp)
+                        .font(TMTypography.timestamp)
+                        .foregroundStyle(TMColor.secondaryLabel)
+                }
+                Text(verbatim: subject)
+                    .font(TMTypography.subject)
+                    .fontWeight(isUnread ? .semibold : .regular)
+                    .lineLimit(1)
+                HStack(alignment: .top, spacing: 6) {
+                    Text(verbatim: email.preview)
+                        .font(TMTypography.preview)
+                        .foregroundStyle(TMColor.secondaryLabel)
+                        .lineLimit(2)
+                    Spacer(minLength: 0)
+                    if email.hasAttachment {
+                        Image(systemName: "paperclip")
+                            .foregroundStyle(TMColor.secondaryLabel)
+                    }
+                    if isFlagged {
+                        Image(systemName: "flag.fill")
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        var parts: [String] = []
+        if isUnread { parts.append(String(localized: "Unread")) }
+        if isFlagged { parts.append(String(localized: "Flagged")) }
+        parts.append(personName)
+        parts.append(subject)
+        if email.hasAttachment { parts.append(String(localized: "Has attachment")) }
+        parts.append(email.receivedAt.rowTimestamp)
+        parts.append(email.preview)
+        return parts.joined(separator: ", ")
+    }
+}

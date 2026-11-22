@@ -1,0 +1,99 @@
+import Foundation
+import Observation
+import TMFeatures
+import TMModel
+
+enum AppTab: String, Codable, Hashable, Sendable {
+    case mail, drive, contacts, admin, search
+}
+
+/// One step of the iPhone navigation stack in the Mail tab.
+enum MailRoute: Hashable {
+    case list(MailSelection)
+    case message(String)
+}
+
+/// Navigation state of one scene: tab, selected mailbox and open message, shared by the iPhone stack and the iPad
+/// split view, plus deep links and the state that survives a restart.
+@MainActor
+@Observable
+final class AppRouter {
+    var tab: AppTab = .mail
+    var selection: MailSelection?
+    var emailID: String?
+    var isSettingsPresented = false
+    var isAddingAccount = false
+    /// Message ids of the list the open message came from, for the previous/next buttons.
+    var siblingIDs: [String] = []
+    private(set) var pendingLink: DeepLink?
+
+    /// The stack path for the iPhone: mailbox, then message. Pushing and popping write the two values back.
+    var phonePath: [MailRoute] {
+        get {
+            guard let selection else { return [] }
+            return [.list(selection)] + (emailID.map { [.message($0)] } ?? [])
+        }
+        set {
+            var list: MailSelection?
+            var message: String?
+            for route in newValue {
+                switch route {
+                case .list(let value): list = value
+                case .message(let id): message = id
+                }
+            }
+            selection = list
+            emailID = message
+        }
+    }
+
+    // MARK: Deep links
+
+    func handle(_ url: URL, in environment: AppEnvironment) {
+        guard let link = DeepLink.parse(url) else { return }
+        pendingLink = link
+        applyPending(in: environment)
+    }
+
+    /// Opens the link once its account is signed in. Returns without effect while sessions are still loading.
+    func applyPending(in environment: AppEnvironment) {
+        guard let link = pendingLink, environment.session(for: link.account) != nil else { return }
+        pendingLink = nil
+        environment.activeAccountID = link.account
+        isSettingsPresented = false
+        tab = .mail
+        selection = link.selection
+        emailID = link.emailID
+    }
+
+    /// A link whose account never showed up is dropped.
+    func discardPending() {
+        pendingLink = nil
+    }
+
+    // MARK: State restoration
+
+    private struct Snapshot: Codable {
+        var tab: AppTab
+        var account: String?
+        var selection: String?
+        var email: String?
+    }
+
+    /// Serialized for `@SceneStorage`.
+    func snapshot(account: AccountID?) -> String {
+        let value = Snapshot(tab: tab, account: account?.rawValue, selection: selection?.routeKey, email: emailID)
+        guard let data = try? JSONEncoder().encode(value) else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    func restore(from text: String, in environment: AppEnvironment) {
+        guard let data = text.data(using: .utf8), let value = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
+        if let account = value.account.map(AccountID.init(rawValue:)), environment.session(for: account) != nil {
+            environment.activeAccountID = account
+        }
+        tab = value.tab
+        selection = value.selection.flatMap(MailSelection.init(routeKey:))
+        emailID = selection == nil ? nil : value.email
+    }
+}
