@@ -15,13 +15,17 @@ extension AccountStore {
     /// Stores `state`; `nil` forgets it, which makes the next sync a full one.
     public func setSyncState(_ state: String?, for key: String) async throws {
         try await database.write { db in
-            if let state {
-                try db.execute(
-                    sql: "INSERT INTO sync_state (key, state) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET state = excluded.state",
-                    arguments: [key, state])
-            } else {
-                try db.execute(sql: "DELETE FROM sync_state WHERE key = ?", arguments: [key])
-            }
+            try Self.setSyncState(db, state, for: key)
+        }
+    }
+
+    static func setSyncState(_ db: Database, _ state: String?, for key: String) throws {
+        if let state {
+            try db.execute(
+                sql: "INSERT INTO sync_state (key, state) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET state = excluded.state",
+                arguments: [key, state])
+        } else {
+            try db.execute(sql: "DELETE FROM sync_state WHERE key = ?", arguments: [key])
         }
     }
 
@@ -29,29 +33,13 @@ extension AccountStore {
 
     public func upsertThreads(_ threads: [ThreadSummary]) async throws {
         try await database.write { db in
-            for thread in threads {
-                try db.execute(
-                    sql: """
-                        INSERT INTO thread (id, emailIds, subject, participants, latestReceivedAt, unreadCount, hasAttachment)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(id) DO UPDATE SET emailIds = excluded.emailIds, subject = excluded.subject,
-                            participants = excluded.participants, latestReceivedAt = excluded.latestReceivedAt,
-                            unreadCount = excluded.unreadCount, hasAttachment = excluded.hasAttachment
-                        """,
-                    arguments: [
-                        thread.id, try JSONColumn.encode(thread.emailIds), thread.subject,
-                        try JSONColumn.encode(thread.participants), thread.latestReceivedAt.column, thread.unreadCount,
-                        thread.hasAttachment,
-                    ])
-            }
+            try Self.upsertThreads(db, threads)
         }
     }
 
     public func deleteThreads(ids: [String]) async throws {
         try await database.write { db in
-            for chunk in chunks(of: ids) {
-                try db.execute(sql: "DELETE FROM thread WHERE id IN (\(placeholders(chunk.count)))", arguments: StatementArguments(chunk))
-            }
+            try Self.deleteThreads(db, ids: ids)
         }
     }
 
@@ -61,25 +49,35 @@ extension AccountStore {
         }
     }
 
+    static func upsertThreads(_ db: Database, _ threads: [ThreadSummary]) throws {
+        for thread in threads {
+            try db.execute(
+                sql: """
+                    INSERT INTO thread (id, emailIds, subject, participants, latestReceivedAt, unreadCount, hasAttachment)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET emailIds = excluded.emailIds, subject = excluded.subject,
+                        participants = excluded.participants, latestReceivedAt = excluded.latestReceivedAt,
+                        unreadCount = excluded.unreadCount, hasAttachment = excluded.hasAttachment
+                    """,
+                arguments: [
+                    thread.id, try JSONColumn.encode(thread.emailIds), thread.subject,
+                    try JSONColumn.encode(thread.participants), thread.latestReceivedAt.column, thread.unreadCount,
+                    thread.hasAttachment,
+                ])
+        }
+    }
+
+    static func deleteThreads(_ db: Database, ids: [String]) throws {
+        for chunk in chunks(of: ids) {
+            try db.execute(sql: "DELETE FROM thread WHERE id IN (\(placeholders(chunk.count)))", arguments: StatementArguments(chunk))
+        }
+    }
+
     // MARK: Identities
 
     public func upsertIdentities(_ identities: [Identity]) async throws {
         try await database.write { db in
-            for identity in identities {
-                try db.execute(
-                    sql: """
-                        INSERT INTO identity (id, name, email, replyTo, bcc, textSignature, htmlSignature, mayDelete)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email,
-                            replyTo = excluded.replyTo, bcc = excluded.bcc, textSignature = excluded.textSignature,
-                            htmlSignature = excluded.htmlSignature, mayDelete = excluded.mayDelete
-                        """,
-                    arguments: [
-                        identity.id.encoded, identity.name, identity.email, try identity.replyTo.map(JSONColumn.encode),
-                        try identity.bcc.map(JSONColumn.encode), identity.textSignature, identity.htmlSignature,
-                        identity.mayDelete,
-                    ])
-            }
+            try Self.upsertIdentities(db, identities)
         }
     }
 
@@ -94,6 +92,24 @@ extension AccountStore {
     public func identities() async throws -> [Identity] {
         try await database.read { db in
             try Row.fetchAll(db, sql: "SELECT * FROM identity ORDER BY id").map(Identity.init(row:))
+        }
+    }
+
+    static func upsertIdentities(_ db: Database, _ identities: [Identity]) throws {
+        for identity in identities {
+            try db.execute(
+                sql: """
+                    INSERT INTO identity (id, name, email, replyTo, bcc, textSignature, htmlSignature, mayDelete)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email,
+                        replyTo = excluded.replyTo, bcc = excluded.bcc, textSignature = excluded.textSignature,
+                        htmlSignature = excluded.htmlSignature, mayDelete = excluded.mayDelete
+                    """,
+                arguments: [
+                    identity.id.encoded, identity.name, identity.email, try identity.replyTo.map(JSONColumn.encode),
+                    try identity.bcc.map(JSONColumn.encode), identity.textSignature, identity.htmlSignature,
+                    identity.mayDelete,
+                ])
         }
     }
 }

@@ -6,41 +6,29 @@ import TMModel
 public struct OutboxEntry: Hashable, Sendable, Identifiable {
     public var item: OutboxItem
     public var lastError: String?
+    /// Opaque progress the outbox processor keeps between attempts, for example how far a send got.
+    public var progress: String?
 
     public var id: UUID { item.id }
 
-    public init(item: OutboxItem, lastError: String? = nil) {
+    public init(item: OutboxItem, lastError: String? = nil, progress: String? = nil) {
         self.item = item
         self.lastError = lastError
+        self.progress = progress
     }
 }
 
 extension AccountStore {
     public func enqueue(_ item: OutboxItem) async throws {
         try await database.write { db in
-            try db.execute(
-                sql: """
-                    INSERT INTO outbox (id, kind, payload, createdAt, attempts, state, lastError)
-                    VALUES (?, ?, ?, ?, ?, ?, NULL)
-                    """,
-                arguments: [
-                    item.id.uuidString, item.kind.rawValue, try JSONColumn.encode(item.payload), item.createdAt.column,
-                    item.attempts, item.state.rawValue,
-                ])
+            try Self.insertOutbox(db, item)
         }
     }
 
     /// Items in the order they were created (ties in insertion order), optionally only those in `states`.
     public func outbox(states: Set<OutboxState>? = nil) async throws -> [OutboxEntry] {
         try await database.read { db in
-            try Row.fetchAll(db, sql: "SELECT * FROM outbox ORDER BY createdAt, rowid").compactMap { row in
-                let state = OutboxState(rawValue: row["state"])
-                guard let state, states?.contains(state) ?? true else { return nil }
-                let item = OutboxItem(
-                    id: UUID(uuidString: row["id"]) ?? UUID(), payload: try JSONColumn.decode(row["payload"]),
-                    createdAt: Date(column: row["createdAt"]), attempts: row["attempts"], state: state)
-                return OutboxEntry(item: item, lastError: row["lastError"])
-            }
+            try Self.outboxEntries(db, states: states)
         }
     }
 
@@ -63,5 +51,31 @@ extension AccountStore {
         try await database.write { db in
             try db.execute(sql: "DELETE FROM outbox WHERE id = ?", arguments: [id.uuidString])
         }
+    }
+
+    static func insertOutbox(_ db: Database, _ item: OutboxItem) throws {
+        try db.execute(
+            sql: """
+                INSERT INTO outbox (id, kind, payload, createdAt, attempts, state, lastError)
+                VALUES (?, ?, ?, ?, ?, ?, NULL)
+                """,
+            arguments: [
+                item.id.uuidString, item.kind.rawValue, try JSONColumn.encode(item.payload), item.createdAt.column,
+                item.attempts, item.state.rawValue,
+            ])
+    }
+
+    static func outboxEntries(_ db: Database, states: Set<OutboxState>?, id: UUID? = nil) throws -> [OutboxEntry] {
+        let filter = id == nil ? "" : " WHERE id = ?"
+        let arguments: StatementArguments = id.map { [$0.uuidString] } ?? []
+        return try Row.fetchAll(db, sql: "SELECT * FROM outbox\(filter) ORDER BY createdAt, rowid", arguments: arguments)
+            .compactMap { row in
+                let state = OutboxState(rawValue: row["state"])
+                guard let state, states?.contains(state) ?? true else { return nil }
+                let item = OutboxItem(
+                    id: UUID(uuidString: row["id"]) ?? UUID(), payload: try JSONColumn.decode(row["payload"]),
+                    createdAt: Date(column: row["createdAt"]), attempts: row["attempts"], state: state)
+                return OutboxEntry(item: item, lastError: row["lastError"], progress: row["progress"])
+            }
     }
 }

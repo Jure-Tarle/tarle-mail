@@ -44,36 +44,44 @@ extension AccountStore {
 
     public func upsertMailboxes(_ mailboxes: [Mailbox]) async throws {
         try await database.write { db in
-            for mailbox in mailboxes {
-                try db.execute(
-                    sql: """
-                        INSERT INTO mailbox (id, name, parentId, role, sortOrder, totalEmails, unreadEmails, myRights)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(id) DO UPDATE SET name = excluded.name, parentId = excluded.parentId,
-                            role = excluded.role, sortOrder = excluded.sortOrder, totalEmails = excluded.totalEmails,
-                            unreadEmails = excluded.unreadEmails, myRights = excluded.myRights
-                        """,
-                    arguments: [
-                        mailbox.id, mailbox.name, mailbox.parentId, mailbox.role?.rawValue, mailbox.sortOrder,
-                        mailbox.totalEmails, mailbox.unreadEmails, try JSONColumn.encode(mailbox.myRights),
-                    ]
-                )
-            }
+            try Self.upsertMailboxes(db, mailboxes)
         }
     }
 
     /// Removes the mailboxes and their cache: emails that were only in these mailboxes go too.
     public func deleteMailboxes(ids: [String]) async throws {
         try await database.write { db in
-            for chunk in chunks(of: ids) {
-                let arguments = StatementArguments(chunk)
-                let emailIds = try String.fetchAll(
-                    db, sql: "SELECT emailId FROM email_mailbox WHERE mailboxId IN (\(placeholders(chunk.count)))",
-                    arguments: arguments)
-                try db.execute(sql: "DELETE FROM email_mailbox WHERE mailboxId IN (\(placeholders(chunk.count)))", arguments: arguments)
-                try Self.deleteOrphanedEmails(db, among: emailIds)
-                try db.execute(sql: "DELETE FROM mailbox WHERE id IN (\(placeholders(chunk.count)))", arguments: arguments)
-            }
+            try Self.deleteMailboxes(db, ids: ids)
+        }
+    }
+
+    static func upsertMailboxes(_ db: Database, _ mailboxes: [Mailbox]) throws {
+        for mailbox in mailboxes {
+            try db.execute(
+                sql: """
+                    INSERT INTO mailbox (id, name, parentId, role, sortOrder, totalEmails, unreadEmails, myRights)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET name = excluded.name, parentId = excluded.parentId,
+                        role = excluded.role, sortOrder = excluded.sortOrder, totalEmails = excluded.totalEmails,
+                        unreadEmails = excluded.unreadEmails, myRights = excluded.myRights
+                    """,
+                arguments: [
+                    mailbox.id, mailbox.name, mailbox.parentId, mailbox.role?.rawValue, mailbox.sortOrder,
+                    mailbox.totalEmails, mailbox.unreadEmails, try JSONColumn.encode(mailbox.myRights),
+                ]
+            )
+        }
+    }
+
+    static func deleteMailboxes(_ db: Database, ids: [String]) throws {
+        for chunk in chunks(of: ids) {
+            let arguments = StatementArguments(chunk)
+            let emailIds = try String.fetchAll(
+                db, sql: "SELECT emailId FROM email_mailbox WHERE mailboxId IN (\(placeholders(chunk.count)))",
+                arguments: arguments)
+            try db.execute(sql: "DELETE FROM email_mailbox WHERE mailboxId IN (\(placeholders(chunk.count)))", arguments: arguments)
+            try deleteOrphanedEmails(db, among: emailIds)
+            try db.execute(sql: "DELETE FROM mailbox WHERE id IN (\(placeholders(chunk.count)))", arguments: arguments)
         }
     }
 
@@ -89,32 +97,36 @@ extension AccountStore {
     public func upsertEmails(_ emails: [EmailSummary]) async throws {
         guard !emails.isEmpty else { return }
         try await database.write { db in
-            for email in emails {
-                try db.execute(
-                    sql: """
-                        INSERT INTO email (id, threadId, keywords, fromAddresses, toAddresses, subject, sentAt, receivedAt,
-                                           preview, hasAttachment, size)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(id) DO UPDATE SET threadId = excluded.threadId, keywords = excluded.keywords,
-                            fromAddresses = excluded.fromAddresses, toAddresses = excluded.toAddresses,
-                            subject = excluded.subject, sentAt = excluded.sentAt, receivedAt = excluded.receivedAt,
-                            preview = excluded.preview, hasAttachment = excluded.hasAttachment, size = excluded.size
-                        """,
-                    arguments: [
-                        email.id, email.threadId, try JSONColumn.encode(email.keywords.sorted { $0.rawValue < $1.rawValue }),
-                        try JSONColumn.encode(email.from), try JSONColumn.encode(email.to), email.subject,
-                        email.sentAt?.column, email.receivedAt.column, email.preview, email.hasAttachment, email.size,
-                    ]
-                )
-                try db.execute(sql: "DELETE FROM email_mailbox WHERE emailId = ?", arguments: [email.id])
-                for mailboxId in email.mailboxIds.sorted() {
-                    try db.execute(
-                        sql: "INSERT INTO email_mailbox (emailId, mailboxId, receivedAt) VALUES (?, ?, ?)",
-                        arguments: [email.id, mailboxId, email.receivedAt.column])
-                }
-            }
-            try Self.reindex(db, emailIds: emails.map(\.id))
+            try Self.upsertEmails(db, emails)
         }
+    }
+
+    static func upsertEmails(_ db: Database, _ emails: [EmailSummary]) throws {
+        for email in emails {
+            try db.execute(
+                sql: """
+                    INSERT INTO email (id, threadId, keywords, fromAddresses, toAddresses, subject, sentAt, receivedAt,
+                                       preview, hasAttachment, size)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET threadId = excluded.threadId, keywords = excluded.keywords,
+                        fromAddresses = excluded.fromAddresses, toAddresses = excluded.toAddresses,
+                        subject = excluded.subject, sentAt = excluded.sentAt, receivedAt = excluded.receivedAt,
+                        preview = excluded.preview, hasAttachment = excluded.hasAttachment, size = excluded.size
+                    """,
+                arguments: [
+                    email.id, email.threadId, try JSONColumn.encode(email.keywords.sorted { $0.rawValue < $1.rawValue }),
+                    try JSONColumn.encode(email.from), try JSONColumn.encode(email.to), email.subject,
+                    email.sentAt?.column, email.receivedAt.column, email.preview, email.hasAttachment, email.size,
+                ]
+            )
+            try db.execute(sql: "DELETE FROM email_mailbox WHERE emailId = ?", arguments: [email.id])
+            for mailboxId in email.mailboxIds.sorted() {
+                try db.execute(
+                    sql: "INSERT INTO email_mailbox (emailId, mailboxId, receivedAt) VALUES (?, ?, ?)",
+                    arguments: [email.id, mailboxId, email.receivedAt.column])
+            }
+        }
+        try reindex(db, emailIds: emails.map(\.id))
     }
 
     public func deleteEmails(ids: [String]) async throws {

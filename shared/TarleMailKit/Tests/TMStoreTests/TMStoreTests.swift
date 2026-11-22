@@ -27,7 +27,7 @@ func makeMailbox(_ id: String, role: SystemRole? = nil, sortOrder: Int = 0) -> M
 }
 
 @Suite struct MigrationTests {
-    @Test func emptyDatabaseMigratesToV1() async throws {
+    @Test func emptyDatabaseMigratesToCurrentVersion() async throws {
         let directory = makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try AccountStore(directory: directory)
@@ -39,7 +39,7 @@ func makeMailbox(_ id: String, role: SystemRole? = nil, sortOrder: Int = 0) -> M
                 try Schema.migrator.appliedIdentifiers(db)
             )
         }
-        #expect(applied == ["v1"])
+        #expect(applied == ["v1", "v2"])
         for table in [
             "mailbox", "email", "email_mailbox", "email_body", "attachment_meta", "thread", "identity", "sync_state",
             "outbox", "email_fts",
