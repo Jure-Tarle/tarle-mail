@@ -1070,6 +1070,34 @@ export const authStepUps = sqliteTable(
 	(t) => [index("auth_step_ups_user_idx").on(t.userId)],
 );
 
+/**
+ * Short-lived admin token a native app obtains with password and second factor (`POST /api/v1/me/admin-session`).
+ * Only the SHA-256 hash is stored. It is bound to one device key and to the user's security version, and
+ * ends when the key is deleted (cascade), expires, is revoked, or the security version moves.
+ */
+export const nativeAdminTokens = sqliteTable(
+	"native_admin_tokens",
+	{
+		id: text("id").primaryKey(),
+		tokenHash: text("token_hash").notNull().unique(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		apiKeyId: text("api_key_id")
+			.notNull()
+			.references(() => apiKeys.id, { onDelete: "cascade" }),
+		/** JSON array of the `admin:*` scopes the role had when the token was issued. */
+		scopes: text("scopes").notNull(),
+		securityVersion: integer("security_version").notNull(),
+		createdAt: timestamp("created_at")
+			.notNull()
+			.$defaultFn(() => new Date()),
+		expiresAt: timestamp("expires_at").notNull(),
+		revokedAt: timestamp("revoked_at"),
+	},
+	(t) => [index("native_admin_tokens_user_idx").on(t.userId), index("native_admin_tokens_api_key_idx").on(t.apiKeyId)],
+);
+
 export const auditLogs = sqliteTable(
 	"audit_logs",
 	{

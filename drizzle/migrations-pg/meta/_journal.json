@@ -127,6 +127,13 @@
       "when": 1793625984890,
       "tag": "0017_auto_draft_skip_senders",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793712384890,
+      "tag": "0018_native_admin_tokens",
+      "breakpoints": true
     }
   ]
 }
