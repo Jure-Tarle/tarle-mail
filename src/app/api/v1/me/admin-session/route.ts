@@ -35,11 +35,12 @@ export async function POST(request: Request) {
 	if (!parsed.success) return fail("invalid_request", 400);
 	if (!hasPasswordHash(user.passwordHash)) return fail("passkey_only", 403);
 	if (!user.totpEnabled || !user.totpSecret) return fail("totp_required", 403);
+	// Checked before the second factor so an admin without manage rights does not spend a recovery code.
+	const scopes = adminScopesFor(user);
+	if (scopes.length === 0) return fail("no_admin_scopes", 403);
 	if (!verifyPassword(parsed.data.password, user.passwordHash)) return fail("password_incorrect", 400);
 	if (!parsed.data.code) return fail("verification_required", 401);
 	if (!(await verifySecondFactor(env, user, parsed.data.code))) return fail("code_mismatch", 401);
-	const scopes = adminScopesFor(user);
-	if (scopes.length === 0) return fail("no_admin_scopes", 403);
 	const token = await issueNativeAdminToken(env, { userId: user.id, keyId: key.keyId, scopes, securityVersion: user.securityVersion });
 	await recordAuthActivity(env, { action: "auth.admin_session", userId: user.id, request });
 	return NextResponse.json(
