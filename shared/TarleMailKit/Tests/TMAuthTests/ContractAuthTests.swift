@@ -184,6 +184,11 @@ struct ContractAuthTests {
 
         #expect(outcome == .revokedOnServer)
         #expect(try store.load(for: account) == nil)
-        await #expect(throws: HTTPError.unauthorized) { try await me.fetch(using: credential) }
+        await #expect {
+            try await me.fetch(using: credential)
+        } throws: { error in
+            if case HTTPError.unauthorized = error { return true }
+            return false
+        }
     }
 }
