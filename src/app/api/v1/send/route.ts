@@ -7,11 +7,14 @@ import { decodeBase64Content } from "@/lib/email/attachments";
 import { readJsonBody } from "@/lib/http/request";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { getSendErrorStatus } from "@/app/api/send/error-utils";
+import { isPastSchedule } from "@/app/api/send/utils";
 
 export async function POST(request: Request) {
 	const env = getEnv();
 	const auth = await authenticateApiKey(env, request.headers.get("authorization"));
-	if (!auth || !requireScope(auth.scopes, "send")) {
+	// `send` keys send anything; native keys (`mail:extras`) may only schedule a send.
+	const canSend = !!auth && requireScope(auth.scopes, "send");
+	if (!auth || (!canSend && !requireScope(auth.scopes, "mail:extras"))) {
 		return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	}
 
@@ -25,6 +28,13 @@ export async function POST(request: Request) {
 	const parsed = sendEmailSchema.safeParse(body);
 	if (!parsed.success) {
 		return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+	}
+	if (!canSend && !parsed.data.scheduledAt) {
+		return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+	}
+	// isPastSchedule tolerates 60 s of clock skew, which would send at once; a schedule-only key gets none.
+	if (isPastSchedule(parsed.data.scheduledAt, canSend ? Date.now() : Date.now() + 60_000)) {
+		return NextResponse.json({ error: "Scheduled time has already passed" }, { status: 400 });
 	}
 	if (auth.mailboxIds && !auth.mailboxIds.includes(parsed.data.mailboxId)) {
 		return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });

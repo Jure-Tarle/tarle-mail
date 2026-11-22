@@ -38,7 +38,7 @@ test("node sqlite keeps stock durability and cache defaults", () => {
 test("upstream sqlite setup does not mention a private mailbox size or host cache knobs", () => {
 	const source = readFileSync(join(root, "server/runtime/sqlite-database.ts"), "utf8");
 	assert.equal(source.includes("13GB"), false);
-	const route = readFileSync(join(root, "src/app/api/messages/route.ts"), "utf8");
+	const route = readFileSync(join(root, "src/lib/messages/list.ts"), "utf8");
 	assert.equal(route.includes("13GB"), false);
 	assert.equal(route.includes("maxScan"), false);
 });
