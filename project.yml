@@ -35,6 +35,26 @@ targets:
     dependencies:
       - package: TarleMailKit
         product: TMModel
+      - package: TarleMailKit
+        product: TMNetworking
+      - package: TarleMailKit
+        product: TMAuth
+      - package: TarleMailKit
+        product: TMJMAP
+      - package: TarleMailKit
+        product: TMServerAPI
+      - package: TarleMailKit
+        product: TMStore
+      - package: TarleMailKit
+        product: TMSync
+      - package: TarleMailKit
+        product: TMMailContent
+      - package: TarleMailKit
+        product: TMPush
+      - package: TarleMailKit
+        product: TMFeatures
+      - package: TarleMailKit
+        product: TMDesign
   TarleMail-iOS:
     type: application
     platform: iOS
@@ -55,6 +75,26 @@ targets:
     dependencies:
       - package: TarleMailKit
         product: TMModel
+      - package: TarleMailKit
+        product: TMNetworking
+      - package: TarleMailKit
+        product: TMAuth
+      - package: TarleMailKit
+        product: TMJMAP
+      - package: TarleMailKit
+        product: TMServerAPI
+      - package: TarleMailKit
+        product: TMStore
+      - package: TarleMailKit
+        product: TMSync
+      - package: TarleMailKit
+        product: TMMailContent
+      - package: TarleMailKit
+        product: TMPush
+      - package: TarleMailKit
+        product: TMFeatures
+      - package: TarleMailKit
+        product: TMDesign
 schemes:
   TarleMail-macOS:
     build:
