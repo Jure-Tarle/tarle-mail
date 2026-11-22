@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
 import { getDb } from "@/db";
+import { isMailboxInKeyScope } from "@/lib/api/native-mailbox-scope";
 import { messageAttachments, messages } from "@/db/schema";
 import { hasMailboxPermission, listAccessibleMailboxes } from "@/lib/mailboxes/access";
 import { driveTypesCondition } from "./categories";
@@ -18,12 +19,13 @@ function senderName(from: string): string {
 /**
  * Files attached to mail the user can read, received or sent. Inline images, drafts, trash and spam are left out. With `trashed`, lists the attachments in the Drive trash instead.
  * Deleting needs more than read-only access to the mailbox. The attachment's own id is the item id; it is opened through `/api/drive/attachments/<id>/content`.
+ * A native key limited to `keyMailboxIds` only sees attachments of those mailboxes.
  */
-export async function listDriveAttachments(db: Db, user: Parameters<typeof listAccessibleMailboxes>[1], categories: DriveCategory[], trashed = false): Promise<DriveItemDto[]> {
-	const accessible = await listAccessibleMailboxes(db, user);
+export async function listDriveAttachments(db: Db, user: Parameters<typeof listAccessibleMailboxes>[1], categories: DriveCategory[], trashed = false, keyMailboxIds: string[] | null = null): Promise<DriveItemDto[]> {
+	const accessible = (await listAccessibleMailboxes(db, user)).filter((mailbox) => isMailboxInKeyScope(keyMailboxIds, mailbox.id));
 	const mailboxIds = accessible.map((mailbox) => mailbox.id);
 	const permissions = new Map(accessible.map((mailbox) => [mailbox.id, mailbox.permission]));
-	const scopes = [and(isNull(messages.mailboxId), eq(messages.userId, user.id))];
+	const scopes: ReturnType<typeof and>[] = keyMailboxIds ? [] : [and(isNull(messages.mailboxId), eq(messages.userId, user.id))];
 	for (let index = 0; index < mailboxIds.length; index += MAILBOX_CHUNK) scopes.push(inArray(messages.mailboxId, mailboxIds.slice(index, index + MAILBOX_CHUNK)));
 	const typeFilter = categories.length ? [driveTypesCondition(categories, { contentType: messageAttachments.contentType, name: messageAttachments.filename })] : [];
 
