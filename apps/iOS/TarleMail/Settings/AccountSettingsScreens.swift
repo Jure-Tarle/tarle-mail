@@ -560,15 +560,16 @@ struct SwipeSettingsView: View {
 struct SecuritySettingsView: View {
     let session: AccountSession
 
-    private var webSettings: URL { session.account.serverURL.appending(path: "settings") }
+    // Web routes from src/app/(settings)/settings: password, passkeys and TOTP live on /settings/security.
+    private func web(_ path: String) -> URL { session.account.serverURL.appending(path: path) }
 
     var body: some View {
         Form {
             Section {
-                link("Password", systemImage: "key")
-                link("Passkeys", systemImage: "person.badge.key")
-                link("Two-Factor Code (TOTP)", systemImage: "lock.shield")
-                link("App Passwords", systemImage: "rectangle.and.hand.point.up.left")
+                link("Password", systemImage: "key", path: "settings/security")
+                link("Passkeys", systemImage: "person.badge.key", path: "settings/security")
+                link("Two-Factor Code (TOTP)", systemImage: "lock.shield", path: "settings/security")
+                link("App Passwords", systemImage: "rectangle.and.hand.point.up.left", path: "settings/app-passwords")
             } footer: {
                 Text("These are set up in the Tarle Mail web app. They open in Safari.")
             }
@@ -577,8 +578,8 @@ struct SecuritySettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func link(_ title: LocalizedStringKey, systemImage: String) -> some View {
-        Link(destination: webSettings) {
+    private func link(_ title: LocalizedStringKey, systemImage: String, path: String) -> some View {
+        Link(destination: web(path)) {
             HStack {
                 Label(title, systemImage: systemImage)
                 Spacer()
