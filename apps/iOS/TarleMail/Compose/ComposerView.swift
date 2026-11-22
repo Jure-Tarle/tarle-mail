@@ -42,6 +42,7 @@ private struct ComposerForm: View {
     let close: () -> Void
 
     @Environment(ComposeCoordinator.self) private var coordinator
+    @Environment(LocalPreferences.self) private var preferences
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.fontResolutionContext) private var fontContext
@@ -123,7 +124,10 @@ private struct ComposerForm: View {
                 Task {
                     await model.schedule(at: date)
                     if case .scheduled = model.sendState {
-                        toasts.show(Toast(message: String(localized: "Scheduled for \(date.formatted(date: .abbreviated, time: .shortened))")))
+                        var message = String(localized: "Scheduled for \(date.formatted(date: .abbreviated, time: .shortened))")
+                        // The server takes the reminder with a message that goes out now, not with a queued one.
+                        if session.followUpDays != nil { message += " " + String(localized: "No reminder is set for scheduled messages.") }
+                        toasts.show(Toast(message: message))
                         await coordinator.finish(session, keepDraft: false)
                         close()
                     }
@@ -349,6 +353,17 @@ private struct ComposerForm: View {
                     } label: {
                         Label("Insert Template…", systemImage: "doc.text")
                     }
+                    .accessibilityIdentifier("composer-insert-template")
+                    Picker(
+                        selection: Binding(
+                            get: { session.followUpDays ?? 0 }, set: { session.followUpDays = $0 == 0 ? nil : $0 })
+                    ) {
+                        Text("Off").tag(0)
+                        ForEach(FollowUpChoice.allCases) { Text($0.title).tag($0.rawValue) }
+                    } label: {
+                        Label("Remind If No Reply", systemImage: "bell")
+                    }
+                    .accessibilityIdentifier("composer-follow-up")
                 }
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
@@ -364,17 +379,19 @@ private struct ComposerForm: View {
             .accessibilityIdentifier("composer-send")
         }
         ToolbarItemGroup(placement: .keyboard) {
-            formattingButton("Bold", systemImage: "bold", isOn: typing.bold) { toggleBold() }
-            formattingButton("Italic", systemImage: "italic", isOn: typing.italic) { toggleItalic() }
-            formattingButton("Underline", systemImage: "underline", isOn: typing.underline) {
-                text.transformAttributes(in: &selection) { $0.underlineStyle = $0.underlineStyle == nil ? .single : nil }
-            }
-            formattingButton("Strikethrough", systemImage: "strikethrough", isOn: typing.strike) {
-                text.transformAttributes(in: &selection) { $0.strikethroughStyle = $0.strikethroughStyle == nil ? .single : nil }
-            }
-            formattingButton("Link", systemImage: "link", isOn: typing.link != nil) {
-                linkText = ""
-                isAddingLink = true
+            if preferences.composeFormat == .rich {
+                formattingButton("Bold", systemImage: "bold", isOn: typing.bold) { toggleBold() }
+                formattingButton("Italic", systemImage: "italic", isOn: typing.italic) { toggleItalic() }
+                formattingButton("Underline", systemImage: "underline", isOn: typing.underline) {
+                    text.transformAttributes(in: &selection) { $0.underlineStyle = $0.underlineStyle == nil ? .single : nil }
+                }
+                formattingButton("Strikethrough", systemImage: "strikethrough", isOn: typing.strike) {
+                    text.transformAttributes(in: &selection) { $0.strikethroughStyle = $0.strikethroughStyle == nil ? .single : nil }
+                }
+                formattingButton("Link", systemImage: "link", isOn: typing.link != nil) {
+                    linkText = ""
+                    isAddingLink = true
+                }
             }
             Spacer()
             Button("Done") { bodyFocused = false }
@@ -449,7 +466,9 @@ private struct ComposerForm: View {
     private func editorChanged(_ new: AttributedString) {
         guard didLoad, new != lastEditorText else { return }
         lastEditorText = new
-        model.setBody(html: RichText.html(from: new, context: fontContext), text: RichText.plainText(from: new))
+        // Plain text as the default format sends no HTML part.
+        let html = preferences.composeFormat == .plain ? "" : RichText.html(from: new, context: fontContext)
+        model.setBody(html: html, text: RichText.plainText(from: new))
     }
 
     private func changeIdentity(_ id: IdentityID) {
@@ -628,7 +647,8 @@ private struct ScheduleSheet: View {
     }
 }
 
-struct TemplateContent {
+struct TemplateContent: Identifiable {
+    var id: String
     var subject: String?
     var html: String?
     var text: String?
@@ -657,13 +677,14 @@ private struct TemplateSheet: View {
                 case .loaded(let templates) where templates.isEmpty:
                     EmptyStateView(title: "No templates", systemImage: "doc.text", message: "Templates you save in Tarle Mail show up here.")
                 case .loaded(let templates):
-                    List(Array(templates.enumerated()), id: \.offset) { _, template in
+                    List(templates) { template in
                         Button {
                             dismiss()
                             onPick(template)
                         } label: {
                             Text(verbatim: template.subject ?? String(localized: "Untitled"))
                         }
+                        .accessibilityIdentifier("template-\(template.id)")
                     }
                 }
             }
@@ -681,7 +702,7 @@ private struct TemplateSheet: View {
         state = .loading
         do {
             let templates = try await session.services.api.mailExtras.templates()
-            state = .loaded(templates.map { TemplateContent(subject: $0.subject, html: $0.htmlBody, text: $0.textBody) })
+            state = .loaded(templates.map { TemplateContent(id: $0.id, subject: $0.subject, html: $0.htmlBody, text: $0.textBody) })
         } catch {
             state = .failed(LoadFailure(error))
         }

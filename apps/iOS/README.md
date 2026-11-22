@@ -4,7 +4,9 @@ Native iOS/iPadOS-27-App (SwiftUI) nach [plans/02](../../plans/02-ios-app.md). D
 
 ## Stand (22.11.2026)
 
-Umgesetzt: I1 (TabView mit Sidebar auf dem iPad, Deep Links, Zustandserhalt), I2 (Anmeldung mit AutoFill, TOTP, App-Passwort, optionale Face-ID-Sperre), I3 (Postfächer, Liste mit Swipe-Aktionen, Konversation mit geschütztem WKWebView), I4 (Bearbeiten-Modus, Ordnerverwaltung, Suche mit Tokens), I5 (Composer, Anhänge, Autosave, Senden mit Rückgängig, geplanter Versand, Share Extension). Offen: I6–I11 (siehe Plan).
+Umgesetzt: I1 (TabView mit Sidebar auf dem iPad, Deep Links, Zustandserhalt), I2 (Anmeldung mit AutoFill, TOTP, App-Passwort, optionale Face-ID-Sperre), I3 (Postfächer, Liste mit Swipe-Aktionen, Konversation mit geschütztem WKWebView), I4 (Bearbeiten-Modus, Ordnerverwaltung, Suche mit Tokens), I5 (Composer, Anhänge, Autosave, Senden mit Rückgängig, geplanter Versand, Share Extension), I6 (Snooze, Follow-ups, Vorlagen, Notizen, Abmelden und Absenderprüfung, Kontakte-Tab, Einstellungen mit Signaturen, Abwesenheit, Regeln, Geräte und Wischaktionen). Offen: I7–I11 (siehe Plan).
+
+I6 hängt an den Schlüssel-Scopes: `mail:extras` (Snooze, Follow-ups, Vorlagen, Notizen, Absenderprüfung), `contacts` (Tab Kontakte) und `settings` (serverseitige Einstellungen). Ein App-Passwort-Konto sieht davon nichts; Wischaktionen, Vorschauzeilen, Lese-Markierung und das Standardformat des Verfassens sind lokale Einstellungen und bleiben. Die Debug-Testumgebung (`-uiTesting`) beantwortet diese Routen in `Support/UITesting/FakeExtrasServer.swift`; `-uiDueFollowUp` startet mit einem fälligen Follow-up.
 
 ## Bauen und testen
 

@@ -28,6 +28,7 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("add-account")
                 }
+                if let session = environment.activeSession { mailSettingsSections(session) }
                 lockSection
                 if let failure = accountsModel.removeFailure {
                     Section {
@@ -137,6 +138,67 @@ struct SettingsView: View {
                 outcomeMessage = String(
                     localized: "Delete the app password in the web app too, so it can no longer be used.")
             }
+        }
+    }
+
+    // MARK: Mail settings (plans/02 I6.7)
+
+    /// The sections of the active account. A screen that needs a scope the key lacks is not linked at all: an app
+    /// password has no `settings` and no `mail:extras`, so it keeps the local screens and the web links only.
+    @ViewBuilder
+    private func mailSettingsSections(_ session: AccountSession) -> some View {
+        let features = session.features
+        Section {
+            NavigationLink("General") { GeneralSettingsView(session: session) }
+                .accessibilityIdentifier("settings-general")
+            NavigationLink("Reading") { ReadingSettingsView(session: session) }
+                .accessibilityIdentifier("settings-reading")
+            NavigationLink("Compose") { ComposeSettingsView(session: session) }
+                .accessibilityIdentifier("settings-compose")
+            NavigationLink("Swipe Actions") { SwipeSettingsView(session: session) }
+                .accessibilityIdentifier("settings-swipes")
+        } header: {
+            Text("Mail")
+        }
+        if features.settings {
+            Section {
+                NavigationLink("Signatures") {
+                    MailboxChooser(session: session, title: "Signatures", footer: "Each mailbox has its own signature.") {
+                        SignatureSettingsScreen(session: session, mailbox: $0)
+                    }
+                }
+                .accessibilityIdentifier("settings-signatures")
+                NavigationLink("Auto-Reply") {
+                    MailboxChooser(session: session, title: "Auto-Reply", footer: "Each mailbox answers on its own.") {
+                        AutoReplySettingsScreen(session: session, mailbox: $0)
+                    }
+                }
+                .accessibilityIdentifier("settings-autoreply")
+                NavigationLink("Rules") {
+                    MailboxChooser(session: session, title: "Rules", footer: "Rules sort the mail of one mailbox when it arrives.") {
+                        RoutingRulesScreen(session: session, mailbox: $0)
+                    }
+                }
+                .accessibilityIdentifier("settings-rules")
+            } header: {
+                Text("Mailboxes")
+            }
+            Section {
+                NavigationLink("Forwarding") { ForwardingSettingsView(session: session) }
+                    .accessibilityIdentifier("settings-forwarding")
+                NavigationLink("Spam") { SpamSettingsView(session: session) }
+                    .accessibilityIdentifier("settings-spam")
+                NavigationLink("Trash") { TrashSettingsView(session: session) }
+                    .accessibilityIdentifier("settings-trash")
+                NavigationLink("Devices") { DevicesSettingsView(session: session) }
+                    .accessibilityIdentifier("settings-devices")
+            } header: {
+                Text("Account")
+            }
+        }
+        Section {
+            NavigationLink("Security") { SecuritySettingsView(session: session) }
+                .accessibilityIdentifier("settings-security")
         }
     }
 

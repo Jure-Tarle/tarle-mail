@@ -31,22 +31,24 @@ enum UITestFixtures {
             sessionURL: sessionURL)
     }
 
-    static func configuration() -> AppEnvironmentConfiguration {
+    /// `dueFollowUp` starts the account with a reminder that came due (`-uiDueFollowUp`).
+    static func configuration(dueFollowUp: Bool = false) -> AppEnvironmentConfiguration {
         let container = FileManager.default.temporaryDirectory.appending(path: "tm-uitest-\(UUID().uuidString)", directoryHint: .isDirectory)
-        let http = FakeHTTPClient()
+        let mail = FakeMailData()
+        let http = FakeHTTPClient(extras: FakeExtrasServer(mail: mail, dueFollowUp: dueFollowUp))
         return AppEnvironmentConfiguration(
             container: container, http: http, authTransport: FakeAuthTransport(), credentials: InMemoryCredentialStore(),
             undoSendDelay: .zero,
             makeServices: { _, credential, directory in
                 let store = try AccountStore(directory: directory)
-                let service = FakeMailService(FakeMailData())
+                let service = FakeMailService(mail)
                 let engine = SyncEngine(store: store, service: service)
                 let permissions = PermissionBook()
                 let outbox = OutboxProcessor(
                     store: store, service: service, reconciler: engine, configuration: OutboxConfiguration(undoDelay: .zero),
                     permissions: permissions)
                 return AccountServices(
-                    store: store, engine: engine, outbox: outbox, backend: FakeMailBackend(service.data),
+                    store: store, engine: engine, outbox: outbox, backend: FakeMailBackend(mail),
                     api: ServerAPIClient(baseURL: credential.serverURL, credential: credential.bearer, http: http), http: http,
                     permissions: permissions)
             })
@@ -108,6 +110,8 @@ struct FakeAuthTransport: AuthTransport {
 // MARK: Authenticated calls
 
 struct FakeHTTPClient: HTTPClient {
+    let extras: FakeExtrasServer
+
     /// A 1x1 PNG, what the image proxy answers.
     private static let pixel = Data(
         base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==") ?? Data()
@@ -115,6 +119,16 @@ struct FakeHTTPClient: HTTPClient {
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
         guard request.credential?.bearerKey == UITestFixtures.deviceKey || request.credential?.bearerKey == UITestFixtures.appPassword else {
             throw HTTPError.unauthorized(body: Data())
+        }
+        if let response = extras.handle(request, isDeviceKey: request.credential?.bearerKey == UITestFixtures.deviceKey) {
+            // The real client throws for every non-2xx answer.
+            switch response.status {
+            case 200..<300: return response
+            case 401: throw HTTPError.unauthorized(body: response.body)
+            case 403: throw HTTPError.forbidden(body: response.body)
+            case 404: throw HTTPError.notFound(body: response.body)
+            default: throw HTTPError.client(status: response.status, body: response.body)
+            }
         }
         switch (request.method, request.url.path) {
         case (.get, "/api/v1/me"):

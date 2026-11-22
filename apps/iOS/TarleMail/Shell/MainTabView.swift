@@ -29,7 +29,8 @@ struct MainTabView: View {
                 }
                 if features.contacts {
                     Tab("Contacts", systemImage: "person.crop.circle", value: AppTab.contacts) {
-                        ComingSoonView(title: "Contacts", systemImage: "person.crop.circle")
+                        ContactsTab(session: session)
+                            .id(session.id)
                     }
                 }
                 if features.admin {

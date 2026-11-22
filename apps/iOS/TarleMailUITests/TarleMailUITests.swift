@@ -9,11 +9,13 @@ final class TarleMailUITests: XCTestCase {
     // MARK: Helpers
 
     private func launch(
-        signedIn: Bool, deepLink: String? = nil, undoSeconds: Int? = nil, vault: String? = nil, app existing: XCUIApplication? = nil
+        signedIn: Bool, deepLink: String? = nil, undoSeconds: Int? = nil, vault: String? = nil, dueFollowUp: Bool = false,
+        app existing: XCUIApplication? = nil
     ) -> XCUIApplication {
         let app = existing ?? XCUIApplication()
         app.launchArguments = ["-uiTesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if signedIn { app.launchArguments.append("-uiSignedIn") }
+        if dueFollowUp { app.launchArguments.append("-uiDueFollowUp") }
         if let deepLink { app.launchArguments += ["-uiDeepLink", deepLink] }
         if let undoSeconds { app.launchArguments += ["-uiUndoDelay", String(undoSeconds)] }
         app.launchArguments += ["-uiVault", vault ?? UUID().uuidString]
@@ -295,5 +297,178 @@ final class TarleMailUITests: XCTestCase {
         unread.tap()
         XCTAssertTrue(element(app, "search-result-e1").waitForExistence(timeout: 15), "an unread message is missing")
         XCTAssertFalse(element(app, "search-result-e2").exists, "a read message is in the unread results")
+    }
+
+    // MARK: Tarle Mail extras, contacts and settings (I6)
+
+    /// Waits until a button can be tapped (a loading screen leaves it disabled).
+    private func waitUntilEnabled(_ button: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let enabled = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: button)
+        XCTAssertTrue(button.waitForExistence(timeout: 15), "\(button) is missing", file: file, line: line)
+        wait(for: [enabled], timeout: 15)
+    }
+
+    /// Scrolls the screen up until the element can be tapped.
+    private func scrollTo(_ target: XCUIElement, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<8 where !(target.exists && target.isHittable) { app.swipeUp() }
+        XCTAssertTrue(target.exists && target.isHittable, "\(target) is not reachable", file: file, line: line)
+    }
+
+    private func openSettings(_ app: XCUIApplication) {
+        element(app, "account-button").tap()
+        XCTAssertTrue(element(app, "settings-general").waitForExistence(timeout: 10), "the settings sheet did not open")
+    }
+
+    func testSnoozeBySwipeAppearsInSnoozedAndComesBack() {
+        let app = launch(signedIn: true)
+        openAllInboxes(app)
+        element(app, "message-e2").swipeRight()
+        let snooze = app.buttons["Snooze"]
+        XCTAssertTrue(snooze.waitForExistence(timeout: 5), "the swipe has no Snooze")
+        snooze.tap()
+        let tomorrow = element(app, "snooze-tomorrow")
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 10), "the snooze sheet did not open")
+        tomorrow.tap()
+        XCTAssertTrue(element(app, "message-e2").waitForNonExistence(timeout: 20), "the snoozed message is still in the inbox")
+        app.navigationBars.buttons.firstMatch.tap()
+        element(app, "mailbox-favorite:snoozed").tap()
+        XCTAssertTrue(element(app, "message-e2").waitForExistence(timeout: 20), "the snoozed message is not in Snoozed")
+        // The same swipe takes it back.
+        element(app, "message-e2").swipeRight()
+        let unsnooze = app.buttons["Unsnooze"]
+        XCTAssertTrue(unsnooze.waitForExistence(timeout: 5), "the Snoozed list has no Unsnooze")
+        unsnooze.tap()
+        XCTAssertTrue(element(app, "message-e2").waitForNonExistence(timeout: 20), "the message is still snoozed")
+    }
+
+    func testAddNoteToConversation() {
+        let app = launch(signedIn: true, deepLink: "tarlemail://account/acct-ada/mailbox/mb-personal~inbox/email/e2")
+        XCTAssertTrue(element(app, "reader-subject").waitForExistence(timeout: 30))
+        let add = element(app, "add-note")
+        scrollTo(add, in: app)
+        waitUntilEnabled(add)
+        add.tap()
+        let editor = app.textViews["note-editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "the note editor did not open")
+        editor.tap()
+        editor.typeText("Call back on Monday")
+        element(app, "note-save").tap()
+        let saved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Call back on Monday'")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 15), "the note is not listed")
+    }
+
+    func testInsertTemplateInComposer() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        element(app, "compose-button").tap()
+        XCTAssertTrue(app.textFields["composer-subject"].waitForExistence(timeout: 15), "the composer did not open")
+        element(app, "composer-more").tap()
+        let insert = element(app, "composer-insert-template")
+        XCTAssertTrue(insert.waitForExistence(timeout: 5), "the composer menu has no templates")
+        insert.tap()
+        let template = element(app, "template-tpl-1")
+        XCTAssertTrue(template.waitForExistence(timeout: 10), "the template list is empty")
+        template.tap()
+        XCTAssertTrue(app.textFields["composer-subject"].waitForExistence(timeout: 10))
+        XCTAssertEqual(fieldText(app.textFields["composer-subject"]), "Thanks")
+        XCTAssertTrue(fieldText(app.textViews["composer-body"]).contains("Thanks for your message."), "the template text was not inserted")
+    }
+
+    func testContactsSearchAndBlock() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        app.tabBars.buttons["Contacts"].tap()
+        XCTAssertTrue(element(app, "contact-linus@example.com").waitForExistence(timeout: 20), "the contacts did not load")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "the contacts have no search field")
+        search.tap()
+        search.typeText("grace")
+        XCTAssertTrue(element(app, "contact-grace@example.com").waitForExistence(timeout: 15), "the search lost the match")
+        XCTAssertTrue(element(app, "contact-linus@example.com").waitForNonExistence(timeout: 15), "the search kept a non-match")
+        element(app, "contact-grace@example.com").tap()
+        let block = element(app, "contact-block")
+        scrollTo(block, in: app)
+        block.tap()
+        let confirm = element(app, "contact-block-confirm")
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "blocking did not ask for confirmation")
+        confirm.tap()
+        XCTAssertTrue(element(app, "contact-blocked-label").waitForExistence(timeout: 15), "the contact is not shown as blocked")
+        XCTAssertTrue(element(app, "contact-unblock").waitForExistence(timeout: 5), "the contact cannot be unblocked")
+    }
+
+    func testEditSignatureInSettings() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        openSettings(app)
+        let signatures = element(app, "settings-signatures")
+        scrollTo(signatures, in: app)
+        signatures.tap()
+        element(app, "settings-mailbox-mb-personal").tap()
+        let editor = app.textViews["signature-editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15), "the signature editor did not open")
+        editor.tap()
+        editor.typeText(" Best, Ada")
+        let save = element(app, "signature-save")
+        waitUntilEnabled(save)
+        save.tap()
+        // Saving goes back to the mailbox list; the new signature is there when the mailbox opens again.
+        let again = element(app, "settings-mailbox-mb-personal")
+        XCTAssertTrue(again.waitForExistence(timeout: 15), "saving did not return to the mailboxes")
+        again.tap()
+        let preview = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Best, Ada'")).firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 15), "the signature was not saved")
+    }
+
+    func testAppPasswordAccountHidesExtrasContactsAndServerSettings() {
+        let app = launch(signedIn: false)
+        enterServer(app)
+        XCTAssertTrue(app.buttons["onboarding-use-app-password"].waitForExistence(timeout: 10))
+        app.buttons["onboarding-use-app-password"].tap()
+        XCTAssertTrue(element(app, "onboarding-app-password-link").waitForExistence(timeout: 10))
+        type("tm-app-password-ok", into: app.secureTextFields["onboarding-app-password"])
+        app.buttons["onboarding-app-password-signin"].tap()
+        assertMailboxList(app)
+        XCTAssertFalse(app.tabBars.buttons["Contacts"].exists, "a mail-only account has a Contacts tab")
+        XCTAssertFalse(element(app, "mailbox-favorite:snoozed").exists, "a mail-only account has a Snoozed list")
+        openAllInboxes(app)
+        element(app, "message-e2").swipeRight()
+        XCTAssertTrue(app.buttons["Archive"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Snooze"].exists, "a mail-only account can snooze")
+        app.navigationBars.buttons.firstMatch.tap()
+        openSettings(app)
+        scrollTo(element(app, "settings-security"), in: app)
+        XCTAssertFalse(element(app, "settings-signatures").exists, "a mail-only account has server settings")
+        XCTAssertFalse(element(app, "settings-devices").exists, "a mail-only account lists devices")
+    }
+
+    func testSenderInfoAndUnsubscribe() {
+        let app = launch(signedIn: true, deepLink: "tarlemail://account/acct-ada/mailbox/mb-personal~inbox/email/e1")
+        let info = element(app, "sender-info-button")
+        XCTAssertTrue(info.waitForExistence(timeout: 30), "the message has no sender info button")
+        info.tap()
+        XCTAssertTrue(element(app, "sender-verdict").waitForExistence(timeout: 15), "the sender checks did not load")
+        XCTAssertTrue(element(app, "check-spf").exists && element(app, "check-dkim").exists && element(app, "check-dmarc").exists)
+        app.buttons["Done"].tap()
+        let unsubscribe = element(app, "unsubscribe-button")
+        XCTAssertTrue(unsubscribe.waitForExistence(timeout: 15), "the sender offers to unsubscribe but the button is missing")
+        unsubscribe.tap()
+        let confirm = element(app, "unsubscribe-confirm")
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "unsubscribing did not ask for confirmation")
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["Unsubscribed"].waitForExistence(timeout: 15), "no confirmation after unsubscribing")
+        XCTAssertTrue(unsubscribe.waitForNonExistence(timeout: 10), "the button stays after unsubscribing")
+    }
+
+    func testDueFollowUpSitsOnTopOfAllInboxesAndCanBeDismissed() {
+        let app = launch(signedIn: true, dueFollowUp: true)
+        assertMailboxList(app)
+        element(app, "mailbox-favorite:inboxes").tap()
+        let followUp = element(app, "followup-fu-1")
+        XCTAssertTrue(followUp.waitForExistence(timeout: 20), "the due follow-up is not listed")
+        element(app, "followup-menu-fu-1").tap()
+        let dismiss = element(app, "followup-dismiss")
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 5), "the reminder menu has no Dismiss")
+        dismiss.tap()
+        XCTAssertTrue(followUp.waitForNonExistence(timeout: 15), "the dismissed follow-up is still listed")
     }
 }

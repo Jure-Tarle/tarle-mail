@@ -6,13 +6,28 @@ import TMModel
 /// What can be done to a row. Swipe, context menu and VoiceOver actions all read from here, so a gesture always has
 /// a visible and an accessible twin (plans/03 section 5, rule 8).
 private enum RowAction: CaseIterable {
-    case archive, toggleRead, toggleFlag, markSpam, delete
+    case archive, toggleRead, toggleFlag, snooze, unsnooze, markSpam, delete
+
+    /// The action a swipe slot of the preferences stands for.
+    init?(_ choice: LocalPreferences.SwipeChoice) {
+        switch choice {
+        case .none: return nil
+        case .archive: self = .archive
+        case .toggleRead: self = .toggleRead
+        case .toggleFlag: self = .toggleFlag
+        case .snooze: self = .snooze
+        case .markSpam: self = .markSpam
+        case .delete: self = .delete
+        }
+    }
 
     func title(for row: MessageRow) -> LocalizedStringKey {
         switch self {
         case .archive: "Archive"
         case .toggleRead: row.isUnread ? "Mark as Read" : "Mark as Unread"
         case .toggleFlag: row.isFlagged ? "Remove Flag" : "Flag"
+        case .snooze: "Snooze"
+        case .unsnooze: "Unsnooze"
         case .markSpam: "Move to Spam"
         case .delete: "Delete"
         }
@@ -23,18 +38,21 @@ private enum RowAction: CaseIterable {
         case .archive: "archivebox"
         case .toggleRead: row.isUnread ? "envelope.open" : "envelope.badge"
         case .toggleFlag: row.isFlagged ? "flag.slash" : "flag"
+        case .snooze, .unsnooze: "moon.zzz"
         case .markSpam: "xmark.bin"
         case .delete: "trash"
         }
     }
 
-    func mailAction(for row: MessageRow) -> MailAction {
+    /// The cache action behind it; snooze comes from the Tarle Mail extras and is not a mail action.
+    func mailAction(for row: MessageRow) -> MailAction? {
         switch self {
         case .archive: .archive
         case .toggleRead: .setRead(row.isUnread)
         case .toggleFlag: .setFlagged(!row.isFlagged)
         case .markSpam: .markSpam
         case .delete: .delete
+        case .snooze, .unsnooze: nil
         }
     }
 
@@ -43,32 +61,39 @@ private enum RowAction: CaseIterable {
         case .archive: "archive"
         case .toggleRead: "read"
         case .toggleFlag: "flag"
+        case .snooze: "snooze"
+        case .unsnooze: "unsnooze"
         case .markSpam: "spam"
         case .delete: "delete"
         }
     }
 }
 
-/// Swipe actions (right: archive, left: read and delete), a context menu with a preview, and the same actions for
-/// VoiceOver. An action the user's right does not allow is left out of the swipes and disabled in the menu.
+/// Swipe actions (as set in the settings; right: archive and snooze, left: read, flag and delete by default), a
+/// context menu with a preview, and the same actions for VoiceOver. An action the user's right does not allow is
+/// left out of the swipes and disabled in the menu. In the Snoozed list the only action is Unsnooze.
 struct MessageRowActions: ViewModifier {
     let model: MessageListModel
     let row: MessageRow
+    /// Opens the snooze sheet for the row.
+    let onSnooze: (MessageRow) -> Void
     @Environment(ToastCenter.self) private var toasts
+    @Environment(LocalPreferences.self) private var preferences
     @State private var confirmsPermanentDelete = false
+
+    private var isSnoozedList: Bool { model.selection == .snoozed }
+    private var hasExtras: Bool { model.session.features.extras }
 
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                swipeButton(.archive)
+                ForEach(swipes(preferences.leadingSwipes, unsnoozes: true), id: \.self) { swipeButton($0) }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                swipeButton(.toggleRead)
-                swipeButton(.toggleFlag)
-                swipeButton(.delete)
+                ForEach(swipes(preferences.trailingSwipes, unsnoozes: false), id: \.self) { swipeButton($0) }
             }
             .contextMenu {
-                ForEach(RowAction.allCases, id: \.self) { action in
+                ForEach(menuActions, id: \.self) { action in
                     Button(role: action == .delete ? .destructive : nil) {
                         run(action)
                     } label: {
@@ -81,7 +106,7 @@ struct MessageRowActions: ViewModifier {
                 RowPreview(email: row.email)
             }
             .accessibilityActions {
-                ForEach(RowAction.allCases.filter(isAvailable), id: \.self) { action in
+                ForEach(menuActions.filter(isAvailable), id: \.self) { action in
                     Button(action.title(for: row)) { run(action) }
                 }
             }
@@ -94,28 +119,55 @@ struct MessageRowActions: ViewModifier {
             }
     }
 
+    /// The actions of the swipe slots that apply to this row, each once. The Snoozed list swipes right to unsnooze.
+    private func swipes(_ choices: [LocalPreferences.SwipeChoice], unsnoozes: Bool) -> [RowAction] {
+        if isSnoozedList { return unsnoozes && isAvailable(.unsnooze) ? [.unsnooze] : [] }
+        var result: [RowAction] = []
+        for action in choices.compactMap(RowAction.init) where isAvailable(action) && !result.contains(action) {
+            result.append(action)
+        }
+        return result
+    }
+
+    private var menuActions: [RowAction] {
+        isSnoozedList ? [.unsnooze] : RowAction.allCases.filter { $0 != .unsnooze && ($0 != .snooze || hasExtras) }
+    }
+
     @ViewBuilder
     private func swipeButton(_ action: RowAction) -> some View {
-        if isAvailable(action) {
-            Button(role: action == .delete ? .destructive : nil) {
-                run(action)
-            } label: {
-                Label(action.title(for: row), systemImage: action.systemImage(for: row))
-            }
-            .tint(Self.tint(action))
-            .accessibilityIdentifier("swipe-\(action.identifier)")
+        Button(role: action == .delete ? .destructive : nil) {
+            run(action)
+        } label: {
+            Label(action.title(for: row), systemImage: action.systemImage(for: row))
         }
+        .tint(Self.tint(action))
+        .accessibilityIdentifier("swipe-\(action.identifier)")
     }
 
     private func isAvailable(_ action: RowAction) -> Bool {
-        model.availability(of: action.mailAction(for: row), ids: [row.id]).isEnabled
+        switch action {
+        case .snooze: hasExtras && !row.isServerBacked && row.capabilities.canMove
+        case .unsnooze: hasExtras && isSnoozedList
+        default: action.mailAction(for: row).map { model.availability(of: $0, ids: [row.id]).isEnabled } ?? false
+        }
     }
 
     private func run(_ action: RowAction) {
-        if action == .delete, model.deleteIsPermanent(ids: [row.id]) {
-            confirmsPermanentDelete = true
-        } else {
-            Task { await MailActionRunner.run(action.mailAction(for: row), ids: [row.id], model: model, toasts: toasts) }
+        switch action {
+        case .snooze:
+            onSnooze(row)
+        case .unsnooze:
+            Task {
+                await SnoozeRunner.unsnooze([row.id], session: model.session, toasts: toasts)
+                await model.reload()
+            }
+        default:
+            guard let mailAction = action.mailAction(for: row) else { return }
+            if action == .delete, model.deleteIsPermanent(ids: [row.id]) {
+                confirmsPermanentDelete = true
+            } else {
+                Task { await MailActionRunner.run(mailAction, ids: [row.id], model: model, toasts: toasts) }
+            }
         }
     }
 
@@ -124,6 +176,7 @@ struct MessageRowActions: ViewModifier {
         case .archive: .green
         case .toggleRead: TMColor.accent
         case .toggleFlag: .orange
+        case .snooze, .unsnooze: .indigo
         case .markSpam, .delete: TMColor.danger
         }
     }

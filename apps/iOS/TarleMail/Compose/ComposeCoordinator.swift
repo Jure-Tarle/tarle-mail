@@ -13,6 +13,8 @@ final class ComposeSession: Identifiable {
     let account: AccountSession
     private(set) var model: ComposerModel?
     private(set) var failure: LoadFailure?
+    /// Days to wait for a reply before a reminder (`mail:extras`); armed on the sent message once it is out.
+    var followUpDays: Int?
     /// Files of a shared item that are added once the model is ready.
     private var sharedFiles: [URL] = []
     private let undoDelay: Duration
@@ -201,7 +203,12 @@ final class ComposeCoordinator {
         while Date() < deadline {
             switch model.sendState {
             case .sent:
-                toasts.show(Toast(message: String(localized: "Message sent")))
+                var message = String(localized: "Message sent")
+                if let days = session.followUpDays, let emailID = model.makeDraft()?.emailId {
+                    let armed = (try? await session.account.services.api.mailExtras.armFollowUp(messageID: emailID, days: days)) != nil
+                    message += " " + (armed ? String(localized: "Reminder set.") : String(localized: "The reminder could not be set."))
+                }
+                toasts.show(Toast(message: message))
                 model.close()
                 release(session)
                 // The sent copy is on the server: pull it into the cache so Sent shows it without waiting for a push.
