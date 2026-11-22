@@ -8,6 +8,8 @@ struct MailboxListView: View {
     let model: MailboxListModel
     let style: MailRowStyle
     @Environment(AppRouter.self) private var router
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var isManagingFolders = false
 
     var body: some View {
         @Bindable var router = router
@@ -33,6 +35,21 @@ struct MailboxListView: View {
                 }
                 .accessibilityIdentifier("account-button")
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit") { isManagingFolders = true }
+                    .accessibilityIdentifier("edit-folders")
+            }
+            if sizeClass != .compact {
+                ToolbarItem(placement: .primaryAction) {
+                    ComposeButton(session: model.session)
+                }
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if sizeClass == .compact { FloatingComposeButton(session: model.session) }
+        }
+        .sheet(isPresented: $isManagingFolders) {
+            FolderManagementView(model: model)
         }
         .task {
             await model.start()
@@ -58,6 +75,9 @@ struct MailboxListView: View {
             }
         }
         .refreshable { await model.refresh() }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            OutboxBanner(session: model.session)
+        }
         .safeAreaInset(edge: .bottom) {
             Text(model.statusText)
                 .font(TMTypography.secondary)

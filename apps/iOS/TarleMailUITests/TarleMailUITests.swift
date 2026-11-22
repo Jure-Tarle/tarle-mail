@@ -8,13 +8,38 @@ final class TarleMailUITests: XCTestCase {
 
     // MARK: Helpers
 
-    private func launch(signedIn: Bool, deepLink: String? = nil) -> XCUIApplication {
-        let app = XCUIApplication()
+    private func launch(
+        signedIn: Bool, deepLink: String? = nil, undoSeconds: Int? = nil, vault: String? = nil, app existing: XCUIApplication? = nil
+    ) -> XCUIApplication {
+        let app = existing ?? XCUIApplication()
         app.launchArguments = ["-uiTesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if signedIn { app.launchArguments.append("-uiSignedIn") }
         if let deepLink { app.launchArguments += ["-uiDeepLink", deepLink] }
+        if let undoSeconds { app.launchArguments += ["-uiUndoDelay", String(undoSeconds)] }
+        app.launchArguments += ["-uiVault", vault ?? UUID().uuidString]
         app.launch()
         return app
+    }
+
+    private func fieldText(_ element: XCUIElement) -> String {
+        (element.value as? String) ?? ""
+    }
+
+    /// Fills the open composer: one recipient, a subject and a line of text.
+    private func fillComposer(_ app: XCUIApplication, to address: String, subject: String, body: String? = nil) {
+        let to = app.textFields["composer-to"]
+        XCTAssertTrue(to.waitForExistence(timeout: 15), "the composer did not open")
+        to.tap()
+        to.typeText(address + ",")
+        XCTAssertTrue(element(app, "composer-to-chip-\(address)").waitForExistence(timeout: 5), "the address did not become a token")
+        let subjectField = app.textFields["composer-subject"]
+        subjectField.tap()
+        subjectField.typeText(subject)
+        if let body {
+            let editor = app.textViews["composer-body"]
+            editor.tap()
+            editor.typeText(body)
+        }
     }
 
     private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
@@ -160,5 +185,115 @@ final class TarleMailUITests: XCTestCase {
         let app = launch(signedIn: true, deepLink: "tarlemail://account/acct-ada/mailbox/mb-personal~inbox/email/e2")
         XCTAssertTrue(element(app, "reader-subject").waitForExistence(timeout: 30))
         XCTAssertEqual(element(app, "reader-subject").label, "Kernel patch review")
+    }
+
+    // MARK: Composer
+
+    func testComposeSendAndUndo() {
+        let app = launch(signedIn: true, undoSeconds: 4)
+        assertMailboxList(app)
+        element(app, "compose-button").tap()
+        fillComposer(app, to: "grace@example.com", subject: "Hello from the UI test", body: "Typed in the editor.")
+        element(app, "composer-send").tap()
+        // The composer closes and the toast offers Undo for the length of the delay.
+        XCTAssertTrue(element(app, "toast-action").waitForExistence(timeout: 10), "no undo toast after sending")
+        XCTAssertTrue(app.textFields["composer-subject"].waitForNonExistence(timeout: 10), "the composer stayed open")
+        element(app, "toast-action").tap()
+        let subject = app.textFields["composer-subject"]
+        XCTAssertTrue(subject.waitForExistence(timeout: 10), "undo did not bring the composer back")
+        XCTAssertEqual(fieldText(subject), "Hello from the UI test")
+        XCTAssertTrue(element(app, "composer-to-chip-grace@example.com").exists)
+        // Send for real and wait until the server has it in Sent.
+        element(app, "composer-send").tap()
+        XCTAssertTrue(app.staticTexts["Message sent"].waitForExistence(timeout: 30), "the message was not sent")
+        element(app, "mailbox-favorite:sent").tap()
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hello from the UI test'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the sent message is not in Sent")
+    }
+
+    func testReplyFromConversation() {
+        let app = launch(signedIn: true, deepLink: "tarlemail://account/acct-ada/mailbox/mb-personal~inbox/email/e2")
+        XCTAssertTrue(element(app, "reader-subject").waitForExistence(timeout: 30))
+        element(app, "reader-reply").tap()
+        let subject = app.textFields["composer-subject"]
+        XCTAssertTrue(subject.waitForExistence(timeout: 15), "the reply composer did not open")
+        XCTAssertEqual(fieldText(subject), "Re: Kernel patch review")
+        XCTAssertTrue(element(app, "composer-to-chip-linus@example.com").exists, "the sender is not the recipient")
+        // An untouched reply is not worth a question: Cancel closes it.
+        element(app, "composer-cancel").tap()
+        XCTAssertTrue(subject.waitForNonExistence(timeout: 10))
+    }
+
+    func testMailtoLinkOpensComposer() {
+        let app = launch(signedIn: true, deepLink: "mailto:grace@example.com?subject=Hello%20Grace")
+        let subject = app.textFields["composer-subject"]
+        XCTAssertTrue(subject.waitForExistence(timeout: 30), "the mailto link did not open the composer")
+        XCTAssertEqual(fieldText(subject), "Hello Grace")
+        XCTAssertTrue(element(app, "composer-to-chip-grace@example.com").exists)
+    }
+
+    func testDraftSurvivesTermination() {
+        let vault = UUID().uuidString
+        let app = launch(signedIn: true, vault: vault)
+        assertMailboxList(app)
+        element(app, "compose-button").tap()
+        fillComposer(app, to: "grace@example.com", subject: "Keep this draft")
+        // The composer writes the draft to the device a moment after the last change.
+        sleep(4)
+        app.terminate()
+        _ = launch(signedIn: true, vault: vault, app: app)
+        let subject = app.textFields["composer-subject"]
+        XCTAssertTrue(subject.waitForExistence(timeout: 30), "the draft did not come back")
+        XCTAssertEqual(fieldText(subject), "Keep this draft")
+        XCTAssertTrue(element(app, "composer-to-chip-grace@example.com").exists)
+    }
+
+    func testSwipingDownAsksWhatToDoWithTheDraft() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        element(app, "compose-button").tap()
+        fillComposer(app, to: "grace@example.com", subject: "Do not lose me")
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
+            .press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+        XCTAssertTrue(element(app, "composer-delete-draft").waitForExistence(timeout: 5), "swiping down did not ask about the draft")
+        element(app, "composer-delete-draft").tap()
+        XCTAssertTrue(app.textFields["composer-subject"].waitForNonExistence(timeout: 10))
+    }
+
+    // MARK: Organizing and search
+
+    func testEditModeMovesMessageToFolder() {
+        let app = launch(signedIn: true)
+        openAllInboxes(app)
+        element(app, "select-button").tap()
+        element(app, "message-e2").tap()
+        XCTAssertTrue(element(app, "bar-move").waitForExistence(timeout: 5))
+        element(app, "bar-move").tap()
+        let target = element(app, "move-target-mb-personal~f~projects")
+        XCTAssertTrue(target.waitForExistence(timeout: 10), "the folder tree has no Projects folder")
+        target.tap()
+        XCTAssertTrue(element(app, "message-e2").waitForNonExistence(timeout: 10), "the moved row is still listed")
+        XCTAssertTrue(element(app, "toast-action").waitForExistence(timeout: 5), "no undo toast after moving")
+        // Undo brings it back.
+        element(app, "toast-action").tap()
+        XCTAssertTrue(element(app, "message-e2").waitForExistence(timeout: 10), "undo did not bring the row back")
+    }
+
+    func testSearchWithTokenFiltersUnread() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        let tab = app.tabBars.buttons["Search"]
+        tab.tap()
+        let field = app.searchFields.firstMatch
+        // The first tap can be swallowed while the list settles; a second one on the selected tab is harmless.
+        if !field.waitForExistence(timeout: 8) { tab.tap() }
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "the search field did not appear")
+        field.tap()
+        let unread = element(app, "suggestion-is:unread")
+        XCTAssertTrue(unread.waitForExistence(timeout: 10), "the Unread token is not suggested")
+        unread.tap()
+        XCTAssertTrue(element(app, "search-result-e1").waitForExistence(timeout: 15), "an unread message is missing")
+        XCTAssertFalse(element(app, "search-result-e2").exists, "a read message is in the unread results")
     }
 }

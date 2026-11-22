@@ -86,13 +86,19 @@ targets:
       - path: apps/iOS/TarleMail
         excludes:
           - "Info.plist"
+          - "*.entitlements"
+      - path: apps/iOS/Shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
         SWIFT_EMIT_LOC_STRINGS: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         INFOPLIST_FILE: apps/iOS/TarleMail/Info.plist
         INFOPLIST_KEY_NSFaceIDUsageDescription: Tarle Mail uses Face ID to unlock the app when you turn on the app lock.
+        INFOPLIST_KEY_NSCameraUsageDescription: Tarle Mail uses the camera to attach photos and scanned documents to a message.
+        CODE_SIGN_ENTITLEMENTS: apps/iOS/TarleMail/TarleMail.entitlements
         PRODUCT_NAME: TarleMail
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -125,6 +131,30 @@ targets:
         product: TMFeatures
       - package: TarleMailKit
         product: TMDesign
+      - target: TarleMail-iOS-ShareExtension
+  TarleMail-iOS-ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: apps/iOS/ShareExtension
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: apps/iOS/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios.share
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
+        PRODUCT_NAME: TarleMailShare
+        INFOPLIST_FILE: apps/iOS/ShareExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tarle Mail
+        CODE_SIGN_ENTITLEMENTS: apps/iOS/ShareExtension/ShareExtension.entitlements
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
   TarleMail-iOS-UITests:
     type: bundle.ui-testing
     platform: iOS
