@@ -110,7 +110,7 @@ Abhängigkeiten zeigen nur nach unten. Kein Modul importiert SwiftUI außer `TMD
 | Ebene | Werkzeug | Läuft gegen | Befehl |
 | --- | --- | --- | --- |
 | Unit | Swift Testing | Fixtures, `URLProtocol`-Stubs | `swift test --package-path shared/TarleMailKit` |
-| Vertrag | Swift Testing mit Tag `.contract` | lokale Tarle-Mail-Instanz (`scripts/contract-server.sh`) | `TM_CONTRACT_SERVER=http://localhost:3000 swift test --package-path shared/TarleMailKit --filter Contract` |
+| Vertrag | Swift Testing, nur aktiv mit `TM_CONTRACT_ENV` | lokale Tarle-Mail-Instanz (`scripts/contract-server.sh start`) | `TM_CONTRACT_ENV=$PWD/.contract.env swift test --package-path shared/TarleMailKit --filter Contract` (Details: `docs/contract-tests.md`) |
 | App-Logik und Snapshots | XCTest/Swift Testing im App-Target | Fake-Server | `xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-macOS -destination 'platform=macOS'` |
 | UI End-to-End | XCUITest | lokale Instanz mit Seed-Daten | gleiches Schema, Testplan `E2E` |
 | iOS | wie oben | Simulator | `xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-iOS -destination 'platform=iOS Simulator,name=<iPhone laut xcrun simctl list>'` |

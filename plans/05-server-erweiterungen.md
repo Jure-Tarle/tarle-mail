@@ -181,6 +181,13 @@ Format: **Abhängig von**, **Pfade** (im Web-Repo), **Umfang**, **Akzeptanz**, *
 - **Umfang:** `Email/set` create übernimmt einen vom Client gesetzten `messageId`-Header und speichert ihn; die gesendete Kopie behält ihn. Damit findet der Client nach einer verlorenen Antwort seine Mail per Header-Filter wieder (Fund aus T18, 22.11.2026).
 - **Akzeptanz:** `Email/query` mit `header: ["Message-ID", <id>]` findet Entwurf und gesendete Kopie; bestehende Sendetests grün.
 
+### B13. Korrekturen aus den Live-Vertragstests
+
+- **Abhängig von:** B11
+- **Umfang:** (1) `seed-native.ts` bindet pro Statement höchstens 100 Variablen (workerd-D1-Grenze): Mehrzeilen-Inserts in Blöcke teilen. (2) Große Testdatei unter workerd mit fester Länge hochladen oder dort überspringen. (3) JMAP-Hauptpostfach zählt Vorlagen und eingeplante Sendungen nicht mit (`Mailbox/get totalEmails`, `Email/query total`).
+- **Akzeptanz:** `scripts/contract-server.sh start` seedet die unveränderte Instanz; Gesamtzahl im Testpostfach = 500.
+- **Bewusst nicht geändert:** Gerätelogin antwortet bei Passkey-only-Konten mit 401 statt eines Passkey-Hinweises, um keine Konten offenzulegen. Die Apps zeigen den App-Passwort-Hinweis bei jedem „Zugangsdaten falsch“.
+
 ## 5. Reihenfolge
 
 ```text
