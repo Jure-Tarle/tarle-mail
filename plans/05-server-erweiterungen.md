@@ -174,6 +174,13 @@ Format: **Abhängig von**, **Pfade** (im Web-Repo), **Umfang**, **Akzeptanz**, *
 - **Umfang:** Ergänzt den vorhandenen Seed (`seedDemoData`, nur `admin@example.com` als Primär-Admin) um: normalen Nutzer, Admin mit delegierten Rechten (`canManageUsers`, ohne `canManageDomains`), Nutzer mit TOTP und `requireSecondFactor` (fester TOTP-Seed für Tests), Nutzer mit nur Passkey, deaktivierten Nutzer, je ein geteiltes Postfach pro Rechtestufe (`read_only`, `send_on_behalf`, `send_as`, `full_access`) für den normalen Nutzer, Aliase, Postfach mit eigenen Ordnern und 500 Testmails inklusive HTML, Anhängen, Threads und Tracking-Pixeln, Drive-aktivierten Nutzer mit Ordnern, Freigaben und einer Datei über 64 MiB, Domain mit Routing-Regeln und Catch-all, Vorlagen, Snooze und geplantem Versand. Schreibt alle Zugangsdaten als JSON auf stdout.
 - **Akzeptanz:** 1. Zweimal ausführbar mit gleichem Endzustand. 2. Jede in den App-Plänen genannte Testvoraussetzung ist abgedeckt (Checkliste im Skriptkopf).
 
+### B12. Client-`Message-ID` bei JMAP-Entwürfen speichern
+
+- **Abhängig von:** –
+- **Pfade:** `src/lib/jmap/emails.ts` (createDraft), `src/lib/email/send.ts` (gesendete Kopie)
+- **Umfang:** `Email/set` create übernimmt einen vom Client gesetzten `messageId`-Header und speichert ihn; die gesendete Kopie behält ihn. Damit findet der Client nach einer verlorenen Antwort seine Mail per Header-Filter wieder (Fund aus T18, 22.11.2026).
+- **Akzeptanz:** `Email/query` mit `header: ["Message-ID", <id>]` findet Entwurf und gesendete Kopie; bestehende Sendetests grün.
+
 ## 5. Reihenfolge
 
 ```text

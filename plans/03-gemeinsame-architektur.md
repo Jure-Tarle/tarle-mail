@@ -96,7 +96,7 @@ Abhängigkeiten zeigen nur nach unten. Kein Modul importiert SwiftUI außer `TMD
 
 1. **Server ist Quelle der Wahrheit.** Die lokale Datenbank ist Cache. Mutationen gehen als Outbox-Einträge raus und werden nach Serverbestätigung abgeglichen.
 2. **Optimistische UI** für Flags, Lesen, Verschieben und Löschen; bei Ablehnung wird sichtbar zurückgerollt.
-3. **Kein Doppelversand.** Jeder Sendeauftrag bekommt beim Anlegen eine eigene `Message-ID`. Nach einem Timeout fragt der Client per `Email/query` (Header-Filter) und `EmailSubmission/query`, ob der Versand schon passiert ist, bevor er erneut sendet.
+3. **Kein Doppelversand.** Senden läuft in zwei Schritten mit persistiertem Fortschritt: erst `Email/set` (Entwurf anlegen, Entwurfs-ID speichern), dann `EmailSubmission/set`. Nach einer unklaren Antwort prüft der Client, ob der Entwurf verschwunden ist (der Server löscht ihn nach erfolgreichem Versand), ob eine Submission existiert oder eine gesendete Mail mit der eigenen `Message-ID` vorliegt, und sendet nur sonst erneut. (Ein einzelner kombinierter Request ist nicht sicher, weil der Server die Client-`Message-ID` bei JSON-Entwürfen bisher nicht speichert, siehe B12.)
 4. **Rechte vor Aktionen.** Die UI blendet Aktionen ohne passende Postfachrechte aus oder sperrt sie und erklärt warum. Der Server prüft trotzdem jede Aktion; ein 403 wird als eigener Zustand angezeigt.
 5. **Geheimnisse** nur im Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, gemeinsame Access Group). Nie in Logs, Crash-Reports, UserDefaults oder Benachrichtigungen.
 6. **Logging** über `os.Logger` mit `privacy: .private` für Inhalte, Adressen und Betreffzeilen.
@@ -181,7 +181,7 @@ Format aller Pakete in den Plänen: **Abhängig von**, **Pfade**, **Umfang**, **
 ### S8. Outbox und Versand
 
 - **Abhängig von:** S7
-- **Umfang:** Outbox-Einträge für Keywords, Verschieben, Löschen, Entwurf speichern, Senden; Versand: `Email/set` (Entwurf im Drafts-Ordner der gewählten Identität) plus `EmailSubmission/set` mit `onSuccessUpdateEmail` in einem Request; Rückgängig-Senden als lokale Verzögerung (Standard 10 s, einstellbar 0–30 s), bevor der Request rausgeht; Wiederaufnahme nach Absturz oder Neustart; Idempotenzprüfung nach Timeout (Abschnitt 5, Regel 3).
+- **Umfang:** Outbox-Einträge für Keywords, Verschieben, Löschen, Entwurf speichern, Senden; Versand in zwei Schritten (Regel 3 in Abschnitt 5): `Email/set` (Entwurf im Drafts-Ordner der gewählten Identität), Entwurfs-ID persistieren, dann `EmailSubmission/set`; der Server ignoriert `onSuccessUpdateEmail` und löscht den Entwurf selbst; Rückgängig-Senden als lokale Verzögerung (Standard 10 s, einstellbar 0–30 s), bevor der Request rausgeht; Wiederaufnahme nach Absturz oder Neustart; Idempotenzprüfung nach Timeout (Abschnitt 5, Regel 3).
 - **Akzeptanz:** 1. Test „Timeout nach erfolgreicher Submission“ sendet nicht doppelt. 2. Test „Absturz während der Verzögerung“ setzt korrekt fort oder bricht nach Nutzerwunsch ab. 3. Rechte: `read_only`-Postfach kann nicht senden (Client-Prüfung plus Server-403-Abbildung).
 - **Prüfung:** `--filter TMSyncTests.Outbox` plus `--filter Contract.Send`
 
