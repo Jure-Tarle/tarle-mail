@@ -10,6 +10,10 @@ struct ConversationView: View {
     let emailID: String
     @Environment(AppRouter.self) private var router
     @Environment(ComposeCoordinator.self) private var composer
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(LocalPreferences.self) private var preferences
+    @State private var isSnoozing = false
+    @State private var isFollowingUp = false
     @State private var model: ConversationModel
     @State private var canArchive = false
     @State private var canDelete = false
@@ -39,7 +43,22 @@ struct ConversationView: View {
             .confirmationDialog("Delete this conversation?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { run(.delete) }
             }
+            .sheet(isPresented: $isSnoozing) {
+                SnoozeSheet { date in
+                    guard let id = model.opened?.id else { return }
+                    Task {
+                        await SnoozeRunner.snooze([id], until: date, session: session, toasts: toasts)
+                        router.emailID = nil
+                    }
+                }
+            }
+            .sheet(isPresented: $isFollowingUp) {
+                FollowUpSheet { choice in
+                    Task { await choice.arm(messageID: model.opened?.id ?? emailID, session: session, toasts: toasts) }
+                }
+            }
             .task {
+                model.expandsAll = preferences.expandsAllMessages
                 await model.load()
                 await refreshAvailability()
                 for await _ in session.changes() {
@@ -77,6 +96,9 @@ struct ConversationView: View {
                                 }
                             }
                         }
+                    }
+                    if session.features.extras {
+                        NotesSection(session: session, messageID: emailID)
                     }
                 }
             }
@@ -158,6 +180,21 @@ struct ConversationView: View {
                     run(.markSpam)
                 } label: {
                     Label("Move to Spam", systemImage: "xmark.bin")
+                }
+                if session.features.extras {
+                    Divider()
+                    Button {
+                        isSnoozing = true
+                    } label: {
+                        Label("Snooze…", systemImage: "moon.zzz")
+                    }
+                    .accessibilityIdentifier("reader-snooze")
+                    Button {
+                        isFollowingUp = true
+                    } label: {
+                        Label("Remind If No Reply…", systemImage: "bell")
+                    }
+                    .accessibilityIdentifier("reader-follow-up")
                 }
             } label: {
                 Label("More", systemImage: "ellipsis.circle")

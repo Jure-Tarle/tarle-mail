@@ -18,13 +18,19 @@ struct MessageListView: View {
     @State private var editMode: EditMode = .inactive
     @State private var isMoving = false
     @State private var confirmsPermanentDelete = false
+    @State private var snoozing: MessageRow?
+    @State private var followUps: DueFollowUpsModel
 
     init(session: AccountSession, selection: MailSelection, style: MailRowStyle) {
         self.session = session
         self.selection = selection
         self.style = style
         _model = State(initialValue: MessageListModel(session: session, selection: selection))
+        _followUps = State(initialValue: DueFollowUpsModel(session: session))
     }
+
+    /// The due follow-ups sit on top of All Inboxes, for accounts that have the extras.
+    private var showsFollowUps: Bool { selection == .allInboxes && session.features.extras }
 
     var body: some View {
         content
@@ -40,6 +46,14 @@ struct MessageListView: View {
             .sheet(isPresented: $isMoving) {
                 MoveToFolderSheet(session: session, model: model) { target in
                     run(.move(to: target))
+                }
+            }
+            .sheet(item: $snoozing) { row in
+                SnoozeSheet { date in
+                    Task {
+                        await SnoozeRunner.snooze([row.id], until: date, session: session, toasts: toasts)
+                        await model.reload()
+                    }
                 }
             }
             .confirmationDialog("Delete permanently?", isPresented: $confirmsPermanentDelete, titleVisibility: .visible) {
@@ -70,6 +84,9 @@ struct MessageListView: View {
                     folderName = try? await session.services.store.mailboxes().first { $0.id == id }?.name
                 }
                 await model.start()
+            }
+            .task {
+                if showsFollowUps { await followUps.load() }
             }
             .onDisappear {
                 model.stop()
@@ -108,9 +125,12 @@ struct MessageListView: View {
 
     @ViewBuilder
     private var rows: some View {
+        if showsFollowUps, !isEditing {
+            DueFollowUpsSection(model: followUps, style: style)
+        }
         ForEach(model.rows) { row in
             rowView(row)
-                .modifier(MessageRowActions(model: model, row: row))
+                .modifier(MessageRowActions(model: model, row: row, onSnooze: { snoozing = $0 }))
                 .onAppear {
                     if row.id == model.rows.last?.id { Task { await model.loadOlder() } }
                 }
@@ -133,6 +153,7 @@ struct MessageListView: View {
             .refreshable {
                 await session.refresh()
                 await model.reload()
+                if showsFollowUps { await followUps.load() }
             }
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.contentOffset.y > geometry.contentInsets.top + 60

@@ -14,6 +14,7 @@ struct MessageCardView: View {
 
     @Environment(\.openURL) private var openURL
     @Environment(ComposeCoordinator.self) private var composer
+    @Environment(LocalPreferences.self) private var preferences
     @State private var reader: ReaderModel
     @State private var webHeight: CGFloat = 24
     @State private var showsDetails = false
@@ -46,7 +47,12 @@ struct MessageCardView: View {
             Divider()
         }
         .task(id: isExpanded) {
-            if isExpanded { await reader.open(emailId: email.id) } else { reader.close() }
+            if isExpanded {
+                reader.markReadPolicy = preferences.markRead.policy
+                await reader.open(emailId: email.id)
+            } else {
+                reader.close()
+            }
         }
         .confirmationDialog(
             linkTitle, isPresented: Binding(get: { pendingLink != nil }, set: { if !$0 { pendingLink = nil } }),
@@ -141,6 +147,9 @@ struct MessageCardView: View {
     private var expandedContent: some View {
         VStack(alignment: .leading, spacing: 12) {
             details
+            if session.features.extras {
+                MessageExtrasBar(session: session, messageID: email.id, sender: sender)
+            }
             switch reader.state {
             case .idle, .loading:
                 ProgressView()

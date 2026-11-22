@@ -7,6 +7,7 @@ struct MessageRowView: View {
     let email: EmailSummary
     /// Sent and Drafts show who the message went to instead of who sent it.
     var showsRecipient = false
+    @Environment(LocalPreferences.self) private var preferences
 
     private var isUnread: Bool { email.isUnread }
     private var isFlagged: Bool { email.isFlagged }
@@ -49,10 +50,12 @@ struct MessageRowView: View {
                     .fontWeight(isUnread ? .semibold : .regular)
                     .lineLimit(1)
                 HStack(alignment: .top, spacing: 6) {
-                    Text(verbatim: email.preview)
-                        .font(TMTypography.preview)
-                        .foregroundStyle(TMColor.secondaryLabel)
-                        .lineLimit(2)
+                    if preferences.previewLines > 0 {
+                        Text(verbatim: email.preview)
+                            .font(TMTypography.preview)
+                            .foregroundStyle(TMColor.secondaryLabel)
+                            .lineLimit(preferences.previewLines)
+                    }
                     Spacer(minLength: 0)
                     if email.hasAttachment {
                         Image(systemName: "paperclip")
@@ -78,7 +81,7 @@ struct MessageRowView: View {
         parts.append(subject)
         if email.hasAttachment { parts.append(String(localized: "Has attachment")) }
         parts.append(email.receivedAt.rowTimestamp)
-        parts.append(email.preview)
+        if preferences.previewLines > 0 { parts.append(email.preview) }
         return parts.joined(separator: ", ")
     }
 }

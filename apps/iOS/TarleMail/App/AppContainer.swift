@@ -15,11 +15,14 @@ struct LaunchOptions {
     var undoSendSeconds: Int?
     /// `-uiVault <name>`: where the drafts of the composer are kept, so a test can end the app and find its draft.
     var vaultName: String?
+    /// `-uiDueFollowUp`: the fake account starts with a reminder that came due.
+    var hasDueFollowUp = false
 
     /// The test switches exist in debug builds only: a release build never swaps in the fake server.
     init(arguments: [String]) {
         #if DEBUG
         isUITesting = arguments.contains("-uiTesting")
+        hasDueFollowUp = isUITesting && arguments.contains("-uiDueFollowUp")
         startsSignedIn = isUITesting && arguments.contains("-uiSignedIn")
         if isUITesting, let index = arguments.firstIndex(of: "-uiDeepLink"), arguments.indices.contains(index + 1) {
             deepLink = URL(string: arguments[index + 1])
@@ -43,6 +46,7 @@ final class AppContainer {
     let lock: AppLock
     let toasts: ToastCenter
     let compose: ComposeCoordinator
+    let preferences: LocalPreferences
     private var isStarted = false
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
@@ -52,7 +56,7 @@ final class AppContainer {
         var defaults = UserDefaults.standard
         #if DEBUG
         if launch.isUITesting {
-            configuration = UITestFixtures.configuration()
+            configuration = UITestFixtures.configuration(dueFollowUp: launch.hasDueFollowUp)
             UserDefaults.standard.removePersistentDomain(forName: "tm.uitesting")
             defaults = UserDefaults(suiteName: "tm.uitesting") ?? defaults
         }
@@ -60,6 +64,7 @@ final class AppContainer {
         environment = AppEnvironment(configuration: configuration)
         accountsModel = AccountsModel(environment: environment, deviceName: UIDevice.current.name)
         lock = AppLock(defaults: defaults)
+        preferences = LocalPreferences(defaults: defaults)
         let toasts = ToastCenter()
         self.toasts = toasts
         var vault = ComposeVault()

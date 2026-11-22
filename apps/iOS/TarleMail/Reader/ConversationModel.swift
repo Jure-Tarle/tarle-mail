@@ -25,6 +25,8 @@ final class ConversationModel {
     private(set) var messages: [EmailSummary] = []
     /// Messages shown open. The opened one and the newest start open.
     var expanded: Set<String> = []
+    /// Every message starts open (the reading preference), not only the opened and the newest one.
+    var expandsAll = false
     private(set) var actionFailure: LoadFailure?
     private var didSetExpanded = false
 
@@ -64,7 +66,7 @@ final class ConversationModel {
             messages = found.sorted { ($0.receivedAt, $0.id) < ($1.receivedAt, $1.id) }
             if !didSetExpanded {
                 didSetExpanded = true
-                expanded = Set([emailID] + [messages.last?.id].compactMap { $0 })
+                expanded = expandsAll ? Set(messages.map(\.id)) : Set([emailID] + [messages.last?.id].compactMap { $0 })
             }
             state = .loaded
         } catch {
