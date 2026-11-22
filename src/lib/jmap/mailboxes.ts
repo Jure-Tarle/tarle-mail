@@ -3,7 +3,7 @@ import { mailboxChangesSince } from "./changes";
 import { folders, messages } from "@/db/schema";
 import { newId } from "@/lib/ids";
 import { JmapError } from "./errors";
-import { decodeMailboxRef, encodeMailboxRef, roleToStatus, SYSTEM_ROLES } from "./ids";
+import { ACCOUNT_EXCLUDED_STATUSES, decodeMailboxRef, encodeMailboxRef, roleToStatus, SYSTEM_ROLES } from "./ids";
 import { getMailboxState } from "./state";
 import type { AccessibleMailbox, JmapContext, JmapMethodHandler, SystemRole } from "./types";
 import { listFoldersByMailbox, listJmapMailboxes } from "./access";
@@ -45,7 +45,7 @@ async function loadCounts(ctx: JmapContext, mailboxIds: string[]): Promise<Map<s
 	};
 	for (const row of rows) {
 		if (!row.mailboxId) continue;
-		add(encodeMailboxRef({ kind: "account", mailboxId: row.mailboxId }), row);
+		if (!ACCOUNT_EXCLUDED_STATUSES.includes(row.status)) add(encodeMailboxRef({ kind: "account", mailboxId: row.mailboxId }), row);
 		if (row.folderId) {
 			add(encodeMailboxRef({ kind: "folder", mailboxId: row.mailboxId, folderId: row.folderId }), row);
 			continue;

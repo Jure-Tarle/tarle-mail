@@ -168,3 +168,11 @@ test("the de-duplication query a client sends narrows the mailbox instead of mat
 	assert.doesNotMatch(unfiltered.sql, /provider_message_id/);
 	assert.ok(query.sql.length > unfiltered.sql.length);
 });
+
+test("the account mailbox leaves out templates and queued sends, role mailboxes keep their own rules", () => {
+	const account = renderFilter({ inMailbox: "mbx1" });
+	assert.match(account.sql, /"status" not in/);
+	assert.deepEqual(account.params, ["mbx1", "template", "queued"]);
+	const sent = renderFilter({ inMailbox: encodeMailboxRef({ kind: "role", mailboxId: "mbx1", role: "sent" }) });
+	assert.deepEqual(sent.params, ["mbx1", "sent", "queued", "failed"]);
+});
