@@ -39,10 +39,10 @@ func makeMailbox(_ id: String, role: SystemRole? = nil, sortOrder: Int = 0) -> M
                 try Schema.migrator.appliedIdentifiers(db)
             )
         }
-        #expect(applied == ["v1", "v2"])
+        #expect(applied == ["v1", "v2", "v3"])
         for table in [
             "mailbox", "email", "email_mailbox", "email_body", "attachment_meta", "thread", "identity", "sync_state",
-            "outbox", "email_fts",
+            "outbox", "email_fts", "email_keyword",
         ] {
             #expect(objects.contains("table:\(table)"), "missing table \(table)")
         }

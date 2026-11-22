@@ -43,19 +43,20 @@ extension AccountStore {
     // MARK: Mailboxes
 
     public func upsertMailboxes(_ mailboxes: [Mailbox]) async throws {
-        try await database.write { db in
-            try Self.upsertMailboxes(db, mailboxes)
+        try await write { db, changes in
+            try Self.upsertMailboxes(db, mailboxes, &changes)
         }
     }
 
     /// Removes the mailboxes and their cache: emails that were only in these mailboxes go too.
     public func deleteMailboxes(ids: [String]) async throws {
-        try await database.write { db in
-            try Self.deleteMailboxes(db, ids: ids)
+        try await write { db, changes in
+            try Self.deleteMailboxes(db, ids: ids, &changes)
         }
     }
 
-    static func upsertMailboxes(_ db: Database, _ mailboxes: [Mailbox]) throws {
+    static func upsertMailboxes(_ db: Database, _ mailboxes: [Mailbox], _ changes: inout ChangeSet) throws {
+        if !mailboxes.isEmpty { changes.mailboxRecordsChanged(mailboxes.map(\.id)) }
         for mailbox in mailboxes {
             try db.execute(
                 sql: """
@@ -73,15 +74,17 @@ extension AccountStore {
         }
     }
 
-    static func deleteMailboxes(_ db: Database, ids: [String]) throws {
+    static func deleteMailboxes(_ db: Database, ids: [String], _ changes: inout ChangeSet) throws {
         for chunk in chunks(of: ids) {
             let arguments = StatementArguments(chunk)
             let emailIds = try String.fetchAll(
                 db, sql: "SELECT emailId FROM email_mailbox WHERE mailboxId IN (\(placeholders(chunk.count)))",
                 arguments: arguments)
+            if !emailIds.isEmpty { changes.emailsChanged(in: chunk) }
             try db.execute(sql: "DELETE FROM email_mailbox WHERE mailboxId IN (\(placeholders(chunk.count)))", arguments: arguments)
-            try deleteOrphanedEmails(db, among: emailIds)
+            try deleteOrphanedEmails(db, among: emailIds, &changes)
             try db.execute(sql: "DELETE FROM mailbox WHERE id IN (\(placeholders(chunk.count)))", arguments: arguments)
+            if db.changesCount > 0 { changes.mailboxRecordsChanged(chunk) }
         }
     }
 
@@ -96,12 +99,12 @@ extension AccountStore {
     /// Inserts or updates email headers and their mailbox membership. A cached body is kept.
     public func upsertEmails(_ emails: [EmailSummary]) async throws {
         guard !emails.isEmpty else { return }
-        try await database.write { db in
-            try Self.upsertEmails(db, emails)
+        try await write { db, changes in
+            try Self.upsertEmails(db, emails, &changes)
         }
     }
 
-    static func upsertEmails(_ db: Database, _ emails: [EmailSummary]) throws {
+    static func upsertEmails(_ db: Database, _ emails: [EmailSummary], _ changes: inout ChangeSet) throws {
         for email in emails {
             try db.execute(
                 sql: """
@@ -119,19 +122,28 @@ extension AccountStore {
                     email.sentAt?.column, email.receivedAt.column, email.preview, email.hasAttachment, email.size,
                 ]
             )
+            changes.emailsChanged(in: try String.fetchAll(
+                db, sql: "SELECT mailboxId FROM email_mailbox WHERE emailId = ?", arguments: [email.id]))
+            changes.emailsChanged(in: email.mailboxIds)
             try db.execute(sql: "DELETE FROM email_mailbox WHERE emailId = ?", arguments: [email.id])
             for mailboxId in email.mailboxIds.sorted() {
                 try db.execute(
                     sql: "INSERT INTO email_mailbox (emailId, mailboxId, receivedAt) VALUES (?, ?, ?)",
                     arguments: [email.id, mailboxId, email.receivedAt.column])
             }
+            try db.execute(sql: "DELETE FROM email_keyword WHERE emailId = ?", arguments: [email.id])
+            for keyword in email.keywords.sorted(by: { $0.rawValue < $1.rawValue }) {
+                try db.execute(
+                    sql: "INSERT INTO email_keyword (emailId, keyword, receivedAt) VALUES (?, ?, ?)",
+                    arguments: [email.id, keyword.rawValue, email.receivedAt.column])
+            }
         }
         try reindex(db, emailIds: emails.map(\.id))
     }
 
     public func deleteEmails(ids: [String]) async throws {
-        try await database.write { db in
-            try Self.deleteEmails(db, ids: ids)
+        try await write { db, changes in
+            try Self.deleteEmails(db, ids: ids, &changes)
         }
     }
 
@@ -232,19 +244,23 @@ extension AccountStore {
 
     // MARK: Shared deletion
 
-    /// Removes emails with their index entries. Cascades remove memberships, bodies and attachments.
-    static func deleteEmails(_ db: Database, ids: [String]) throws {
+    /// Removes emails with their index entries. Cascades remove memberships, keywords, bodies and attachments.
+    static func deleteEmails(_ db: Database, ids: [String], _ changes: inout ChangeSet) throws {
         for chunk in chunks(of: ids) {
             let list = placeholders(chunk.count)
+            let mailboxIds = try String.fetchAll(
+                db, sql: "SELECT DISTINCT mailboxId FROM email_mailbox WHERE emailId IN (\(list))",
+                arguments: StatementArguments(chunk))
             try db.execute(
                 sql: "DELETE FROM email_fts WHERE rowid IN (SELECT rowid FROM email WHERE id IN (\(list)))",
                 arguments: StatementArguments(chunk))
             try db.execute(sql: "DELETE FROM email WHERE id IN (\(list))", arguments: StatementArguments(chunk))
+            if db.changesCount > 0 { changes.emailsChanged(in: mailboxIds) }
         }
     }
 
     /// Removes those of `ids` that no mailbox contains any more.
-    static func deleteOrphanedEmails(_ db: Database, among ids: [String]) throws {
+    static func deleteOrphanedEmails(_ db: Database, among ids: [String], _ changes: inout ChangeSet) throws {
         for chunk in chunks(of: ids) {
             let orphans = try String.fetchAll(
                 db,
@@ -253,7 +269,7 @@ extension AccountStore {
                     AND NOT EXISTS (SELECT 1 FROM email_mailbox WHERE emailId = email.id)
                     """,
                 arguments: StatementArguments(chunk))
-            try deleteEmails(db, ids: orphans)
+            try deleteEmails(db, ids: orphans, &changes)
         }
     }
 }

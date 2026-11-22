@@ -8,6 +8,7 @@ public final class AccountStore: Sendable {
     public static let databaseFileName = "mail.sqlite"
 
     let database: any DatabaseWriter
+    let changeHub = StoreChangeHub()
     private let directory: URL?
 
     /// Opens, or creates, the database of the account stored in `directory` and migrates it to the current schema.
@@ -32,6 +33,7 @@ public final class AccountStore: Sendable {
     /// Closes the database and deletes `mail.sqlite`, `-wal` and `-shm`, then the account directory if nothing else is in
     /// it. Used on sign-out. The store is unusable afterwards.
     public func destroy() throws {
+        changeHub.finish()
         try database.close()
         guard let directory else { return }
         let fileManager = FileManager.default

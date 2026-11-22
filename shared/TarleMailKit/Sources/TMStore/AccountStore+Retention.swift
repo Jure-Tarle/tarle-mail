@@ -11,7 +11,7 @@ extension AccountStore {
     ) async throws -> Int {
         let cutoff = now.addingTimeInterval(-Double(max(keepDays, 0)) * 86_400).column
         let limit = max(maxCount, 0)
-        return try await database.write { db in
+        return try await write { db, changes in
             let kept = """
                 SELECT emailId FROM email_mailbox WHERE mailboxId = ? AND receivedAt >= ?
                 ORDER BY receivedAt DESC, emailId DESC LIMIT ?
@@ -22,7 +22,8 @@ extension AccountStore {
                 arguments: arguments)
             try db.execute(
                 sql: "DELETE FROM email_mailbox WHERE mailboxId = ? AND emailId NOT IN (\(kept))", arguments: arguments)
-            try Self.deleteOrphanedEmails(db, among: removed)
+            if !removed.isEmpty { changes.emailsChanged(in: [mailboxId]) }
+            try Self.deleteOrphanedEmails(db, among: removed, &changes)
             return removed.count
         }
     }

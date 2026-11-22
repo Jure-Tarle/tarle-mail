@@ -58,7 +58,7 @@ public final class AccountSession: Identifiable {
     public nonisolated let id: AccountID
 
     let credential: AccountCredential
-    @ObservationIgnored private let signal = ChangeSignal()
+    @ObservationIgnored private let signal: ChangeSignal
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
 
     public init(account: Account, credential: AccountCredential, services: AccountServices) {
@@ -66,6 +66,7 @@ public final class AccountSession: Identifiable {
         self.account = account
         self.credential = credential
         self.services = services
+        signal = ChangeSignal(store: services.store)
         features = AccountFeatures(keyKind: account.keyKind, scopes: account.scopes)
     }
 
@@ -142,9 +143,14 @@ public final class AccountSession: Identifiable {
 
     // MARK: Change notifications
 
-    /// Fires after every sync pass, outbox event and local action, for the models to re-read the cache.
+    /// Fires after every write to the cache, sync status, outbox event and local action, for the models to re-read it.
     public func changes() -> AsyncStream<Void> {
         signal.stream()
+    }
+
+    /// Like ``changes()``, but cache writes only count when they touch `regions`; the other triggers always fire.
+    public func changes(of regions: Set<StoreRegion>) -> AsyncStream<Void> {
+        signal.stream(of: regions)
     }
 
     /// Models call this after an action that changed the cache.
