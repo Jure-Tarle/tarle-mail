@@ -12,7 +12,7 @@ import { recordAuthActivity } from "@/lib/auth/activity";
 import { consumeLoginChallenge, createLoginChallenge, getLoginChallengeUserId } from "@/lib/auth/login-challenge";
 import { verifySecondFactor } from "@/lib/auth/mfa";
 import { countUnusedRecoveryCodes } from "@/lib/auth/recovery-codes";
-import { createDeviceKey, revokeDeviceKey } from "@/lib/auth/device-keys";
+import { createDeviceKey, grantDeviceScopes, revokeDeviceKey } from "@/lib/auth/device-keys";
 import { authenticateApiRequest } from "@/lib/api/key-auth";
 
 function json(body: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -20,10 +20,13 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 }
 
 /**
- * Mobile sign-in with the account password. Answers with a `jmap`-scoped
- * device key (shown under Settings → Devices, revocable) instead of a session.
- * With MFA on, the first call returns `{ mfaRequired, challengeToken }` and a
- * second call with `{ challengeToken, code, deviceName }` finishes.
+ * Mobile sign-in with the account password. Answers with a device key (shown
+ * under Settings → Devices, revocable) instead of a session. The key is `jmap`-scoped,
+ * plus the non-admin scopes the app asks for in `scopes` (see `grantDeviceScopes`);
+ * the response lists what was granted. With MFA on, the first call returns
+ * `{ mfaRequired, challengeToken }` and a second call with
+ * `{ challengeToken, code, deviceName, scopes }` finishes. The challenge does not
+ * store scopes, so the app sends them again in that second call.
  */
 export async function POST(request: Request) {
 	const env = getEnv();
@@ -68,11 +71,12 @@ export async function POST(request: Request) {
 		userId = user.id;
 	}
 
-	const [user] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
-	const device = await createDeviceKey(env, userId, parsed.data.deviceName);
+	const [user] = await db.select({ email: users.email, driveEnabled: users.driveEnabled }).from(users).where(eq(users.id, userId)).limit(1);
+	const scopes = grantDeviceScopes(parsed.data.scopes, !!user?.driveEnabled);
+	const device = await createDeviceKey(env, userId, parsed.data.deviceName, scopes);
 	await recordAuthActivity(env, { action: "auth.device_login", userId, request });
 	const origin = env.APP_URL?.trim().replace(/\/+$/, "") || new URL(request.url).origin;
-	return json({ ok: true, key: device.key, keyId: device.id, email: user?.email, sessionUrl: `${origin}/jmap/session` });
+	return json({ ok: true, key: device.key, keyId: device.id, email: user?.email, scopes, sessionUrl: `${origin}/jmap/session` });
 }
 
 /** Signing out in the app: the device key revokes itself (and its push registration). */

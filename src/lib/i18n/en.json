@@ -881,6 +881,7 @@
 	"devices.empty": "No devices are signed in.",
 	"devices.signedIn": "Signed in {date}",
 	"devices.push": "Notifications on",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "Sign out",
 	"devices.signOutConfirm": "Sign out {name}? The app will ask for your password again.",
 	"settingsPage.appPasswords.title": "App Passwords",

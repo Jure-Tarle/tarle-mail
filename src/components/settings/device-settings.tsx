@@ -56,6 +56,7 @@ export function DeviceSettings() {
 								{t("devices.signedIn", { date: formatUserDate(device.createdAt, { dateStyle: "short" }) })} ·{" "}
 								{device.lastUsedAt ? t("apiKeys.lastUsed", { date: formatUserDate(device.lastUsedAt, { dateStyle: "short" }) }) : t("apiKeys.neverUsed")}
 							</p>
+							<p className="truncate text-xs text-neutral-400">{t("devices.scopes", { scopes: device.scopes.join(", ") })}</p>
 						</div>
 						<Button variant="outline" size="sm" disabled={busy === device.id} onClick={() => remove(device)}>
 							{t("devices.signOut")}

@@ -106,10 +106,14 @@ export const passwordResetConfirmSchema = z.object({
 	password: z.string().min(8).max(128),
 });
 
-/** `/api/auth/device`: either email + password, or a challenge + code after MFA. */
+/**
+ * `/api/auth/device`: either email + password, or a challenge + code after MFA. Both forms take the
+ * scopes the app asks for; the server grants only the ones it allows (see `grantDeviceScopes`).
+ */
+const deviceScopesSchema = z.array(z.string().max(50)).max(20).optional();
 export const deviceLoginSchema = z.union([
-	z.object({ email: z.string().trim().email(), password: z.string().min(1), deviceName: z.string().trim().min(1).max(100) }),
-	z.object({ challengeToken: z.string().min(8).max(200), code: z.string().trim().min(6).max(32), deviceName: z.string().trim().min(1).max(100) }),
+	z.object({ email: z.string().trim().email(), password: z.string().min(1), deviceName: z.string().trim().min(1).max(100), scopes: deviceScopesSchema }),
+	z.object({ challengeToken: z.string().min(8).max(200), code: z.string().trim().min(6).max(32), deviceName: z.string().trim().min(1).max(100), scopes: deviceScopesSchema }),
 ]);
 
 export const mfaVerifySchema = z.object({

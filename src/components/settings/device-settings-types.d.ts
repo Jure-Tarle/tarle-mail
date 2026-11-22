@@ -3,5 +3,6 @@ export type MobileDevice = {
 	name: string;
 	createdAt: string;
 	lastUsedAt: string | null;
+	scopes: string[];
 	pushEnabled: boolean;
 };
