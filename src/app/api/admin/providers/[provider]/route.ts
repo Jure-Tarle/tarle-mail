@@ -1,26 +1,23 @@
 import { z } from "zod";
+import { getProviderStatus, providerLimitSchema } from "@/lib/admin-system/providers";
 import { authorizeProviderAdmin, noStore } from "@/lib/providers/access";
 import { isOutboundProvider, isStoredProvider, parseCredentials, ProviderConfigError } from "@/lib/providers/config-utils";
 import { clearCredentials, getStoredCredentials, saveCredentials } from "@/lib/providers/credentials";
 import { ProviderSendError } from "@/lib/providers/errors";
 import { setProviderLimit } from "@/lib/providers/quota";
-import { checkProviderConnection, getProviderStatuses } from "@/lib/providers/status";
+import { checkProviderConnection } from "@/lib/providers/status";
 
 type Params = { params: Promise<{ provider: string }> };
 
 const schema = z.object({
 	credentials: z.record(z.string(), z.unknown()).optional(),
-	limit: z.object({ daily: z.number().int().positive().nullable(), monthly: z.number().int().positive().nullable() }).optional(),
+	limit: providerLimitSchema.optional(),
 });
 
 /** A failed connection test as a response: the provider refusing the credentials is the caller's input (400), anything else is an outage (502). */
 function connectionFailure(error: unknown): Response {
 	if (error instanceof ProviderSendError && !error.fallback) return Response.json({ error: error.message }, { status: 400 });
 	return Response.json({ error: error instanceof Error ? error.message : "Could not reach the provider" }, { status: 502 });
-}
-
-async function statusOf(env: CloudflareEnv, provider: string) {
-	return (await getProviderStatuses(env)).find((status) => status.provider === provider);
 }
 
 /**
@@ -47,7 +44,7 @@ export async function PUT(request: Request, { params }: Params) {
 		}
 	}
 	if (parsed.data.limit) await setProviderLimit(access.env, provider, parsed.data.limit);
-	return Response.json({ status: await statusOf(access.env, provider) }, { headers: noStore });
+	return Response.json({ status: await getProviderStatus(access.env, provider) }, { headers: noStore });
 }
 
 /** Re-checks the saved credentials against the provider. */
@@ -71,5 +68,5 @@ export async function DELETE(request: Request, { params }: Params) {
 	if (access.error) return access.error;
 	if (!isStoredProvider(provider)) return Response.json({ error: "Unknown provider" }, { status: 404 });
 	await clearCredentials(access.env, provider);
-	return Response.json({ status: await statusOf(access.env, provider) }, { headers: noStore });
+	return Response.json({ status: await getProviderStatus(access.env, provider) }, { headers: noStore });
 }
