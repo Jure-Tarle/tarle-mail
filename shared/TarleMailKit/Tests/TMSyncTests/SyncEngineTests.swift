@@ -248,7 +248,7 @@ func expectSameCache(delta: AccountStore, full: AccountStore, server: FakeMailSe
         let device = try Harness()
         await device.engine.start()
         #expect(try await eventually { await device.engine.status.isUpToDate })
-        device.server.failEventSources(.http(.unauthorized))
+        device.server.failEventSources(.http(.unauthorized(body: Data())))
         #expect(try await eventually { await device.engine.status == .authFailed })
     }
 

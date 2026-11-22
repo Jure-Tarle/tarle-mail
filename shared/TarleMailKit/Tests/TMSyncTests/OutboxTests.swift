@@ -435,7 +435,7 @@ let lostResponse = JMAPError.http(.transport(.timedOut))
 
     @Test func http403OnSendMarksItFailed() async throws {
         let device = try await syncedDevice()
-        device.server.inject(.failing(.http(.forbidden)), into: "createDraft")
+        device.server.inject(.failing(.http(.forbidden(body: Data()))), into: "createDraft")
         let id = try await device.outbox.send(device.draft())
         await device.outbox.process()
         #expect(try await device.store.outbox(states: [.failed]).map(\.id) == [id])

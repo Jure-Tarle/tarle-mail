@@ -156,7 +156,7 @@ func changes(_ old: String, _ new: String, created: [String] = []) -> JSONValue 
     }
 
     @Test func unauthorizedMapsToAuthFailure() async throws {
-        let (service, _) = service { _ in throw HTTPError.unauthorized }
+        let (service, _) = service { _ in throw HTTPError.unauthorized(body: Data()) }
         do {
             _ = try await service.snapshot()
             Issue.record("expected an error")

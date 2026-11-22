@@ -246,7 +246,7 @@ final class FakeMailServer: MailService, Sendable {
     private func enter(_ name: String) throws -> JMAPError? {
         try data.withLock { data in
             data.calls.append(name)
-            if data.unauthorized { throw JMAPError.http(.unauthorized) }
+            if data.unauthorized { throw JMAPError.http(.unauthorized(body: Data())) }
             if data.offline { throw JMAPError.http(.transport(.notConnectedToInternet)) }
             guard var queue = data.faults[name], !queue.isEmpty else { return nil }
             let fault = queue.removeFirst()
