@@ -1,0 +1,94 @@
+import Foundation
+import TMNetworking
+
+/// Typed client for the `/api/v1` routes of one Tarle Mail server (docs/native-api*.md in the web repo).
+/// Calls throw ``APIError`` (or `CancellationError`).
+public struct ServerAPIClient: Sendable {
+    public typealias AdminTokenProvider = @Sendable () async -> String?
+
+    public let baseURL: URL
+    private let credential: Credential
+    private let http: any HTTPClient
+    private let adminToken: AdminTokenProvider?
+
+    /// `adminToken` supplies the `X-Tarle-Admin-Token` step-up token. It is sent only on admin routes.
+    public init(baseURL: URL, credential: Credential, http: any HTTPClient, adminToken: AdminTokenProvider? = nil) {
+        self.baseURL = baseURL
+        self.credential = credential
+        self.http = http
+        self.adminToken = adminToken
+    }
+
+    public var me: MeAPI { MeAPI(client: self) }
+    public var mailExtras: MailExtrasAPI { MailExtrasAPI(client: self) }
+    public var settings: SettingsAPI { SettingsAPI(client: self) }
+    public var remoteImages: RemoteImageProxy { RemoteImageProxy(baseURL: baseURL) }
+
+    // MARK: Transport
+
+    /// `idempotent` defaults to the method's semantics (GET, PUT, DELETE true; POST, PATCH false).
+    func perform(
+        _ method: HTTPMethod,
+        _ path: [String],
+        query: [URLQueryItem] = [],
+        rawBody: Data? = nil,
+        idempotent: Bool? = nil,
+        admin: Bool = false
+    ) async throws -> HTTPResponse {
+        var url = path.reduce(baseURL) { $0.appending(component: $1) }
+        if !query.isEmpty { url.append(queryItems: query) }
+        var headers = ["Accept": "application/json"]
+        if rawBody != nil { headers["Content-Type"] = "application/json" }
+        if admin, let token = await adminToken?() { headers["X-Tarle-Admin-Token"] = token }
+        let request = HTTPRequest(
+            method: method, url: url, headers: headers, body: rawBody, credential: credential, idempotent: idempotent
+        )
+        do {
+            return try await http.send(request)
+        } catch let error as HTTPError {
+            throw APIError.map(error)
+        }
+    }
+
+    func perform(
+        _ method: HTTPMethod,
+        _ path: [String],
+        query: [URLQueryItem] = [],
+        body: some Encodable,
+        idempotent: Bool? = nil,
+        admin: Bool = false
+    ) async throws -> HTTPResponse {
+        let data: Data
+        do {
+            data = try ServerCoding.encoder().encode(body)
+        } catch {
+            throw APIError.other(.decoding(String(describing: error)))
+        }
+        return try await perform(method, path, query: query, rawBody: data, idempotent: idempotent, admin: admin)
+    }
+
+    func decode<T: Decodable>(_ response: HTTPResponse, as type: T.Type = T.self) throws -> T {
+        do {
+            return try ServerCoding.decoder().decode(type, from: response.body)
+        } catch {
+            throw APIError.other(.decoding(String(describing: error)))
+        }
+    }
+
+    /// GET (or any bodyless call) that decodes a JSON answer.
+    func get<T: Decodable>(_ path: [String], query: [URLQueryItem] = [], as type: T.Type = T.self) async throws -> T {
+        try decode(try await perform(.get, path, query: query))
+    }
+
+    /// A call with a JSON body that decodes a JSON answer.
+    func send<T: Decodable>(
+        _ method: HTTPMethod, _ path: [String], body: some Encodable, idempotent: Bool? = nil, as type: T.Type = T.self
+    ) async throws -> T {
+        try decode(try await perform(method, path, body: body, idempotent: idempotent))
+    }
+}
+
+/// `{ "ok": true }`: the answer of calls that only confirm.
+struct OKResponse: Decodable {
+    let ok: Bool
+}
