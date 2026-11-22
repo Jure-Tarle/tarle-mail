@@ -44,7 +44,7 @@ final class MailWindowModel {
         self.session = session
         let mailboxes = MailboxListModel(session: session)
         self.mailboxes = mailboxes
-        reader = ReaderModel(session: session, linkPolicy: LinkPolicy(allowsCalls: false))
+        reader = ReaderModel(session: session, linkPolicy: LinkPolicy(allowsCalls: false), imageScheme: ReaderModel.imageScheme)
         mailboxesTask = Task { await mailboxes.start() }
         select(stored ?? .allInboxes)
     }

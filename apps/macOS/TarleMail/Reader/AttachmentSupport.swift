@@ -3,13 +3,7 @@ import QuickLookUI
 import SwiftUI
 import TMDesign
 import TMFeatures
-import TMJMAP
 import TMModel
-
-enum AttachmentError: Error {
-    /// The environment has no JMAP client to download with (the UI test environment).
-    case unavailable
-}
 
 /// Downloads attachments with the account's key into files (JMAP blob download, streamed to disk).
 @MainActor
@@ -18,8 +12,8 @@ struct AttachmentLoader {
 
     /// Downloads into `file`, replacing what is there.
     func download(_ attachment: Attachment, to file: URL) async throws {
-        guard let backend = session.services.backend as? JMAPMailBackend else { throw AttachmentError.unavailable }
-        try await backend.client.download(blob: attachment.blobId, name: Self.fileName(of: attachment), type: attachment.type, to: file)
+        try await session.services.backend.downloadAttachment(
+            blobId: attachment.blobId, name: Self.fileName(of: attachment), type: attachment.type, to: file)
     }
 
     /// Downloads into a fresh temporary directory, for Quick Look.
@@ -124,8 +118,6 @@ struct AttachmentCard: View {
         do {
             try await work()
             failure = nil
-        } catch AttachmentError.unavailable {
-            failure = String(localized: "Attachments cannot be downloaded in this environment.")
         } catch {
             failure = String(localized: "The attachment could not be downloaded.")
         }

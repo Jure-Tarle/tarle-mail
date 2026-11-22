@@ -91,7 +91,8 @@ public enum MailRenderer {
     /// `default-src 'none'` plus images from `data:`, `cid:` and the given origins. The extra directives close
     /// what `default-src` does not cover.
     static func contentSecurityPolicy(imageOrigins: [String]) -> String {
-        let images = (["data:", "cid:"] + imageOrigins).joined(separator: " ")
+        var seen = Set<String>()
+        let images = (["data:", "cid:"] + imageOrigins).filter { seen.insert($0).inserted }.joined(separator: " ")
         return "default-src 'none'; img-src \(images); style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     }
 

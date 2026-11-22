@@ -101,7 +101,7 @@ private struct MessageView: View {
                     RemoteContentBanner(reader: reader)
                 }
                 MailWebView(
-                    html: ReaderHTML.prepare(rendered, server: reader.session.services.api.baseURL), reader: reader,
+                    html: ReaderHTML.prepare(rendered), reader: reader,
                     height: $webHeight, linkTarget: $linkTarget,
                     onCompose: { _ in notice = String(localized: "Writing messages is not available yet.") }
                 )

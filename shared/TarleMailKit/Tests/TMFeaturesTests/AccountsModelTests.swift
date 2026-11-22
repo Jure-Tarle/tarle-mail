@@ -277,6 +277,30 @@ struct AccountsModelTests {
         #expect(s.model.accounts.isEmpty)
     }
 
+    @Test func deviceNameCanBeChangedBeforeSigningIn() async throws {
+        let s = setup()
+        s.auth.respond("POST", "/api/auth/device", status: 200, body: deviceSuccess)
+        await reachCredentials(s)
+        s.model.deviceName = "Jure's Studio"
+        await s.model.submitCredentials(email: "jure@example.com", password: "x")
+        let body = try #require(s.auth.requests("POST", "/api/auth/device").first?.body)
+        #expect(String(decoding: body, as: UTF8.self).contains("\"deviceName\":\"Jure's Studio\""))
+        for session in s.environment.sessions { await session.stop() }
+    }
+
+    @Test func theSignOutNoticeSurvivesTheLastAccountAndClearsWhenOnboardingBegins() async {
+        let s = setup()
+        s.auth.respond("POST", "/api/auth/device", status: 200, body: deviceSuccess)
+        await reachCredentials(s)
+        await s.model.submitCredentials(email: "jure@example.com", password: "x")
+        await s.model.remove(AccountID(rawValue: "u1"))
+        #expect(s.model.accounts.isEmpty)
+        #expect(s.model.lastSignOut == .revokedOnServer)
+
+        s.model.beginAddAccount()
+        #expect(s.model.lastSignOut == nil)
+    }
+
     @Test func rowsShowWhetherTheAccountNeedsASignIn() async {
         let s = setup()
         s.auth.respond("POST", "/api/auth/device", status: 200, body: deviceSuccess)

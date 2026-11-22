@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import TMModel
 import TMServerAPI
+import TMStore
 import TMSync
 
 /// What a message list shows: one mailbox or one of the unified views of the sidebar.
@@ -73,6 +74,8 @@ public final class MailboxListModel {
     public private(set) var groups: [MailboxGroup] = []
     public private(set) var snoozedCount = 0
     public private(set) var scheduledCount = 0
+    /// Why the last folder action (create, rename, delete, mark all read) failed; each new action clears it.
+    public private(set) var folderFailure: LoadFailure?
 
     private var task: Task<Void, Never>?
     private var extrasTask: Task<Void, Never>?
@@ -156,6 +159,133 @@ public final class MailboxListModel {
         case .authFailed: return .failed(.unauthorized)
         case .error(let failure): return .failed(LoadFailure(failure))
         }
+    }
+
+    // MARK: Folders
+
+    /// Whether the user may create, rename and delete folders in the Tarle Mail mailbox `mailboxId` (or in one of its
+    /// folders): the `full_access` permission from `GET /api/v1/me`. Unknown until the profile is fetched.
+    public func canManageFolders(in mailboxId: String) -> Bool {
+        session.services.permissions.permission(for: mailboxId)?.canManage == true
+    }
+
+    /// Creates the folder `name` in the Tarle Mail mailbox `mailboxId`, below the user folder `parent` when given (the
+    /// server nests by name: `Projects/2024`). Syncs afterwards, so the sidebar shows it. False with ``folderFailure``
+    /// set when the user may not, the name is unusable or the server refuses.
+    @discardableResult
+    public func createFolder(name: String, parent: String? = nil, in mailboxId: String) async -> Bool {
+        await manageFolder(in: mailboxId) { backend in
+            let owner = MailboxRef.owner(of: mailboxId)
+            let leaf = try Self.folderLeaf(name)
+            var path = leaf
+            if let parent {
+                guard let record = self.userFolder(parent), MailboxRef.owner(of: record.id) == owner else {
+                    throw LoadFailure.failed(String(localized: "The folder cannot be used as a parent."))
+                }
+                path = record.name + "/" + leaf
+            }
+            try self.requireFreeName(path, owner: owner, excluding: [])
+            _ = try await backend.createFolder(name: path, in: owner)
+        }
+    }
+
+    /// Gives the user folder `id` a new name (the last path component), and the folders nested below it the matching
+    /// path, in one server call.
+    @discardableResult
+    public func renameFolder(_ id: String, to name: String) async -> Bool {
+        await manageFolder(in: id) { backend in
+            guard let record = self.userFolder(id) else { throw LoadFailure.failed(String(localized: "Only your own folders can be renamed.")) }
+            let leaf = try Self.folderLeaf(name)
+            var components = record.name.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+            if components.isEmpty { components = [record.name] }
+            components[components.count - 1] = leaf
+            let path = components.joined(separator: "/")
+            guard path != record.name else { return }
+            let owner = MailboxRef.owner(of: id)
+            let nested = self.cachedMailboxes.filter {
+                $0.role == nil && MailboxRef.owner(of: $0.id) == owner && $0.name.hasPrefix(record.name + "/")
+            }
+            try self.requireFreeName(path, owner: owner, excluding: Set([id] + nested.map(\.id)))
+            var renames = [id: path]
+            for child in nested { renames[child.id] = path + child.name.dropFirst(record.name.count) }
+            try await backend.renameFolders(renames)
+        }
+    }
+
+    /// Deletes the user folder `id`; its mail moves to Trash. Folders nested below it stay.
+    @discardableResult
+    public func deleteFolder(_ id: String) async -> Bool {
+        await manageFolder(in: id) { backend in
+            guard self.userFolder(id) != nil else { throw LoadFailure.failed(String(localized: "Only your own folders can be deleted.")) }
+            try await backend.deleteFolder(id: id)
+        }
+    }
+
+    /// Marks every unread message of `mailboxId` in the cache as read, through the outbox: the cache changes at once
+    /// and the server follows. Mail the cache has not loaded yet is not touched.
+    @discardableResult
+    public func markAllRead(in mailboxId: String) async -> Bool {
+        folderFailure = nil
+        guard await session.services.capabilities(ofMailbox: mailboxId).canMarkRead else {
+            folderFailure = .forbidden
+            return false
+        }
+        do {
+            var cursor: EmailCursor?
+            while true {
+                let page = try await session.services.store.emails(
+                    withoutKeyword: .seen, inMailbox: mailboxId, limit: 200, before: cursor)
+                guard let last = page.last else { break }
+                for email in page { try await session.services.outbox.setKeywords(emailId: email.id, add: [.seen]) }
+                cursor = EmailCursor(last)
+            }
+        } catch {
+            folderFailure = LoadFailure(error)
+        }
+        session.notifyChanged()
+        await reload()
+        return folderFailure == nil
+    }
+
+    /// Checks the permission, runs `work` against the backend, then syncs and reloads the sidebar.
+    private func manageFolder(in mailboxId: String, _ work: (any MailBackend) async throws -> Void) async -> Bool {
+        folderFailure = nil
+        guard canManageFolders(in: mailboxId) else {
+            folderFailure = .forbidden
+            return false
+        }
+        do {
+            try await work(session.services.backend)
+        } catch {
+            folderFailure = LoadFailure(error)
+            return false
+        }
+        await refresh()
+        return true
+    }
+
+    private func userFolder(_ id: String) -> Mailbox? {
+        guard let record = cachedMailboxes.first(where: { $0.id == id }), record.role == nil,
+            case .folder? = MailboxRef(encoded: id)
+        else { return nil }
+        return record
+    }
+
+    private func requireFreeName(_ path: String, owner: String, excluding: Set<String>) throws {
+        let taken = cachedMailboxes.contains {
+            $0.role == nil && !excluding.contains($0.id) && MailboxRef.owner(of: $0.id) == owner
+                && $0.name.caseInsensitiveCompare(path) == .orderedSame
+        }
+        if taken { throw LoadFailure.failed(String(localized: "A folder with this name already exists.")) }
+    }
+
+    /// One path component: trimmed, not empty, without `/` (which would nest it).
+    private static func folderLeaf(_ name: String) throws -> String {
+        let leaf = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if leaf.isEmpty || leaf.contains("/") {
+            throw LoadFailure.failed(String(localized: "A folder name cannot be empty or contain “/”."))
+        }
+        return leaf
     }
 
     // MARK: Building

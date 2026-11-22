@@ -39,12 +39,24 @@ struct LoginKeychainCredentialStore: CredentialStore {
         guard status == errSecSuccess || status == errSecItemNotFound else { throw LoginKeychainError(status: status) }
     }
 
-    private func query(for account: AccountID) -> [String: Any] {
-        [
+    func allAccounts() throws -> [AccountID] {
+        var search = query(for: nil)
+        search[kSecReturnAttributes as String] = true
+        search[kSecMatchLimit as String] = kSecMatchLimitAll
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(search as CFDictionary, &result)
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess, let items = result as? [[String: Any]] else { throw LoginKeychainError(status: status) }
+        return items.compactMap { ($0[kSecAttrAccount as String] as? String).map(AccountID.init(rawValue:)) }
+    }
+
+    private func query(for account: AccountID?) -> [String: Any] {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Self.service,
-            kSecAttrAccount as String: account.rawValue,
         ]
+        if let account { query[kSecAttrAccount as String] = account.rawValue }
+        return query
     }
 }
 

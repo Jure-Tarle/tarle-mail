@@ -33,8 +33,14 @@ public struct AccountServices: Sendable {
     }
 
     /// Capabilities in the mailbox `id`; `mailbox` is its cached record, nil when the cache does not know it.
-    func capabilities(of mailbox: Mailbox?, id: String) -> MailboxCapabilities {
+    public func capabilities(of mailbox: Mailbox?, id: String) -> MailboxCapabilities {
         MailboxCapabilities(rights: mailbox?.myRights, permission: permissions.permission(for: id))
+    }
+
+    /// Capabilities in the mailbox `id`, with the rights the cache has for it.
+    public func capabilities(ofMailbox id: String) async -> MailboxCapabilities {
+        let mailbox = try? await store.mailboxes().first { $0.id == id }
+        return capabilities(of: mailbox, id: id)
     }
 }
 

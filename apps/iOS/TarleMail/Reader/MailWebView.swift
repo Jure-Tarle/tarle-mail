@@ -5,15 +5,13 @@ import WebKit
 
 /// Shows one rendered message. The protections stack (plans/01 M3.3, plans/02 I3.3):
 /// - JavaScript is off for the page;
-/// - the CSP of `TMMailContent` is embedded, with the image origin swapped for the app's own scheme;
+/// - the CSP of `TMMailContent` is embedded; `ReaderModel` renders images for the app's own scheme;
 /// - a content rule list blocks every http(s), ftp and websocket request;
 /// - remote images load only through `ProxiedImageSchemeHandler`, which adds the key in the app, never in the web view;
 /// - every navigation is cancelled, and a tapped link goes to `LinkPolicy` and then to the user's confirmation.
 struct MailWebView: UIViewRepresentable {
     let rendered: RenderedMail
     let reader: ReaderModel
-    /// The account's server; the proxy for remote images lives there.
-    let serverURL: URL
     @Binding var height: CGFloat
     let onLink: (LinkDecision) -> Void
 
@@ -28,7 +26,7 @@ struct MailWebView: UIViewRepresentable {
         configuration.dataDetectorTypes = []
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         configuration.setURLSchemeHandler(
-            ProxiedImageSchemeHandler(reader: reader, serverURL: serverURL), forURLScheme: ProxiedImageSchemeHandler.scheme)
+            ProxiedImageSchemeHandler(reader: reader), forURLScheme: ReaderModel.imageScheme)
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.isOpaque = false
         webView.backgroundColor = .clear
@@ -48,22 +46,9 @@ struct MailWebView: UIViewRepresentable {
 
     // MARK: Document
 
-    /// The renderer's HTML with its proxy URLs and CSP origin pointed at the app's scheme, and light/dark support.
-    static func document(for rendered: RenderedMail, serverURL: URL) -> String {
-        let proxyPath = serverURL.appending(path: "api/v1/remote-images").absoluteString
-        let schemeProxy = "\(ProxiedImageSchemeHandler.scheme)://proxy/api/v1/remote-images"
-        var html = rendered.html.replacingOccurrences(of: proxyPath, with: schemeProxy, options: .caseInsensitive)
-        var origin = URLComponents()
-        origin.scheme = serverURL.scheme
-        origin.host = serverURL.host()
-        origin.port = serverURL.port
-        if let originText = origin.string {
-            let policy = rendered.contentSecurityPolicy.replacingOccurrences(
-                of: originText, with: "\(ProxiedImageSchemeHandler.scheme):", options: .caseInsensitive)
-            if let range = html.range(of: #"<meta http-equiv="Content-Security-Policy" content="[^"]*">"#, options: .regularExpression) {
-                html.replaceSubrange(range, with: #"<meta http-equiv="Content-Security-Policy" content="\#(policy)">"#)
-            }
-        }
+    /// The renderer's HTML (its images already point at the app's scheme) with light/dark support.
+    static func document(for rendered: RenderedMail) -> String {
+        var html = rendered.html
         let style = """
             <style>:root{color-scheme:light dark}\
             body{font:-apple-system-body;margin:0;overflow-wrap:anywhere}\
@@ -101,7 +86,7 @@ struct MailWebView: UIViewRepresentable {
         }
 
         func load(_ rendered: RenderedMail, in webView: WKWebView) {
-            let document = MailWebView.document(for: rendered, serverURL: parent.serverURL)
+            let document = MailWebView.document(for: rendered)
             guard document != loadedDocument else { return }
             loadedDocument = document
             Task {

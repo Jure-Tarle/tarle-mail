@@ -136,7 +136,8 @@ public final class AppEnvironment {
 
     // MARK: Restore and sign-in
 
-    /// Opens every registered account whose key is still in the credential store and starts it.
+    /// Opens every registered account whose key is still in the credential store and starts it. Keys without a
+    /// registry entry (the keychain outlives a reinstall) are removed first.
     public func restore() async {
         let accounts: [Account]
         do {
@@ -144,6 +145,7 @@ public final class AppEnvironment {
         } catch {
             return
         }
+        removeLeftoverKeys(registered: Set(accounts.map(\.id)))
         for account in accounts where session(for: account.id) == nil {
             do {
                 guard let credential = try configuration.credentials.load(for: account.id) else {
@@ -214,6 +216,14 @@ public final class AppEnvironment {
     }
 
     // MARK: Helpers
+
+    /// A key nobody can sign out of is a secret kept for nothing. A store that cannot be read or written is left alone.
+    private func removeLeftoverKeys(registered: Set<AccountID>) {
+        guard let stored = try? configuration.credentials.allAccounts() else { return }
+        for id in stored where !registered.contains(id) && session(for: id) == nil {
+            try? configuration.credentials.delete(for: id)
+        }
+    }
 
     private func makeSession(_ account: Account, _ credential: AccountCredential) throws -> AccountSession {
         let directory = configuration.directory(for: account.id)

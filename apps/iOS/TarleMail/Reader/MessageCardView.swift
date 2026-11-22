@@ -27,7 +27,7 @@ struct MessageCardView: View {
         self.isExpanded = isExpanded
         self.toggle = toggle
         // tel: links are offered, and only after a confirmation (LinkDecision.confirmCall).
-        _reader = State(initialValue: ReaderModel(session: session, linkPolicy: LinkPolicy(allowsCalls: true)))
+        _reader = State(initialValue: ReaderModel(session: session, linkPolicy: LinkPolicy(allowsCalls: true), imageScheme: ReaderModel.imageScheme))
     }
 
     private var sender: EmailAddress? { email.from.first }
@@ -201,7 +201,7 @@ struct MessageCardView: View {
         }
         if let rendered = reader.rendered {
             MailWebView(
-                rendered: rendered, reader: reader, serverURL: session.account.serverURL, height: $webHeight
+                rendered: rendered, reader: reader, height: $webHeight
             ) { pendingLink = $0.isBlock ? nil : $0 }
             .frame(height: webHeight)
             .accessibilityIdentifier("reader-body")

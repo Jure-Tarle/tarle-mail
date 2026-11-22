@@ -50,9 +50,15 @@ public final class ReaderModel {
     /// Largest proxied image the loader returns.
     public static let maxImageBytes = 10 * 1024 * 1024
 
+    /// The URL scheme both apps register for the mail web view: remote images (`tmimg://i/?url=…`) and inline
+    /// images (`tmimg://c/<n>`) go through ``loadProxiedImage(url:)``. Pass it as `imageScheme`.
+    public nonisolated static let imageScheme = "tmimg"
+
     public let session: AccountSession
     public var markReadPolicy: MarkReadPolicy
     public let linkPolicy: LinkPolicy
+    /// The app scheme the web view serves images through; nil renders plain proxy URLs and local file URLs.
+    public let imageScheme: String?
     public private(set) var state: State = .idle
     public private(set) var emailId: String?
     public private(set) var detail: EmailDetail?
@@ -62,18 +68,31 @@ public final class ReaderModel {
     public private(set) var settingsFailure: LoadFailure?
     public private(set) var isMarkedRead = false
 
+    private struct InlinePart {
+        var file: URL
+        var type: String
+    }
+
     private let sleep: @Sendable (Duration) async throws -> Void
+    private let inlineCacheRoot: URL
     private var generation = 0
     private var markReadTask: Task<Void, Never>?
+    /// Inline parts of the open message by Content-ID, as the renderer references them.
+    private var inlineImages: [String: URL] = [:]
+    private var inlineParts: [InlinePart] = []
+    private var inlineDirectory: URL?
 
     public init(
         session: AccountSession, markReadPolicy: MarkReadPolicy = .after(.seconds(1)),
-        linkPolicy: LinkPolicy = LinkPolicy(allowsCalls: false),
+        linkPolicy: LinkPolicy = LinkPolicy(allowsCalls: false), imageScheme: String? = nil,
+        inlineCacheRoot: URL = FileManager.default.temporaryDirectory.appending(path: "TarleMailInline", directoryHint: .isDirectory),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.session = session
         self.markReadPolicy = markReadPolicy
         self.linkPolicy = linkPolicy
+        self.imageScheme = imageScheme?.lowercased()
+        self.inlineCacheRoot = inlineCacheRoot
         self.sleep = sleep
     }
 
@@ -98,6 +117,8 @@ public final class ReaderModel {
             }
             guard current == generation else { return }
             detail = loaded
+            await loadInlineImages(of: loaded, generation: current)
+            guard current == generation else { return }
             await render(allowRemote: false, generation: current)
             guard current == generation else { return }
             state = .loaded
@@ -121,6 +142,10 @@ public final class ReaderModel {
         settingsFailure = nil
         isMarkedRead = false
         state = .idle
+        inlineImages = [:]
+        inlineParts = []
+        if let inlineDirectory { try? FileManager.default.removeItem(at: inlineDirectory) }
+        inlineDirectory = nil
     }
 
     private static func body(of detail: EmailDetail) -> EmailBody {
@@ -138,11 +163,43 @@ public final class ReaderModel {
 
     // MARK: Rendering and remote content
 
+    /// Downloads the inline images (`cid:` parts) of the message into a cache directory, so the renderer can point
+    /// the `cid:` references at them. A part that fails to download stays a blank image.
+    private func loadInlineImages(of detail: EmailDetail, generation current: Int) async {
+        let parts = detail.attachments.filter {
+            $0.cid != nil && $0.type.lowercased().hasPrefix("image/") && $0.size <= Self.maxImageBytes
+        }
+        guard !parts.isEmpty else { return }
+        let directory = inlineCacheRoot.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        } catch {
+            return
+        }
+        inlineDirectory = directory
+        let backend = session.services.backend
+        for attachment in parts {
+            guard let cid = attachment.cid else { continue }
+            let file = directory.appending(path: String(inlineParts.count))
+            do {
+                try await backend.downloadAttachment(
+                    blobId: attachment.blobId, name: attachment.name ?? "inline", type: attachment.type, to: file)
+            } catch {
+                continue
+            }
+            guard current == generation else { return }
+            // With an app scheme the web view cannot read files; it asks ``loadProxiedImage(url:)`` for `<scheme>://c/<n>`.
+            inlineImages[cid] = imageScheme.flatMap { URL(string: "\($0)://c/\(inlineParts.count)") } ?? file
+            inlineParts.append(InlinePart(file: file, type: attachment.type.lowercased()))
+        }
+    }
+
     private func render(allowRemote: Bool, generation current: Int) async {
         guard let detail else { return }
         let api = session.services.api
-        let proxy = RemoteProxy(origin: api.baseURL, rewrite: api.remoteImages.rewrite)
-        let options = RenderOptions(allowRemote: allowRemote, proxy: proxy)
+        let proxy = imageScheme.flatMap { RemoteProxy(scheme: $0) }
+            ?? RemoteProxy(origin: api.baseURL, rewrite: api.remoteImages.rewrite)
+        let options = RenderOptions(allowRemote: allowRemote, proxy: proxy, inlineImages: inlineImages)
         let result = await Task.detached(priority: .userInitiated) { MailRenderer.render(detail, options: options) }.value
         guard current == generation else { return }
         rendered = result
@@ -203,10 +260,19 @@ public final class ReaderModel {
     /// Loads an image through the server's proxy with the account's key, for a `WKURLSchemeHandler`: the web view
     /// cannot send the bearer header itself. `url` is the remote image URL or the proxy URL the renderer produced; the
     /// key only ever goes to the account's server, never to the remote host.
+    ///
+    /// With an ``imageScheme``, `url` may also be what the renderer wrote for the web view: `<scheme>://i/?url=<remote>`
+    /// for a remote image, `<scheme>://c/<n>` for an inline part already downloaded.
     public func loadProxiedImage(url: URL) async throws -> (Data, String) {
         let api = session.services.api
         let proxied: URL
-        if Self.isProxyURL(url, of: api.baseURL) {
+        if let imageScheme, url.scheme?.lowercased() == imageScheme {
+            if url.host()?.lowercased() == "c" { return try await inlineImage(url) }
+            guard let remote = RemoteProxy.remoteURL(inRequest: url, scheme: imageScheme) else {
+                throw ReaderError.unsupportedImageURL
+            }
+            proxied = api.remoteImages.proxiedURL(for: remote)
+        } else if Self.isProxyURL(url, of: api.baseURL) {
             proxied = url
         } else if let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host() != nil {
             proxied = api.remoteImages.proxiedURL(for: url)
@@ -226,6 +292,15 @@ public final class ReaderModel {
             .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
         guard let mime, mime.hasPrefix("image/") else { throw ReaderError.notAnImage(mimeType: mime) }
         return (response.body, mime)
+    }
+
+    private func inlineImage(_ url: URL) async throws -> (Data, String) {
+        guard let index = Int(url.lastPathComponent), inlineParts.indices.contains(index) else {
+            throw ReaderError.unsupportedImageURL
+        }
+        let part = inlineParts[index]
+        let data = try await Task.detached { try Data(contentsOf: part.file) }.value
+        return (data, part.type)
     }
 
     private static func isProxyURL(_ url: URL, of base: URL) -> Bool {

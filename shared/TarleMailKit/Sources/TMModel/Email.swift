@@ -79,6 +79,10 @@ public struct EmailSummary: Hashable, Codable, Sendable, Identifiable {
         self.hasAttachment = hasAttachment
         self.size = size
     }
+
+    /// No `$seen` keyword.
+    public var isUnread: Bool { !keywords.contains(.seen) }
+    public var isFlagged: Bool { keywords.contains(.flagged) }
 }
 
 public struct EmailHeader: Hashable, Codable, Sendable {

@@ -11,7 +11,7 @@ import WebKit
 struct MailWebViewTests {
     private func controller() async throws -> (MailWebController, ReaderModel) {
         let (_, session) = try await signedInApp()
-        let reader = ReaderModel(session: session)
+        let reader = ReaderModel(session: session, imageScheme: ReaderModel.imageScheme)
         let controller = MailWebController(reader: reader)
         controller.webView.frame = NSRect(x: 0, y: 0, width: 600, height: 400)
         return (controller, reader)
