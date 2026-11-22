@@ -1,6 +1,7 @@
 import SwiftUI
 import TMDesign
 import TMFeatures
+import TMServerAPI
 
 /// Sidebar, message list and reader (plans/01 section 2). The selected folder and the column layout survive a restart
 /// through `@SceneStorage`; the window frame is restored by the system.
@@ -12,12 +13,14 @@ struct MailWindow: View {
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    /// The Drive place of the last session, shown again once the profile says the account has Drive.
+    @State private var pendingDrive: DriveView?
 
     private let environment: AppEnvironment
 
-    init(environment: AppEnvironment) {
+    init(environment: AppEnvironment, drive: DriveHub) {
         self.environment = environment
-        _model = State(initialValue: MailWindowModel(environment: environment, recents: RecentSearches.makeStore()))
+        _model = State(initialValue: MailWindowModel(environment: environment, recents: RecentSearches.makeStore(), driveHub: drive))
     }
 
     private var context: CommandContext {
@@ -31,11 +34,25 @@ struct MailWindow: View {
             .accessibilityIdentifier("mail.window")
             .modifier(MailDialogs(model: model, context: context))
             .task(id: environment.activeSession?.id) {
+                pendingDrive = DriveView(storageKey: storedSelection)
                 model.attach(to: environment.activeSession, restoring: MailSelection(storageKey: storedSelection))
             }
+            .onChange(of: model.session?.features.drive, initial: true) { _, available in
+                guard available == true else { return }
+                model.resumeDriveTransfers()
+                guard let place = pendingDrive else { return }
+                pendingDrive = nil
+                model.showDrive(place)
+            }
             .onChange(of: undoManager, initial: true) { _, manager in model.undoManager = manager }
-            .onChange(of: model.selection) { _, selection in
-                storedSelection = selection?.storageKey ?? ""
+            .onChange(of: model.sidebarSelection) { _, item in
+                // Until the stored Drive place is back, the mail folder that opened meanwhile must not replace it.
+                guard pendingDrive == nil else { return }
+                switch item {
+                case .mail(let selection)?: storedSelection = selection.storageKey
+                case .drive(let place)?: storedSelection = place.storageKey
+                case nil: storedSelection = ""
+                }
             }
             .onChange(of: model.focusRequest) { _, request in
                 guard let request else { return }
@@ -49,10 +66,19 @@ struct MailWindow: View {
             SidebarView(model: model, focus: $focus)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 230, max: 320)
         } content: {
-            MessageListColumn(model: model, focus: $focus)
-                .navigationSplitViewColumnWidth(min: 280, ideal: 360, max: 520)
+            if let drive = model.drive {
+                DriveColumn(workspace: drive, focus: $focus)
+                    .navigationSplitViewColumnWidth(min: 460, ideal: 640, max: 1000)
+            } else {
+                MessageListColumn(model: model, focus: $focus)
+                    .navigationSplitViewColumnWidth(min: 280, ideal: 360, max: 520)
+            }
         } detail: {
-            ReaderColumn(model: model, focus: $focus)
+            if let drive = model.drive {
+                DriveInspector(workspace: drive)
+            } else {
+                ReaderColumn(model: model, focus: $focus)
+            }
         }
         .navigationTitle(model.title)
     }
@@ -61,9 +87,9 @@ struct MailWindow: View {
     private var searchableColumns: some View {
         @Bindable var model = model
         return columns
-            .searchable(text: searchText, isPresented: $model.isSearchPresented, placement: .toolbar, prompt: Text("Search mail"))
+            .searchable(text: searchText, isPresented: $model.isSearchPresented, placement: .toolbar, prompt: model.drive == nil ? Text("Search mail") : Text("Search files"))
             .searchSuggestions {
-                if let search = model.search {
+                if model.drive == nil, let search = model.search {
                     ForEach(search.recentSearches, id: \.self) { recent in
                         Label(recent, systemImage: "clock.arrow.circlepath")
                             .searchCompletion(recent)
@@ -71,11 +97,13 @@ struct MailWindow: View {
                 }
             }
             .searchScopes($model.searchScope) {
-                Text("All Mailboxes").tag(SearchScopeChoice.allMailboxes)
-                Text("This Mailbox").tag(SearchScopeChoice.currentMailbox)
+                if model.drive == nil {
+                    Text("All Mailboxes").tag(SearchScopeChoice.allMailboxes)
+                    Text("This Mailbox").tag(SearchScopeChoice.currentMailbox)
+                }
             }
             .onSubmit(of: .search) {
-                if let search = model.search { Task { await search.submit() } }
+                if model.drive == nil, let search = model.search { Task { await search.submit() } }
             }
             .onChange(of: model.search?.queryText) { _, _ in
                 if let search = model.search { Task { await search.queryChanged() } }
@@ -83,7 +111,11 @@ struct MailWindow: View {
     }
 
     private var searchText: Binding<String> {
-        Binding(get: { model.search?.queryText ?? "" }, set: { model.search?.queryText = $0 })
+        Binding(
+            get: { model.drive?.searchText ?? model.search?.queryText ?? "" },
+            set: { text in
+                if let drive = model.drive { drive.updateSearch(text) } else { model.search?.queryText = text }
+            })
     }
 
     private var columnVisibility: Binding<NavigationSplitViewVisibility> {
@@ -99,6 +131,14 @@ struct MailToolbar: ToolbarContent {
     let context: CommandContext
 
     var body: some ToolbarContent {
+        if model.drive == nil { mailItems }
+        ToolbarItem(placement: .status) {
+            SyncIndicator(session: model.session)
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var mailItems: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             commandButton("New Message", "square.and.pencil", .newMessage, id: "toolbar.new")
             commandButton("Reply", "arrowshape.turn.up.left", .reply, id: "toolbar.reply")
@@ -114,9 +154,6 @@ struct MailToolbar: ToolbarContent {
             Button("Snooze", systemImage: "moon.zzz") {}
                 .disabled(true)
                 .help("Available in a later version.")
-        }
-        ToolbarItem(placement: .status) {
-            SyncIndicator(session: model.session)
         }
     }
 

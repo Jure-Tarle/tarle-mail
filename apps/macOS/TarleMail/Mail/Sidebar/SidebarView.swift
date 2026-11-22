@@ -2,6 +2,7 @@ import SwiftUI
 import TMDesign
 import TMFeatures
 import TMModel
+import TMServerAPI
 
 /// The first column: favorites, one group per mailbox (shared ones with their permission), areas, sync status.
 struct SidebarView: View {
@@ -25,7 +26,7 @@ private struct SidebarList: View {
     @State private var nameText = ""
 
     var body: some View {
-        List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
+        List(selection: Binding(get: { model.sidebarSelection }, set: { model.selectSidebar($0) })) {
             Section("Favorites") {
                 ForEach(mailboxes.favorites) { entry in
                     SidebarRow(entry: entry, model: model, mailboxes: mailboxes)
@@ -41,6 +42,7 @@ private struct SidebarList: View {
                 }
             }
             if let session = model.session {
+                if session.features.drive { DriveSection() }
                 AreasSection(features: session.features)
             }
         }
@@ -170,7 +172,7 @@ struct SidebarRow: View {
         Label(entry.title, systemImage: symbol)
             .padding(.leading, CGFloat(entry.depth) * 14)
             .badge(entry.count?.value ?? 0)
-            .tag(entry.selection)
+            .tag(SidebarItem.mail(entry.selection))
             .listRowBackground(isDropTarget ? TMColor.accent.opacity(0.25) : nil)
             .dropDestination(for: DraggedMessages.self) { items, _ in
                 guard case .mailbox(let id) = entry.selection else { return false }
@@ -265,6 +267,19 @@ private struct GroupHeader: View {
     }
 }
 
+/// The places of Drive (plans/01 M8.1); they open in the content column.
+private struct DriveSection: View {
+    var body: some View {
+        Section("Drive") {
+            ForEach(DriveView.sidebarOrder, id: \.self) { place in
+                Label(String(localized: place.title), systemImage: place.symbol)
+                    .tag(SidebarItem.drive(place))
+                    .accessibilityIdentifier("sidebar.drive.\(place.rawValue)")
+            }
+        }
+    }
+}
+
 private struct AreasSection: View {
     let features: AccountFeatures
 
@@ -278,7 +293,6 @@ private struct AreasSection: View {
                     .accessibilityIdentifier("sidebar.mailOnlyNote")
             } else {
                 if features.contacts { area("Contacts", "person.2") }
-                if features.drive { area("Drive", "externaldrive") }
                 if features.admin { area("Administration", "gearshape.2") }
             }
         }

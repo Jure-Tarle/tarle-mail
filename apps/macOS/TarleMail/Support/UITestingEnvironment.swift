@@ -22,6 +22,17 @@ enum UITesting {
     }
     static var startsSignedIn: Bool { ProcessInfo.processInfo.arguments.contains("-uiTestingSignedIn") }
 
+    /// With `-uiTestingUploadFile`, the Upload button of Drive sends this small file instead of opening the Open panel,
+    /// which a UI test cannot drive.
+    static func uploadFixture() -> URL? {
+        guard ProcessInfo.processInfo.arguments.contains("-uiTestingUploadFile") else { return nil }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "TarleMailUITestUpload-\(UUID().uuidString)")
+        let url = folder.appending(path: "uploaded-by-ui-test.txt")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? Data("uploaded".utf8).write(to: url)
+        return url
+    }
+
     static let serverHost = "mail.example.test"
     static let signedInEmail = "ada@example.test"
 
@@ -50,10 +61,12 @@ enum UITesting {
 // MARK: Server
 
 final class FakeServer: Sendable {
+    let drive = FakeDrive()
+
     func credential(email: String, keyKind: KeyKind) -> AccountCredential {
         AccountCredential(
             key: "ep_fake_\(email)", keyId: keyKind == .device ? "key_1" : nil, keyKind: keyKind, email: email,
-            scopes: keyKind == .device ? ["jmap", "mail:extras", "settings", "contacts"] : ["jmap"],
+            scopes: keyKind == .device ? ["jmap", "mail:extras", "settings", "contacts", "drive"] : ["jmap"],
             sessionURL: URL(string: "https://\(UITesting.serverHost)/jmap/session")!)
     }
 
@@ -64,6 +77,7 @@ final class FakeServer: Sendable {
     func respond(_ request: HTTPRequest) throws -> HTTPResponse {
         let host = request.url.host() ?? ""
         let path = request.url.path
+        if path.hasPrefix("/api/v1/drive/") { return drive.respond(request) }
         switch (request.method, path) {
         case (.get, "/.well-known/jmap"):
             switch host {
@@ -123,12 +137,12 @@ final class FakeServer: Sendable {
         let key = request.credential?.bearerKey ?? ""
         let isDevice = key.hasPrefix("ep_fake_")
         let email = isDevice ? String(key.dropFirst("ep_fake_".count)) : "passkey@example.test"
-        let scopes = isDevice ? #""jmap","mail:extras","settings","contacts""# : #""jmap""#
+        let scopes = isDevice ? #""jmap","mail:extras","settings","contacts","drive""# : #""jmap""#
         return json(
             200,
             """
             {"id":"u-\(email)","email":"\(email)","name":"Ada","role":"user","isPrimaryAdmin":false,"canManageUsers":false,
-             "canManageDomains":false,"driveEnabled":false,"requireSecondFactor":false,"totpEnabled":false,"timeZone":null,
+             "canManageDomains":false,"driveEnabled":\(isDevice),"requireSecondFactor":false,"totpEnabled":false,"timeZone":null,
              "scopes":[\(scopes)],"keyKind":"\(isDevice ? "device" : "legacy")",
              "attachmentPolicy":{"maxMb":25,"cloudThresholdBytes":3000000},
              "mailboxes":[
@@ -166,6 +180,7 @@ struct FakeServerHTTP: HTTPClient {
         case 401: throw HTTPError.unauthorized(body: response.body)
         case 403: throw HTTPError.forbidden(body: response.body)
         case 404: throw HTTPError.notFound(body: response.body)
+        case 413: throw HTTPError.payloadTooLarge
         case 400..<500: throw HTTPError.client(status: response.status, body: response.body)
         default: throw HTTPError.server(status: response.status, body: response.body)
         }

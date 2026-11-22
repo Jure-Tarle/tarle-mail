@@ -14,6 +14,8 @@ import TMNetworking
 final class AppModel {
     let environment: AppEnvironment
     let accounts: AccountsModel
+    /// The upload queues and downloads of the accounts' Drive, shared by every window.
+    let drive: DriveHub
     /// The drafts of the open composer windows, restored after a restart.
     let snapshots: ComposeSnapshotStore
     private(set) var didRestore = false
@@ -26,6 +28,7 @@ final class AppModel {
         environment = AppEnvironment(configuration: configuration)
         snapshots = ComposeSnapshotStore(directory: configuration.container.appending(path: "Compose", directoryHint: .isDirectory))
         snapshots.prune()
+        drive = DriveHub(environment: environment)
         accounts = AccountsModel(
             environment: environment, deviceName: Host.current().localizedName ?? ProcessInfo.processInfo.hostName)
     }

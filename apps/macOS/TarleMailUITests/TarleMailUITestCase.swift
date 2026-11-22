@@ -10,10 +10,11 @@ class TarleMailUITestCase: XCTestCase {
     }
 
     @discardableResult
-    func launch(signedIn: Bool, language: String = "en") -> XCUIApplication {
+    func launch(signedIn: Bool, language: String = "en", extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTesting", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "de" ? "de_DE" : "en_US"]
         if signedIn { app.launchArguments.append("-uiTestingSignedIn") }
+        app.launchArguments += extraArguments
         app.launch()
         self.app = app
         return app
