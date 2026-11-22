@@ -186,12 +186,15 @@ public struct EmailDraft: Equatable, Sendable {
     public var htmlBody: String?
     public var inReplyTo: [String]
     public var references: [String]
+    /// The Message-ID the server keeps on the message, without angle brackets (RFC 8621 `messageId` is a list of
+    /// ids). The client finds its draft or sent copy again with the `Message-ID` header filter after a lost response.
+    public var messageId: String?
     public var attachments: [Attachment]
 
     public init(
         mailbox: MailboxRef, from: EmailAddress, to: [EmailAddress] = [], cc: [EmailAddress] = [],
         bcc: [EmailAddress] = [], subject: String = "", textBody: String? = nil, htmlBody: String? = nil,
-        inReplyTo: [String] = [], references: [String] = [], attachments: [Attachment] = []
+        inReplyTo: [String] = [], references: [String] = [], messageId: String? = nil, attachments: [Attachment] = []
     ) {
         self.mailbox = mailbox
         self.from = from
@@ -203,6 +206,7 @@ public struct EmailDraft: Equatable, Sendable {
         self.htmlBody = htmlBody
         self.inReplyTo = inReplyTo
         self.references = references
+        self.messageId = messageId
         self.attachments = attachments
     }
 
@@ -220,6 +224,7 @@ public struct EmailDraft: Equatable, Sendable {
         if !bcc.isEmpty { object["bcc"] = Self.addresses(bcc) }
         if !inReplyTo.isEmpty { object["inReplyTo"] = .strings(inReplyTo) }
         if !references.isEmpty { object["references"] = .strings(references) }
+        if let messageId { object["messageId"] = .strings([messageId]) }
         var bodyValues: [String: JSONValue] = [:]
         if let textBody {
             bodyValues["1"] = ["value": .string(textBody)]

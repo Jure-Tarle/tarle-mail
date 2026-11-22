@@ -114,6 +114,7 @@ func changes(_ old: String, _ new: String, created: [String] = []) -> JSONValue 
         #expect(create.name == "Email/set")
         #expect(create.arguments["create"]?["draft"]?["mailboxIds"] == ["mb1~drafts": true])
         #expect(create.arguments["create"]?["draft"]?["from"] == [["name": "Jure", "email": "jure@example.com"]])
+        #expect(create.arguments["create"]?["draft"]?["messageId"] == ["x@tarle.test"])
         let submit = try #require(http.recorded.last?.first)
         #expect(submit.name == "EmailSubmission/set")
         #expect(submit.arguments["create"]?["send"] == ["identityId": "mb1~jure@example.com", "emailId": "msg_d1"])
@@ -153,6 +154,33 @@ func changes(_ old: String, _ new: String, created: [String] = []) -> JSONValue 
         #expect(http.recorded.count == 1)
         #expect(calls.map(\.name) == ["Email/get", "Email/query", "Email/get", "EmailSubmission/query", "EmailSubmission/get"])
         #expect(calls[1].arguments["filter"] == ["header": ["Message-ID", "x@tarle.test"]])
+    }
+
+    @Test func bracketedMessageIdIsSentAndQueriedWithoutBrackets() async throws {
+        #expect(JMAPMailService.bare("<x@tarle.test>") == "x@tarle.test")
+        #expect(JMAPMailService.bare("x@tarle.test") == "x@tarle.test")
+        let (service, http) = service { calls in
+            calls.map { call in
+                switch call.name {
+                case "Email/set":
+                    JMAPInvocation(name: call.name, arguments: ["accountId": "usr_1", "created": ["draft": ["id": "msg_d1"]]], callId: call.callId)
+                case "Email/query", "EmailSubmission/query":
+                    JMAPInvocation(
+                        name: call.name,
+                        arguments: ["accountId": "usr_1", "queryState": "q", "canCalculateChanges": false, "position": 0, "ids": []],
+                        callId: call.callId)
+                default:
+                    JMAPInvocation(name: call.name, arguments: ["accountId": "usr_1", "state": "s", "list": [], "notFound": []], callId: call.callId)
+                }
+            }
+        }
+        let draft = EmailDraft(mailbox: .role(mailboxId: "mb1", role: .drafts), from: EmailAddress(email: "jure@example.com"))
+        _ = try await service.createDraft(draft, messageId: "<x@tarle.test>", destroying: [])
+        _ = try await service.lookupSend(messageId: "<x@tarle.test>", draftEmailId: nil)
+        let create = try #require(http.recorded.first?.first)
+        #expect(create.arguments["create"]?["draft"]?["messageId"] == ["x@tarle.test"])
+        let query = try #require(http.recorded.last?.first(where: { $0.name == "Email/query" }))
+        #expect(query.arguments["filter"] == ["header": ["Message-ID", "x@tarle.test"]])
     }
 
     @Test func unauthorizedMapsToAuthFailure() async throws {

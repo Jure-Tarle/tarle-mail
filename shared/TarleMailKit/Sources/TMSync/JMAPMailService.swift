@@ -126,10 +126,12 @@ public struct JMAPMailService: MailService {
         return .done
     }
 
-    /// `messageId` is not sent: `EmailDraft` has no `messageId` property and the server's JSON draft create would not
-    /// store it either (it generates its own). Finding a send again therefore relies on the draft id.
+    /// The server stores `messageId` on the draft and keeps it on the sent copy, so `lookupSend` finds either again
+    /// after a lost response.
     public func createDraft(_ draft: EmailDraft, messageId: String, destroying: [String]) async throws -> CreateOutcome {
         let key = "draft"
+        var draft = draft
+        draft.messageId = Self.bare(messageId)
         let result = try await client.call(EmailSet(create: [key: draft], destroy: destroying))
         if let rejection = result.notCreated[key] { return .rejected(SetRejection(rejection)) }
         guard let id = result.created[key]?.id else {
@@ -155,7 +157,7 @@ public struct JMAPMailService: MailService {
     public func lookupSend(messageId: String, draftEmailId: String?) async throws -> SendLookup {
         var builder = JMAPRequestBuilder()
         let draft = draftEmailId.map { builder.add(EmailGet(ids: .list([$0]), properties: ["id"])) }
-        let query = builder.add(EmailQuery(filter: .condition(.messageID(messageId)), limit: 20))
+        let query = builder.add(EmailQuery(filter: .condition(.messageID(Self.bare(messageId))), limit: 20))
         let messages = builder.add(EmailGet(ids: query.ids()))
         let submissions = builder.add(EmailSubmissionQuery(limit: 50))
         let submitted = builder.add(EmailSubmissionGet(ids: submissions.ids()))
@@ -176,6 +178,11 @@ public struct JMAPMailService: MailService {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    /// The id without angle brackets: the server stores `<id>` and its `Message-ID` filter matches with or without them.
+    static func bare(_ messageId: String) -> String {
+        messageId.hasPrefix("<") && messageId.hasSuffix(">") ? String(messageId.dropFirst().dropLast()) : messageId
     }
 
     private static func mailboxRef(_ id: String) throws -> MailboxRef {

@@ -270,28 +270,44 @@ let lostResponse = JMAPError.http(.transport(.timedOut))
         #expect(device.server.calls("createDraft") == 1)
     }
 
-    @Test func lostDraftResponseNeverLeadsToTwoSubmissions() async throws {
+    /// The server stores the client's Message-ID on the draft, so the retry finds the first copy and reuses it.
+    @Test func lostDraftResponseIsFoundByMessageIdAndNoSecondDraftIsCreated() async throws {
         let device = try await syncedDevice()
         device.server.inject(.afterApplying(lostResponse), into: "createDraft")
         try await device.outbox.send(device.draft())
         await device.outbox.process()
         await device.outbox.process()
         #expect(device.server.submissions.count == 1)
-        // The server keeps no client Message-ID on JSON drafts, so the first copy cannot be found and stays behind.
-        #expect(device.server.calls("createDraft") == 2)
+        #expect(device.server.calls("createDraft") == 1)
+        #expect(device.server.calls("lookup") == 1)
+        #expect(device.server.emails.filter { $0.keywords.contains(.draft) }.isEmpty)
     }
 
-    @Test func lostDraftResponseIsFoundByMessageIdWhenTheServerKeepsIt() async throws {
-        let server = makeServer()
-        server.setRecordsClientMessageId(true)
-        let device = try await syncedDevice(server: server)
-        server.inject(.afterApplying(lostResponse), into: "createDraft")
-        try await device.outbox.send(device.draft())
+    @Test func lostSaveDraftResponseReusesTheServerDraft() async throws {
+        let device = try await syncedDevice()
+        device.server.inject(.afterApplying(lostResponse), into: "createDraft")
+        try await device.outbox.saveDraft(device.draft())
         await device.outbox.process()
         await device.outbox.process()
-        #expect(server.submissions.count == 1)
-        #expect(server.calls("createDraft") == 1)
-        #expect(server.emails.filter { $0.keywords.contains(.draft) }.isEmpty)
+        #expect(device.server.calls("createDraft") == 1)
+        #expect(device.server.emails.filter { $0.keywords.contains(.draft) }.count == 1)
+        #expect(try await device.store.outbox().isEmpty)
+    }
+
+    /// The draft is gone after a submission, so the retry finds the sent copy by the Message-ID and does not resubmit.
+    @Test func sentCopyIsFoundByMessageIdAfterALostSubmitResponse() async throws {
+        let device = try await syncedDevice()
+        let draft = device.draft()
+        device.server.inject(.afterApplying(lostResponse), into: "submit")
+        try await device.outbox.send(draft)
+        await device.outbox.process()
+        await device.outbox.process()
+        #expect(device.server.submissions.count == 1)
+        #expect(device.server.calls("submit") == 1)
+        let found = try await device.server.lookupSend(messageId: draft.messageId, draftEmailId: nil)
+        let sent = try #require(found.messages.first)
+        #expect(found.messages.count == 1 && !OutboxProcessor.isDraft(sent))
+        #expect(try await device.store.outbox().isEmpty)
     }
 
     /// plans/03 S8 acceptance 2: the app ends during the undo delay; after the restart the send waits out the rest
