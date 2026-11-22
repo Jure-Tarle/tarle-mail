@@ -169,9 +169,9 @@ struct HTTPClientTests {
     // MARK: AC4 status mapping
 
     @Test(arguments: [
-        (401, HTTPError.unauthorized),
-        (403, HTTPError.forbidden),
-        (404, HTTPError.notFound),
+        (401, HTTPError.unauthorized(body: Data())),
+        (403, HTTPError.forbidden(body: Data())),
+        (404, HTTPError.notFound(body: Data())),
         (413, HTTPError.payloadTooLarge),
         (418, HTTPError.client(status: 418, body: Data())),
         (302, HTTPError.server(status: 302, body: Data())),

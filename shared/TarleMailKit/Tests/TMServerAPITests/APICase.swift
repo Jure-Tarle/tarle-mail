@@ -25,4 +25,4 @@ func date(_ iso: String) -> Date {
     try! Date(iso, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: iso.contains(".")))
 }
 
-let allCases: [APICase] = meCases + mailExtrasCases + mailExtrasCases2 + settingsCases + settingsCases2
+let allCases: [APICase] = meCases + mailExtrasCases + mailExtrasCases2 + settingsCases + settingsCases2 + contactsCases + driveCases

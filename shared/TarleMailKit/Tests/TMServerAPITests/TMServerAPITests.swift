@@ -34,14 +34,14 @@ import TMNetworking
     @Test(arguments: allCases)
     func forbiddenMapsToForbidden(_ endpoint: APICase) async throws {
         let stub = Stub.make(status: 403, body: #"{"error":"Forbidden"}"#)
-        await #expect(throws: APIError.forbidden) { try await endpoint.run(stub.client) }
+        await #expect(throws: APIError.forbidden(message: "Forbidden")) { try await endpoint.run(stub.client) }
         #expect(stub.requests.count == 1)
     }
 
     @Test(arguments: allCases)
     func unauthorizedMapsToUnauthorized(_ endpoint: APICase) async throws {
         let stub = Stub.make(status: 401, body: #"{"error":"Unauthorized"}"#)
-        await #expect(throws: APIError.unauthorized) { try await endpoint.run(stub.client) }
+        await #expect(throws: APIError.unauthorized(message: "Unauthorized")) { try await endpoint.run(stub.client) }
     }
 
     @Test(arguments: allCases)
@@ -59,7 +59,7 @@ import TMNetworking
 
     @Test func notFoundMapsToNotFoundAndOptionalReadsReturnNil() async throws {
         let stub = Stub.make(status: 404, body: #"{"error":"Message not found"}"#)
-        await #expect(throws: APIError.notFound) { try await stub.client.mailExtras.clearSnooze(messageID: "x") }
+        await #expect(throws: APIError.notFound(message: "Message not found")) { try await stub.client.mailExtras.clearSnooze(messageID: "x") }
         // BIMI answers 404 with an empty body when the sender has no logo; no avatar is 404 as well.
         #expect(try await stub.client.mailExtras.bimiLogo(messageID: "x") == nil)
         #expect(try await stub.client.settings.avatar() == nil)
@@ -99,6 +99,36 @@ import TMNetworking
             try await stub.client.settings.updateCompose(ComposeSettingsUpdate(undoSendSeconds: 7))
         }
         #expect(error == .badRequest(message: "Bad body; subject: Required; to: At least one recipient is required"))
+    }
+
+    @Test func forbiddenCarriesServerMessage() async throws {
+        let stub = Stub.make(status: 403, body: #"{"error":"Admin token required"}"#)
+        let error = await #expect(throws: APIError.self) { try await stub.client.settings.compose() }
+        #expect(error == .forbidden(message: "Admin token required"))
+        #expect(error?.serverMessage == "Admin token required")
+    }
+
+    @Test func unauthorizedAndNotFoundWithoutJSONHaveNoMessage() async throws {
+        let unauthorized = Stub.make(status: 401, headers: [:], body: "nope")
+        let first = await #expect(throws: APIError.self) { try await unauthorized.client.settings.compose() }
+        #expect(first == .unauthorized(message: nil))
+        let missing = Stub.make(status: 404, headers: [:], body: "")
+        let second = await #expect(throws: APIError.self) { try await missing.client.settings.compose() }
+        #expect(second == .notFound(message: nil))
+    }
+
+    @Test func notFoundBodyIsCappedAt64KiB() async throws {
+        let cap = HTTPError.maxErrorBodyBytes
+        let stub = Stub.make(status: 404, headers: [:], data: Data(repeating: 65, count: cap * 2))
+        let configuration = URLSessionHTTPClient.makeConfiguration()
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let http = URLSessionHTTPClient(configuration: configuration)
+        do {
+            _ = try await http.send(HTTPRequest(url: URL(string: "https://\(stub.host)/x")!))
+            Issue.record("expected 404")
+        } catch let HTTPError.notFound(body) {
+            #expect(body.count == cap)
+        }
     }
 
     @Test func badRequestWithoutJSONHasNoMessage() async throws {

@@ -1,11 +1,12 @@
 import Foundation
 
 public enum HTTPError: Error, Equatable, Sendable {
-    /// 401: key missing, wrong or revoked.
-    case unauthorized
-    /// 403: authenticated, but not allowed.
-    case forbidden
-    case notFound
+    /// 401: key missing, wrong or revoked. `body` is capped like ``client(status:body:)``.
+    case unauthorized(body: Data)
+    /// 403: authenticated, but not allowed. `body` is capped like ``client(status:body:)``.
+    case forbidden(body: Data)
+    /// 404. `body` is capped like ``client(status:body:)``.
+    case notFound(body: Data)
     /// 429. `retryAfter` is parsed from the `Retry-After` header (seconds or HTTP date).
     case rateLimited(retryAfter: Duration?)
     /// 413.
@@ -30,9 +31,9 @@ public enum HTTPError: Error, Equatable, Sendable {
     /// `headers` must have lowercased names.
     static func from(status: Int, headers: [String: String], body: Data = Data(), now: Date = .now) -> HTTPError {
         switch status {
-        case 401: .unauthorized
-        case 403: .forbidden
-        case 404: .notFound
+        case 401: .unauthorized(body: body)
+        case 403: .forbidden(body: body)
+        case 404: .notFound(body: body)
         case 413: .payloadTooLarge
         case 429: .rateLimited(retryAfter: headers["retry-after"].flatMap { RetryAfter.parse($0, now: now) })
         case 400..<500: .client(status: status, body: body)

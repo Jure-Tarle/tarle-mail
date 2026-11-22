@@ -78,9 +78,9 @@ private final class StubHTTPClient: HTTPClient {
     }
 
     @Test func httpErrorsPropagate() async {
-        let (client, _) = makeClient(.failure(.unauthorized))
-        await #expect(throws: HTTPError.unauthorized) { try await client.register(registration()) }
-        await #expect(throws: HTTPError.unauthorized) { try await client.unregister() }
+        let (client, _) = makeClient(.failure(.unauthorized(body: Data())))
+        await #expect(throws: HTTPError.unauthorized(body: Data())) { try await client.register(registration()) }
+        await #expect(throws: HTTPError.unauthorized(body: Data())) { try await client.unregister() }
     }
 
     @Test func invalidTokenIsRejectedBeforeAnyRequest() async {

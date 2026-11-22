@@ -105,7 +105,7 @@ import TMNetworking
             request.url.path.hasPrefix("/jmap/download/") ? .response(status: 404, body: Data("Not found".utf8)) : nil
         })
         let destination = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        await #expect(throws: JMAPError.http(.notFound)) {
+        await #expect(throws: JMAPError.http(.notFound(body: Data("Not found".utf8)))) {
             try await fake.client().download(blob: BlobRef(kind: .message, id: "m1"), name: "m1.eml", type: "message/rfc822", to: destination)
         }
         #expect(!FileManager.default.fileExists(atPath: destination.path))

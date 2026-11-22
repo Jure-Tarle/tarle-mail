@@ -1,14 +1,14 @@
 import Foundation
 import TMNetworking
 
-/// Failure of a `/api/v1` call. 401, 403 and 404 carry no server text: ``HTTPClient`` drops those bodies.
+/// Failure of a `/api/v1` call. `message` is the server's `{ "error" }` text, when the answer has one.
 public enum APIError: Error, Equatable, Sendable {
     /// 401: key missing, wrong or revoked.
-    case unauthorized
-    /// 403: the key lacks the scope, or the account may not do this.
-    case forbidden
+    case unauthorized(message: String?)
+    /// 403: the key lacks the scope, or the account may not do this (for example `Admin token required`).
+    case forbidden(message: String?)
     /// 404: unknown id, no access, or outside the key's mailboxes.
-    case notFound
+    case notFound(message: String?)
     /// 400 with the server's `{ "error" }` text (validation problems are joined into one line).
     case badRequest(message: String?)
     /// 409, for example `This message is not scheduled`, or `MIGRATION_REQUIRED` in `code`.
@@ -18,7 +18,8 @@ public enum APIError: Error, Equatable, Sendable {
 
     public var serverMessage: String? {
         switch self {
-        case .badRequest(let message), .conflict(let message, _): message
+        case .unauthorized(let message), .forbidden(let message), .notFound(let message),
+            .badRequest(let message), .conflict(let message, _): message
         case .other(.client(_, let body)), .other(.server(_, let body)): ServerErrorBody.message(in: body)
         default: nil
         }
@@ -26,9 +27,9 @@ public enum APIError: Error, Equatable, Sendable {
 
     static func map(_ error: HTTPError) -> APIError {
         switch error {
-        case .unauthorized: .unauthorized
-        case .forbidden: .forbidden
-        case .notFound: .notFound
+        case .unauthorized(let body): .unauthorized(message: ServerErrorBody.message(in: body))
+        case .forbidden(let body): .forbidden(message: ServerErrorBody.message(in: body))
+        case .notFound(let body): .notFound(message: ServerErrorBody.message(in: body))
         case .client(400, let body): .badRequest(message: ServerErrorBody.message(in: body))
         case .client(409, let body): .conflict(message: ServerErrorBody.message(in: body), code: ServerErrorBody.code(in: body))
         default: .other(error)

@@ -142,7 +142,7 @@ import TMNetworking
         let fake = FakeJMAPServer(extraRoutes: { request in
             request.url.path == "/jmap/api" ? .json(#"{"error":"This API key does not have the jmap scope"}"#, status: 403) : nil
         })
-        await #expect(throws: JMAPError.http(.forbidden)) { try await fake.client().call(MailboxGet()) }
+        await #expect(throws: JMAPError.http(.forbidden(body: Data(#"{"error":"This API key does not have the jmap scope"}"#.utf8)))) { try await fake.client().call(MailboxGet()) }
     }
 
     @Test func readOnlyCallsAreRetriedAndWritesAreNot() async throws {

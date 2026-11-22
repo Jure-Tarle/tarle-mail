@@ -106,7 +106,7 @@ private func parse(_ chunks: [String]) -> [SSEEvent] {
         var count = 0
         for await _ in stream { count += 1 }
         #expect(count == 0)
-        #expect(fatal.withLock { $0 } == .http(.unauthorized))
+        #expect(fatal.withLock { $0 } == .http(.unauthorized(body: Data())))
         #expect(fake.requests.filter { $0.url.path == "/jmap/eventsource" }.count == 1)
     }
 

@@ -98,9 +98,9 @@ extension JMAPClient {
     /// The `HTTPError` the same status would produce in ``URLSessionHTTPClient``.
     static func httpError(status: Int, response: HTTPURLResponse, body: Data) -> HTTPError {
         switch status {
-        case 401: .unauthorized
-        case 403: .forbidden
-        case 404: .notFound
+        case 401: .unauthorized(body: body)
+        case 403: .forbidden(body: body)
+        case 404: .notFound(body: body)
         case 413: .payloadTooLarge
         case 429:
             .rateLimited(

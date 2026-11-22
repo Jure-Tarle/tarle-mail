@@ -67,7 +67,7 @@ import TMNetworking
 
     @Test func unauthorizedIsAnHTTPError() async throws {
         let fake = FakeJMAPServer(extraRoutes: { _ in .json(#"{"error":"Unauthorized"}"#, status: 401) })
-        await #expect(throws: JMAPError.http(.unauthorized)) { try await fake.client().session() }
+        await #expect(throws: JMAPError.http(.unauthorized(body: Data(#"{"error":"Unauthorized"}"#.utf8)))) { try await fake.client().session() }
     }
 
     @Test func mailboxGetDecodesToTMModel() async throws {
