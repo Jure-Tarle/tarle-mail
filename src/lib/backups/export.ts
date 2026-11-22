@@ -54,6 +54,8 @@ export const INTERNAL_TABLES = [
 	"webauthn_challenges",
 	"passkey_enrollment_grants",
 	"auth_step_ups",
+	// Native admin tokens are bearer secrets bound to device keys, which a restore replaces.
+	"native_admin_tokens",
 ];
 
 /**

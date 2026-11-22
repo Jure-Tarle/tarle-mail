@@ -17,6 +17,12 @@ const STEP_UP_MINUTES = 10;
 
 export type EnrollmentGrantKind = "setup" | "recovery" | "admin";
 
+/**
+ * What a step-up grant is bound to: a browser session (web routes) or a native device key
+ * (`/api/v1`). The two never match each other, so a grant can only be spent where it was minted.
+ */
+export type StepUpBinding = { sessionToken: string; keyId?: undefined } | { keyId: string; sessionToken?: undefined };
+
 /** First-run setup token, kept in an HttpOnly cookie instead of the URL. */
 export const SETUP_COOKIE = "ep_setup";
 
@@ -89,11 +95,18 @@ async function currentSecurityVersion(env: CloudflareEnv, userId: string): Promi
 	return row?.securityVersion ?? null;
 }
 
+/**
+ * The value stored in `session_hash`. Session hashes are SHA-256 hex, so the `key:` form of a device
+ * key can never equal one: no table change is needed to keep the two bindings apart.
+ */
+async function bindingHash(input: StepUpBinding): Promise<string> {
+	return input.keyId !== undefined ? `key:${input.keyId}` : hashSessionToken(input.sessionToken);
+}
+
 export async function createStepUpGrant(
 	env: CloudflareEnv,
-	input: {
+	input: StepUpBinding & {
 		userId: string;
-		sessionToken: string;
 		action: StepUpAction;
 		targetUserId?: string | null;
 		expectedActorSecurityVersion: number;
@@ -116,7 +129,7 @@ export async function createStepUpGrant(
 	const [inserted] = await db.insert(authStepUps).values({
 		id: newId(),
 		userId: input.userId,
-		sessionHash: await hashSessionToken(input.sessionToken),
+		sessionHash: await bindingHash(input),
 		tokenHash: await hashSessionToken(token),
 		purpose: input.action,
 		targetUserId,
@@ -139,9 +152,8 @@ export async function createStepUpGrant(
 	return token;
 }
 
-async function grantConditions(input: {
+async function grantConditions(input: StepUpBinding & {
 	userId: string;
-	sessionToken: string;
 	action: StepUpAction;
 	targetUserId?: string | null;
 }) {
@@ -149,7 +161,7 @@ async function grantConditions(input: {
 	const target = targetUserId ?? input.userId;
 	return and(
 		eq(authStepUps.userId, input.userId),
-		eq(authStepUps.sessionHash, await hashSessionToken(input.sessionToken)),
+		eq(authStepUps.sessionHash, await bindingHash(input)),
 		eq(authStepUps.purpose, input.action),
 		targetUserId ? eq(authStepUps.targetUserId, targetUserId) : isNull(authStepUps.targetUserId),
 		eq(authStepUps.securityVersion, sql`(select ${users.securityVersion} from ${users} where ${users.id} = ${target})`),
@@ -168,7 +180,7 @@ async function grantConditions(input: {
  */
 export async function peekStepUpGrant(
 	env: CloudflareEnv,
-	input: { token: string; userId: string; sessionToken: string; action: StepUpAction; targetUserId?: string | null },
+	input: StepUpBinding & { token: string; userId: string; action: StepUpAction; targetUserId?: string | null },
 ): Promise<boolean> {
 	const [row] = await getDb(env)
 		.select({ id: authStepUps.id })
@@ -188,11 +200,12 @@ export async function peekStepUpGrant(
 /**
  * Spends a grant for exactly the action and target it was minted for, and only
  * while the target's security configuration is unchanged. The conditional
- * UPDATE keeps this single-use under concurrency.
+ * UPDATE keeps this single-use under concurrency. Native `/api/v1` routes pass
+ * the device `keyId` instead of `sessionToken`.
  */
 export async function consumeStepUpGrant(
 	env: CloudflareEnv,
-	input: { token: string; userId: string; sessionToken: string; action: StepUpAction; targetUserId?: string | null },
+	input: StepUpBinding & { token: string; userId: string; action: StepUpAction; targetUserId?: string | null },
 ): Promise<boolean> {
 	const rows = await getDb(env)
 		.update(authStepUps)

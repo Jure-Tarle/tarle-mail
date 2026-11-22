@@ -410,6 +410,16 @@
       "statements": [
         "ALTER TABLE \"mailbox_agent_settings\" ADD COLUMN \"auto_draft_skip_senders\" text DEFAULT '' NOT NULL;"
       ]
+    },
+    {
+      "name": "0018_native_admin_tokens.sql",
+      "statements": [
+        "CREATE TABLE \"native_admin_tokens\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"token_hash\" text NOT NULL,\n\t\"user_id\" text NOT NULL,\n\t\"api_key_id\" text NOT NULL,\n\t\"scopes\" text NOT NULL,\n\t\"security_version\" bigint NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"expires_at\" bigint NOT NULL,\n\t\"revoked_at\" bigint,\n\tCONSTRAINT \"native_admin_tokens_token_hash_unique\" UNIQUE(\"token_hash\")\n);",
+        "CREATE INDEX \"native_admin_tokens_user_idx\" ON \"native_admin_tokens\" USING btree (\"user_id\");",
+        "CREATE INDEX \"native_admin_tokens_api_key_idx\" ON \"native_admin_tokens\" USING btree (\"api_key_id\");",
+        "ALTER TABLE \"native_admin_tokens\" ADD CONSTRAINT \"native_admin_tokens_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE \"native_admin_tokens\" ADD CONSTRAINT \"native_admin_tokens_api_key_id_api_keys_id_fk\" FOREIGN KEY (\"api_key_id\") REFERENCES \"public\".\"api_keys\"(\"id\") ON DELETE cascade ON UPDATE no action;"
+      ]
     }
   ]
 }
