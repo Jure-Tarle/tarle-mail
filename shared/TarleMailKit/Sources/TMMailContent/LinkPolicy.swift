@@ -31,7 +31,7 @@ public struct LinkPolicy: Sendable {
     }
 
     // Constant pattern, so compilation cannot fail.
-    private static let phoneNumber = try! NSRegularExpression(pattern: #"^[0-9+\-.()*#;, ]+$"#)
+    private static let phoneNumber = try! NSRegularExpression(pattern: #"^\+?[0-9 \-.(),;]+$"#)
 
     public func decide(url: URL) -> LinkDecision {
         let raw = url.absoluteString
@@ -52,7 +52,11 @@ public struct LinkPolicy: Sendable {
     }
 
     private static func isDialable(_ url: URL) -> Bool {
-        guard let number = URLComponents(url: url, resolvingAgainstBaseURL: false)?.path, !number.isEmpty else { return false }
+        guard let number = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath.removingPercentEncoding,
+            !number.isEmpty
+        else {
+            return false
+        }
         return phoneNumber.firstMatch(in: number, range: NSRange(number.startIndex..., in: number)) != nil
     }
 
