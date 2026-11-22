@@ -63,7 +63,8 @@ public final class URLSessionHTTPClient: HTTPClient {
                 && attempt < retryPolicy.maxRetries && Self.isRetryable(error) {
                 let delay = retryPolicy.delay(forRetry: attempt)
                 attempt += 1
-                Self.logger.debug("retry \(attempt, privacy: .public) after \(String(describing: error), privacy: .public)")
+                // The error is not logged: it may carry a response body.
+                Self.logger.debug("retry \(attempt, privacy: .public)")
                 try await Task.sleep(for: delay)
             }
         }
@@ -71,13 +72,16 @@ public final class URLSessionHTTPClient: HTTPClient {
 
     private static func isRetryable(_ error: HTTPError) -> Bool {
         switch error {
-        case .server(let status): [502, 503, 504].contains(status)
+        case .server(let status, _): [502, 503, 504].contains(status)
         case .transport(let code): retryableTransportCodes.contains(code)
         default: false
         }
     }
 
     private func sendOnce(_ request: HTTPRequest) async throws -> HTTPResponse {
+        if request.credential != nil, !Self.mayCarryCredential(request.url) {
+            throw HTTPError.insecureTransport
+        }
         var urlRequest = URLRequest(url: request.url)
         urlRequest.httpMethod = request.method.rawValue
         urlRequest.httpBody = request.body
@@ -88,34 +92,36 @@ public final class URLSessionHTTPClient: HTTPClient {
             urlRequest.setValue("Bearer \(credential.bearerKey)", forHTTPHeaderField: "Authorization")
         }
 
-        let redirectGuard = RedirectGuard()
+        let delegate = RequestDelegate(maxBytes: request.maxResponseBytes)
         Self.logger.debug(
             "\(request.method.rawValue, privacy: .public) \(request.url.absoluteString, privacy: .private)"
         )
         do {
-            let (bytes, urlResponse) = try await session.bytes(for: urlRequest, delegate: redirectGuard)
-            if redirectGuard.didRefuse { throw HTTPError.invalidRedirect }
-            guard let http = urlResponse as? HTTPURLResponse else {
-                throw HTTPError.transport(.badServerResponse)
-            }
-            Self.logger.debug("status \(http.statusCode, privacy: .public)")
-            let response = HTTPResponse(status: http.statusCode, headers: Self.stringHeaders(http))
-            guard (200..<300).contains(http.statusCode) else {
-                throw HTTPError.from(status: http.statusCode, headers: response.headers)
-            }
-            if http.expectedContentLength > Int64(request.maxResponseBytes) {
-                throw HTTPError.responseTooLarge
-            }
-            var body = Data()
-            for try await byte in bytes {
-                if body.count >= request.maxResponseBytes { throw HTTPError.responseTooLarge }
-                body.append(byte)
-            }
-            return HTTPResponse(status: http.statusCode, headers: response.headers, body: body)
+            try await delegate.run(session.dataTask(with: urlRequest))
         } catch let error as URLError {
-            if error.code == .cancelled { throw CancellationError() }
-            throw HTTPError.transport(error.code)
+            // Our own cancellation (limit reached) is judged from the collected outcome below.
+            if !delegate.outcome.cancelledByUs {
+                if error.code == .cancelled { throw CancellationError() }
+                throw HTTPError.transport(error.code)
+            }
         }
+        let outcome = delegate.outcome
+        if outcome.refusedRedirect { throw HTTPError.invalidRedirect }
+        if outcome.overflow { throw HTTPError.responseTooLarge }
+        guard let http = outcome.response else { throw HTTPError.transport(.badServerResponse) }
+        Self.logger.debug("status \(http.statusCode, privacy: .public)")
+        let response = HTTPResponse(status: http.statusCode, headers: Self.stringHeaders(http), body: outcome.body)
+        guard (200..<300).contains(http.statusCode) else {
+            throw HTTPError.from(status: http.statusCode, headers: response.headers, body: response.body)
+        }
+        return response
+    }
+
+    /// https, or any scheme on a loopback host (local contract tests against http://localhost).
+    private static func mayCarryCredential(_ url: URL) -> Bool {
+        if url.scheme?.lowercased() == "https" { return true }
+        guard let host = url.host()?.lowercased() else { return false }
+        return ["localhost", "127.0.0.1", "::1"].contains(host)
     }
 
     private static func stringHeaders(_ response: HTTPURLResponse) -> [String: String] {

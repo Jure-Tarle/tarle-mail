@@ -108,7 +108,7 @@ struct HTTPClientTests {
 
     @Test func nonIdempotentPostIsNotRetried() async {
         StubURLProtocol.install { _ in .response(status: 503) }
-        await #expect(throws: HTTPError.server(status: 503)) {
+        await #expect(throws: HTTPError.server(status: 503, body: Data())) {
             try await StubURLProtocol.makeClient().send(
                 HTTPRequest(method: .post, url: url("https://a.example/"), body: Data("{}".utf8)))
         }
@@ -125,7 +125,7 @@ struct HTTPClientTests {
 
     @Test func idempotentGetIsRetriedTwiceThenFails() async {
         StubURLProtocol.install { _ in .response(status: 503) }
-        await #expect(throws: HTTPError.server(status: 503)) {
+        await #expect(throws: HTTPError.server(status: 503, body: Data())) {
             try await StubURLProtocol.makeClient().send(HTTPRequest(url: url("https://a.example/")))
         }
         #expect(StubURLProtocol.requests.count == 3)
@@ -145,7 +145,7 @@ struct HTTPClientTests {
 
     @Test func explicitlyIdempotentPostIsRetried() async {
         StubURLProtocol.install { _ in .response(status: 504) }
-        await #expect(throws: HTTPError.server(status: 504)) {
+        await #expect(throws: HTTPError.server(status: 504, body: Data())) {
             try await StubURLProtocol.makeClient().send(
                 HTTPRequest(method: .post, url: url("https://a.example/"), idempotent: true))
         }
@@ -154,7 +154,7 @@ struct HTTPClientTests {
 
     @Test func clientErrorsAreNotRetried() async {
         StubURLProtocol.install { _ in .response(status: 500) }
-        await #expect(throws: HTTPError.server(status: 500)) {
+        await #expect(throws: HTTPError.server(status: 500, body: Data())) {
             try await StubURLProtocol.makeClient().send(HTTPRequest(url: url("https://a.example/")))
         }
         #expect(StubURLProtocol.requests.count == 1)
@@ -173,7 +173,8 @@ struct HTTPClientTests {
         (403, HTTPError.forbidden),
         (404, HTTPError.notFound),
         (413, HTTPError.payloadTooLarge),
-        (418, HTTPError.server(status: 418)),
+        (418, HTTPError.client(status: 418, body: Data())),
+        (302, HTTPError.server(status: 302, body: Data())),
     ])
     func statusMapping(status: Int, expected: HTTPError) async {
         StubURLProtocol.install { _ in .response(status: status) }
@@ -190,6 +191,61 @@ struct HTTPClientTests {
         }
         // TLS failures are not transient.
         #expect(StubURLProtocol.requests.count == 1)
+    }
+
+    // MARK: Error bodies
+
+    @Test func clientErrorCarriesBody() async {
+        let problem = Data(#"{"type":"urn:ietf:params:jmap:error:notRequest"}"#.utf8)
+        StubURLProtocol.install { _ in .response(status: 422, body: problem) }
+        await #expect(throws: HTTPError.client(status: 422, body: problem)) {
+            try await StubURLProtocol.makeClient().send(HTTPRequest(url: url("https://a.example/")))
+        }
+    }
+
+    @Test func serverErrorCarriesBodyAfterRetries() async {
+        let body = Data("upstream down".utf8)
+        StubURLProtocol.install { _ in .response(status: 503, body: body) }
+        await #expect(throws: HTTPError.server(status: 503, body: body)) {
+            try await StubURLProtocol.makeClient().send(HTTPRequest(url: url("https://a.example/")))
+        }
+        #expect(StubURLProtocol.requests.count == 3)
+    }
+
+    @Test func errorBodyIsCappedAt64KiB() async throws {
+        let cap = HTTPError.maxErrorBodyBytes
+        StubURLProtocol.install { _ in .response(status: 400, body: Data(repeating: 7, count: cap * 2)) }
+        do {
+            _ = try await StubURLProtocol.makeClient().send(HTTPRequest(url: url("https://a.example/")))
+            Issue.record("expected client error")
+        } catch let HTTPError.client(status, body) {
+            #expect(status == 400)
+            #expect(body.count == cap)
+        }
+    }
+
+    // MARK: Credential transport
+
+    @Test func credentialOverPlainHTTPIsRefused() async {
+        StubURLProtocol.install { _ in .response(status: 200) }
+        await #expect(throws: HTTPError.insecureTransport) {
+            try await StubURLProtocol.makeClient().send(
+                HTTPRequest(url: url("http://a.example/"), credential: credential))
+        }
+        #expect(StubURLProtocol.requests.isEmpty)
+    }
+
+    @Test(arguments: ["http://localhost:3000/api", "http://127.0.0.1:3000/api", "http://[::1]:3000/api"])
+    func credentialOverLoopbackHTTPIsAllowed(address: String) async throws {
+        StubURLProtocol.install { _ in .response(status: 200) }
+        _ = try await StubURLProtocol.makeClient().send(HTTPRequest(url: url(address), credential: credential))
+        #expect(StubURLProtocol.requests.first?.value(forHTTPHeaderField: "Authorization") == "Bearer secret-key")
+    }
+
+    @Test func plainHTTPWithoutCredentialIsAllowed() async throws {
+        StubURLProtocol.install { _ in .response(status: 200) }
+        let response = try await StubURLProtocol.makeClient().send(HTTPRequest(url: url("http://a.example/")))
+        #expect(response.status == 200)
     }
 
     // MARK: AC5 response size limit
@@ -210,6 +266,13 @@ struct HTTPClientTests {
             try await StubURLProtocol.makeClient().send(
                 HTTPRequest(url: url("https://a.example/"), maxResponseBytes: 50))
         }
+    }
+
+    @Test func multiMegabyteResponseWithinLimitIsReadQuickly() async throws {
+        let size = 8 * 1024 * 1024
+        StubURLProtocol.install { _ in .response(status: 200, body: Data(repeating: 1, count: size)) }
+        let response = try await StubURLProtocol.makeClient().send(HTTPRequest(url: url("https://a.example/")))
+        #expect(response.body.count == size)
     }
 
     @Test func responseAtLimitIsAccepted() async throws {

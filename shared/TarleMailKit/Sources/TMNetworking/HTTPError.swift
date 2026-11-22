@@ -10,24 +10,33 @@ public enum HTTPError: Error, Equatable, Sendable {
     case rateLimited(retryAfter: Duration?)
     /// 413.
     case payloadTooLarge
-    /// Any other non-2xx status, including 5xx after retries are exhausted.
-    case server(status: Int)
+    /// Other 4xx (400, 409, 422, ...). `body` holds up to ``HTTPError/maxErrorBodyBytes`` of the response
+    /// (JMAP problem details, validation errors).
+    case client(status: Int, body: Data)
+    /// 5xx (and unexpected non-2xx such as an unfollowed 3xx), including 5xx after retries are exhausted.
+    /// `body` is capped like ``client(status:body:)``.
+    case server(status: Int, body: Data)
     case transport(URLError.Code)
     case decoding(String)
     /// The response body exceeded ``HTTPRequest/maxResponseBytes``.
     case responseTooLarge
     /// A redirect was refused: https to http downgrade or a non-http(s) target.
     case invalidRedirect
+    /// A credential was about to be sent over a non-https URL (loopback hosts are exempt).
+    case insecureTransport
+
+    public static let maxErrorBodyBytes = 64 * 1024
 
     /// `headers` must have lowercased names.
-    static func from(status: Int, headers: [String: String], now: Date = .now) -> HTTPError {
+    static func from(status: Int, headers: [String: String], body: Data = Data(), now: Date = .now) -> HTTPError {
         switch status {
         case 401: .unauthorized
         case 403: .forbidden
         case 404: .notFound
         case 413: .payloadTooLarge
         case 429: .rateLimited(retryAfter: headers["retry-after"].flatMap { RetryAfter.parse($0, now: now) })
-        default: .server(status: status)
+        case 400..<500: .client(status: status, body: body)
+        default: .server(status: status, body: body)
         }
     }
 }
