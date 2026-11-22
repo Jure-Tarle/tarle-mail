@@ -84,9 +84,15 @@ targets:
     platform: iOS
     sources:
       - path: apps/iOS/TarleMail
+        excludes:
+          - "Info.plist"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        INFOPLIST_FILE: apps/iOS/TarleMail/Info.plist
+        INFOPLIST_KEY_NSFaceIDUsageDescription: Tarle Mail uses Face ID to unlock the app when you turn on the app lock.
         PRODUCT_NAME: TarleMail
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -119,6 +125,18 @@ targets:
         product: TMFeatures
       - package: TarleMailKit
         product: TMDesign
+  TarleMail-iOS-UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: apps/iOS/TarleMailUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: TarleMail-iOS
+    dependencies:
+      - target: TarleMail-iOS
 schemes:
   TarleMail-macOS:
     build:
@@ -144,3 +162,7 @@ schemes:
         TarleMail-iOS: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - TarleMail-iOS-UITests

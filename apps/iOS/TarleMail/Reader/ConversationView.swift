@@ -1,0 +1,172 @@
+import SwiftUI
+import TMDesign
+import TMFeatures
+import TMModel
+
+/// A conversation: the subject, then its messages, newest and opened ones expanded. The bottom bar carries the
+/// actions on the conversation; the arrows go to the neighbours in the list the message came from.
+struct ConversationView: View {
+    let session: AccountSession
+    let emailID: String
+    @Environment(AppRouter.self) private var router
+    @State private var model: ConversationModel
+    @State private var canArchive = false
+    @State private var canDelete = false
+    @State private var confirmsDelete = false
+
+    init(session: AccountSession, emailID: String) {
+        self.session = session
+        self.emailID = emailID
+        _model = State(initialValue: ConversationModel(session: session, emailID: emailID))
+    }
+
+    var body: some View {
+        content
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
+            .alert(
+                "Action failed",
+                isPresented: Binding(get: { model.actionFailure != nil }, set: { if !$0 { model.dismissActionFailure() } })
+            ) {
+                Button("OK") { model.dismissActionFailure() }
+            } message: {
+                Text(verbatim: model.actionFailure?.userMessage ?? "")
+            }
+            .confirmationDialog("Delete this conversation?", isPresented: $confirmsDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) { run(.delete) }
+            }
+            .task {
+                await model.load()
+                await refreshAvailability()
+                for await _ in session.changes() {
+                    await model.reload()
+                    await refreshAvailability()
+                }
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.state {
+        case .loading:
+            LoadingStateView("Loading message…")
+        case .failed(let failure):
+            LoadFailureView(failure: failure) { Task { await model.reload() } }
+        case .loaded:
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: model.subject)
+                        .font(TMTypography.screenTitle)
+                        .padding()
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("reader-subject")
+                    Divider()
+                    ForEach(model.messages) { message in
+                        MessageCardView(
+                            session: session, email: message, isExpanded: model.expanded.contains(message.id)
+                        ) {
+                            withAnimation(.snappy) {
+                                if model.expanded.contains(message.id) {
+                                    model.expanded.remove(message.id)
+                                } else {
+                                    model.expanded.insert(message.id)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .accessibilityIdentifier("conversation")
+        }
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Button {
+                go(by: -1)
+            } label: {
+                Label("Previous", systemImage: "chevron.up")
+            }
+            .disabled(neighbour(by: -1) == nil)
+            Button {
+                go(by: 1)
+            } label: {
+                Label("Next", systemImage: "chevron.down")
+            }
+            .disabled(neighbour(by: 1) == nil)
+        }
+        ToolbarItemGroup(placement: .bottomBar) {
+            Button {
+                run(.archive)
+            } label: {
+                Label("Archive", systemImage: "archivebox")
+            }
+            .disabled(!canArchive)
+            .accessibilityIdentifier("reader-archive")
+            Spacer()
+            Button {
+                if model.messages.contains(where: { isInTrashOrDrafts($0) }) { confirmsDelete = true } else { run(.delete) }
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .disabled(!canDelete)
+            .accessibilityIdentifier("reader-delete")
+            Spacer()
+            Menu {
+                Button {
+                    run(.toggleRead)
+                } label: {
+                    Label(
+                        model.opened?.keywords.contains(.seen) == true ? "Mark as Unread" : "Mark as Read",
+                        systemImage: "envelope.badge")
+                }
+                Button {
+                    run(.toggleFlag)
+                } label: {
+                    Label(
+                        model.opened?.keywords.contains(.flagged) == true ? "Remove Flag" : "Flag", systemImage: "flag")
+                }
+                Button {
+                    run(.markSpam)
+                } label: {
+                    Label("Move to Spam", systemImage: "xmark.bin")
+                }
+            } label: {
+                Label("More", systemImage: "ellipsis.circle")
+            }
+            .accessibilityIdentifier("reader-more")
+        }
+    }
+
+    private func isInTrashOrDrafts(_ email: EmailSummary) -> Bool {
+        email.mailboxIds.contains { id in
+            if case .role(_, let role)? = MailboxRef(encoded: id) { return role == .trash || role == .drafts }
+            return false
+        }
+    }
+
+    private func refreshAvailability() async {
+        canArchive = await model.availability(of: .archive)
+        canDelete = await model.availability(of: .delete)
+    }
+
+    private func run(_ action: ConversationModel.Action) {
+        Task {
+            if await model.perform(action) { router.emailID = nil }
+        }
+    }
+
+    private func neighbour(by offset: Int) -> String? {
+        guard let index = router.siblingIDs.firstIndex(of: emailID) else { return nil }
+        let target = index + offset
+        return router.siblingIDs.indices.contains(target) ? router.siblingIDs[target] : nil
+    }
+
+    private func go(by offset: Int) {
+        if let id = neighbour(by: offset) { router.emailID = id }
+    }
+}
