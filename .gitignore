@@ -5,3 +5,4 @@ TarleMail.xcodeproj/
 .build/
 .swiftpm/
 .contract.env
+.contract/
