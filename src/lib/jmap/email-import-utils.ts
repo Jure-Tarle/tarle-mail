@@ -1,4 +1,5 @@
 import { KEYWORD_FLAGGED, KEYWORD_SEEN } from "./constants";
+import { parseClientMessageId } from "@/lib/email/thread-lookup";
 import { decodeMailboxRef } from "./ids";
 import type { JmapSetError } from "./types";
 
@@ -48,4 +49,29 @@ export function resolveDraftsMailbox(mailboxIds: unknown, writable: Set<string>)
 	if (!ref || !writable.has(ref.mailboxId)) return invalid("Unknown mailbox");
 	if (ref.kind !== "role" || ref.role !== "drafts") return invalid("New messages can only be created in a Drafts mailbox");
 	return { mailboxId: ref.mailboxId };
+}
+
+const MESSAGE_ID_PROPERTY = /^(?:messageId|header:message-id(?::asmessageids)?)$/i;
+
+/**
+ * The Message-ID a client chose for a draft it creates, so it can find the draft again after a
+ * lost response. RFC 8621 spells it `messageId` (a one-element list) or as the `header:Message-ID`
+ * property (a raw string, or a one-element list with `:asMessageIds`). Several spellings may be
+ * sent together as long as they agree. Returns the id without angle brackets, or null when none
+ * was given; anything that is not exactly one valid RFC 5322 msg-id is `invalidProperties`.
+ */
+export function readClientMessageId(value: Record<string, unknown>): { id: string | null } | { error: JmapSetError } {
+	const given: Array<{ property: string; id: string | null }> = [];
+	for (const [property, raw] of Object.entries(value)) {
+		if (!MESSAGE_ID_PROPERTY.test(property) || raw === null || raw === undefined) continue;
+		const single = Array.isArray(raw) ? (raw.length === 1 ? raw[0] : undefined) : /^messageId$/i.test(property) ? undefined : raw;
+		given.push({ property, id: parseClientMessageId(single) });
+	}
+	const invalid = given.filter((entry) => !entry.id);
+	const agree = new Set(given.map((entry) => entry.id)).size <= 1;
+	if (invalid.length || !agree) {
+		const bad = (invalid.length ? invalid : given).map((entry) => entry.property);
+		return { error: { type: "invalidProperties", properties: bad, description: "Message-ID must be one RFC 5322 msg-id of at most 255 characters, and all Message-ID properties must agree" } };
+	}
+	return { id: given[0]?.id ?? null };
 }

@@ -12,7 +12,7 @@ import { LIMITS, KEYWORD_FLAGGED, KEYWORD_SEEN } from "./constants";
 import { JmapError, invalidArguments } from "./errors";
 import { decodeBlobId, decodeMailboxRef, roleToStatus } from "./ids";
 import { buildEmailObject, loadAttachmentsByMessage, resolveHeaderProperty } from "./email-objects";
-import { importFlags, parseReceivedAt, resolveDraftsMailbox } from "./email-import-utils";
+import { importFlags, parseReceivedAt, readClientMessageId, resolveDraftsMailbox } from "./email-import-utils";
 import { filterToSql, mailboxRefCondition, sortToSql } from "./email-query";
 import { getEmailState } from "./state";
 import { listAccessibleMailboxIdSet, listJmapMailboxes } from "./access";
@@ -220,6 +220,8 @@ async function createDraft(ctx: JmapContext, value: Record<string, unknown>, acc
 	if ("error" in target) return target;
 	const from = (value.from as EmailAddressObject[] | undefined)?.[0]?.email;
 	if (!from) return { error: { type: "invalidProperties", properties: ["from"] } };
+	const clientMessageId = readClientMessageId(value);
+	if ("error" in clientMessageId) return clientMessageId;
 	let sender: { fromAddr: string; mailboxId: string };
 	try {
 		sender = await getAuthorizedSenderAddress(ctx.env, { userId: ctx.auth.userId, from, mailboxId: target.mailboxId });
@@ -245,6 +247,8 @@ async function createDraft(ctx: JmapContext, value: Record<string, unknown>, acc
 		htmlBody: html || null,
 		inReplyTo: Array.isArray(value.inReplyTo) ? (value.inReplyTo as string[])[0] ?? null : null,
 		references,
+		// Angle brackets are kept, as inbound rows store them.
+		providerMessageId: clientMessageId.id ? `<${clientMessageId.id}>` : null,
 	});
 
 	const uploads: AttachmentContent[] = [];
