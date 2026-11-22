@@ -1,0 +1,137 @@
+import SwiftUI
+import TMDesign
+import TMFeatures
+import TMModel
+
+/// The second column: the messages of the selected folder (plans/01 M3.2).
+struct MessageListColumn: View {
+    let model: MailWindowModel
+    var focus: FocusState<MailColumn?>.Binding
+
+    var body: some View {
+        if let list = model.list {
+            MessageListContent(list: list, focus: focus)
+        } else {
+            EmptyStateView(title: "No folder selected", systemImage: "sidebar.left")
+        }
+    }
+}
+
+private struct MessageListContent: View {
+    @Environment(AppModel.self) private var app
+    @Bindable var list: MessageListModel
+    var focus: FocusState<MailColumn?>.Binding
+    @AppStorage("list.previewLines") private var previewLines = 2
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if list.isOffline, list.state == .loaded {
+                OfflineBanner(detail: "Showing messages saved on this Mac.")
+            }
+            content
+        }
+        .accessibilityIdentifier("messageList")
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch list.state {
+        case .loading:
+            LoadingStateView("Loading messages…")
+        case .empty:
+            EmptyStateView(title: "No messages", systemImage: "tray", message: "New mail shows up here.")
+        case .failed(let failure):
+            failureView(failure)
+        case .loaded:
+            rows
+        }
+    }
+
+    @ViewBuilder
+    private func failureView(_ failure: LoadFailure) -> some View {
+        switch failure {
+        case .forbidden:
+            PermissionDeniedView(reason: "Your account is not allowed to see this folder.")
+        case .offline:
+            EmptyStateView(
+                title: "You are offline", systemImage: "wifi.slash",
+                message: "This folder is not saved on this Mac yet. It loads when the connection is back.",
+                action: StateAction("Try Again") { Task { await list.reload() } })
+        case .unauthorized:
+            EmptyStateView(
+                title: "Sign in again", systemImage: "key", message: "Tarle Mail no longer accepts this sign-in.",
+                action: StateAction("Sign In…") { app.isAddingAccount = true })
+        case .notFound, .failed:
+            ErrorStateView(message: failure.message) { Task { await list.reload() } }
+        }
+    }
+
+    private var rows: some View {
+        List(selection: $list.selectedIDs) {
+            ForEach(list.rows) { row in
+                MessageRowView(row: row, showsRecipient: showsRecipient, previewLines: previewLines)
+                    .onAppear {
+                        if row.id == list.rows.last?.id { Task { await list.loadOlder() } }
+                    }
+            }
+            footer
+        }
+        .listStyle(.inset)
+        .focused(focus, equals: .list)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y > 24
+        } action: { _, awayFromTop in
+            list.holdsNewMail = awayFromTop
+        }
+        .overlay(alignment: .top) { newMailPill }
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        if list.isLoadingOlder {
+            ProgressView()
+                .controlSize(.small)
+                .frame(maxWidth: .infinity)
+                .selectionDisabled()
+        } else if let failure = list.olderFailure {
+            HStack {
+                Text(verbatim: failure.message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Try Again") { Task { await list.loadOlder() } }
+            }
+            .selectionDisabled()
+        }
+    }
+
+    @ViewBuilder
+    private var newMailPill: some View {
+        if list.newMailCount > 0 {
+            Button {
+                Task { await list.showNewMail() }
+            } label: {
+                Label("\(list.newMailCount) new messages", systemImage: "arrow.up")
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.plain)
+            .background(.regularMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(TMColor.separator))
+            .padding(.top, 8)
+            .transition(.opacity)
+            .accessibilityIdentifier("messageList.newMail")
+        }
+    }
+
+    /// Sent mail lists its recipient, not the sender (plans/01 M3.2).
+    private var showsRecipient: Bool {
+        switch list.selection {
+        case .sent: true
+        case .mailbox(let id):
+            if case .role(_, .sent)? = MailboxRef(encoded: id) { true } else { false }
+        default: false
+        }
+    }
+}

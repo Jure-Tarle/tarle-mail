@@ -55,6 +55,30 @@ targets:
         product: TMFeatures
       - package: TarleMailKit
         product: TMDesign
+  TarleMailTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: apps/macOS/TarleMailTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).mac.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/TarleMail.app/Contents/MacOS/TarleMail
+        BUNDLE_LOADER: $(TEST_HOST)
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: TarleMail-macOS
+  TarleMailUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: apps/macOS/TarleMailUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).mac.uitests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: TarleMail-macOS
   TarleMail-iOS:
     type: application
     platform: iOS
@@ -102,6 +126,18 @@ schemes:
         TarleMail-macOS: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - TarleMailTests
+  TarleMail-macOS-UITests:
+    build:
+      targets:
+        TarleMail-macOS: all
+    test:
+      config: Debug
+      targets:
+        - TarleMailUITests
   TarleMail-iOS:
     build:
       targets:
