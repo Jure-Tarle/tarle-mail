@@ -1,11 +1,16 @@
 # iOS und iPadOS
 
-**Nur Platzhalter, keine App-Dateien.**
+Native iOS/iPadOS-27-App (SwiftUI). Plan: [plans/02-ios-app.md](../../plans/02-ios-app.md).
 
-Hier darf nach ausdrücklicher späterer Implementierungsfreigabe die native iPhone- und iPad-App entstehen.
+## Stand (22.11.2026)
 
-Verbindlicher Plan: [Native iOS-App](../../plans/02-ios-app.md).
+Umgesetzt: I1 (TabView mit Sidebar auf dem iPad, Deep Links, Zustandserhalt), I2 (Anmeldung mit AutoFill, TOTP, App-Passwort, optionale Face-ID-Sperre), I3 (Postfächer, Liste mit Swipe-Aktionen, Konversation mit geschütztem WKWebView). In Arbeit: I4/I5 (Organisieren, Suche, Composer, Share Extension). Offen: I6–I11 (siehe Plan).
 
-Die mobile App leitet ihre Fachfunktionen vom macOS-Produktvertrag und von [Tarle Mail Web](https://github.com/Jure-Tarle/tarle-mail) ab. Ihre Bedienung ist eigenständig für Touch und mobile Geräte zu spezifizieren.
+## Bauen und testen
 
-Bis dahin keine Swift-Dateien oder Xcode-Artefakte anlegen.
+```bash
+scripts/generate-project.sh
+xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-iOS -destination 'platform=iOS Simulator,OS=latest,name=iPhone 17e'
+```
+
+Mit dem Startargument `-uiTesting` nutzt ein Debug-Build eine eingebaute Testumgebung ohne Server.
