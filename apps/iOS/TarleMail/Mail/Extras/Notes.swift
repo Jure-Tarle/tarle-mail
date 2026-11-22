@@ -1,85 +1,7 @@
-import Observation
 import SwiftUI
 import TMDesign
 import TMFeatures
-import TMMailContent
 import TMServerAPI
-
-/// The notes of one conversation (`/api/v1/messages/{id}/notes`). Any message of the conversation addresses them.
-@MainActor
-@Observable
-final class NotesModel {
-    enum State: Equatable {
-        case loading
-        case loaded
-        case failed(LoadFailure)
-    }
-
-    let session: AccountSession
-    let messageID: String
-    private(set) var state: State = .loading
-    private(set) var notes: [ConversationNote] = []
-    private(set) var actionFailure: LoadFailure?
-
-    init(session: AccountSession, messageID: String) {
-        self.session = session
-        self.messageID = messageID
-    }
-
-    func load() async {
-        do {
-            notes = try await session.services.api.mailExtras.notes(messageID: messageID)
-            state = .loaded
-        } catch {
-            if notes.isEmpty { state = .failed(LoadFailure(error)) }
-        }
-    }
-
-    func add(text: String) async -> Bool {
-        await run { api in
-            let note = try await api.addNote(messageID: self.messageID, html: Self.html(fromPlain: text))
-            self.notes.append(note)
-        }
-    }
-
-    func update(_ note: ConversationNote, text: String) async -> Bool {
-        await run { api in
-            let changed = try await api.updateNote(messageID: self.messageID, noteID: note.id, html: Self.html(fromPlain: text))
-            if let index = self.notes.firstIndex(where: { $0.id == note.id }) { self.notes[index] = changed }
-        }
-    }
-
-    func delete(_ note: ConversationNote) async {
-        _ = await run { api in
-            try await api.deleteNote(messageID: self.messageID, noteID: note.id)
-            self.notes.removeAll { $0.id == note.id }
-        }
-    }
-
-    func dismissActionFailure() {
-        actionFailure = nil
-    }
-
-    private func run(_ work: (MailExtrasAPI) async throws -> Void) async -> Bool {
-        actionFailure = nil
-        do {
-            try await work(session.services.api.mailExtras)
-            return true
-        } catch {
-            actionFailure = LoadFailure(error)
-            return false
-        }
-    }
-
-    /// A note is typed as plain text; the server stores HTML (1 to 40 000 characters).
-    static func html(fromPlain text: String) -> String {
-        let escaped = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;")
-        return "<p>" + escaped.replacing("\n", with: "<br>") + "</p>"
-    }
-
-    static let maxLength = 40_000
-}
 
 /// The section at the end of a conversation: the notes, and the buttons to add, edit and delete them.
 struct NotesSection: View {
@@ -190,7 +112,7 @@ private struct NoteCard: View {
 
     /// The server's HTML goes through the same sanitizer as mail before it is shown.
     private var text: AttributedString {
-        RichText.attributed(fromHTML: HTMLSanitizer.sanitize(note.html).html)
+        RichText.attributed(fromHTML: NotesModel.displayHTML(of: note))
     }
 
     var body: some View {
@@ -265,7 +187,7 @@ private struct NoteEditorSheet: View {
         .presentationDetents([.medium, .large])
         .onAppear {
             if case .edit(let note) = target {
-                text = RichText.plainText(from: RichText.attributed(fromHTML: HTMLSanitizer.sanitize(note.html).html))
+                text = RichText.plainText(from: RichText.attributed(fromHTML: NotesModel.displayHTML(of: note)))
             }
             focused = true
         }

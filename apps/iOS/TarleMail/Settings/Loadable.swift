@@ -1,59 +1,7 @@
-import Observation
 import SwiftUI
 import TMDesign
 import TMFeatures
 import TMServerAPI
-
-/// One value of the server that a settings screen shows and changes: it loads, keeps the answer of every save, and
-/// remembers why the last save failed. The screens of the settings share it so each one has the same states.
-@MainActor
-@Observable
-final class Loadable<Value> {
-    enum State: Equatable {
-        case loading
-        case loaded
-        case failed(LoadFailure)
-    }
-
-    private(set) var state: State = .loading
-    var value: Value?
-    private(set) var saveFailure: LoadFailure?
-    private(set) var isSaving = false
-    @ObservationIgnored private let loader: @MainActor () async throws -> Value
-
-    init(_ loader: @escaping @MainActor () async throws -> Value) {
-        self.loader = loader
-    }
-
-    func load() async {
-        if value == nil { state = .loading }
-        do {
-            value = try await loader()
-            state = .loaded
-        } catch {
-            if value == nil { state = .failed(LoadFailure(error)) } else { saveFailure = LoadFailure(error) }
-        }
-    }
-
-    /// Runs `work` and keeps what it returns as the new value. Returns whether it worked.
-    @discardableResult
-    func save(_ work: @MainActor () async throws -> Value) async -> Bool {
-        isSaving = true
-        saveFailure = nil
-        defer { isSaving = false }
-        do {
-            value = try await work()
-            return true
-        } catch {
-            saveFailure = LoadFailure(error)
-            return false
-        }
-    }
-
-    func dismissSaveFailure() {
-        saveFailure = nil
-    }
-}
 
 /// Loading, error, offline and no-permission states around the content of a settings screen.
 struct LoadablePane<Value, Content: View>: View {
@@ -123,20 +71,3 @@ struct MailboxChooser<Destination: View>: View {
         .task { if session.profile == nil { await session.refreshProfile() } }
     }
 }
-
-/// What the per-mailbox screens need of a mailbox of the profile.
-struct MailboxInfo: Hashable {
-    let id: String
-    let address: String
-    let name: String
-    let canManage: Bool
-
-    init(_ mailbox: MeProfileMailbox) {
-        id = mailbox.id
-        address = mailbox.address
-        name = mailbox.displayName ?? mailbox.address
-        canManage = mailbox.permission.canManage
-    }
-}
-
-typealias MeProfileMailbox = MeProfile.Mailbox

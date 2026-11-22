@@ -7,22 +7,19 @@ import TMServerAPI
 /// The message templates (`mail:extras`): create, edit and delete. The composer inserts them from its menu.
 struct TemplatesView: View {
     let session: AccountSession
-    @State private var model: Loadable<[MessageTemplate]>
+    @State private var model: TemplatesModel
     @State private var editor: TemplateEditorTarget?
     @State private var deleting: MessageTemplate?
 
     init(session: AccountSession) {
         self.session = session
-        _model = State(initialValue: Loadable { try await session.services.api.mailExtras.templates() })
+        _model = State(initialValue: TemplatesModel(session: session))
     }
 
-    /// New templates belong to the primary mailbox and use its address as the sender.
-    private var home: MeProfileMailbox? {
-        session.profile?.mailboxes.first { $0.isPrimary } ?? session.profile?.mailboxes.first
-    }
+    private var home: MeProfile.Mailbox? { model.home }
 
     var body: some View {
-        LoadablePane(model: model) { templates in
+        LoadablePane(model: model.loadable) { templates in
             if templates.isEmpty {
                 EmptyStateView(
                     title: "No templates", systemImage: "doc.text", message: "Save text you write often and insert it from the composer.",
@@ -60,24 +57,16 @@ struct TemplatesView: View {
                 } label: {
                     Label("Add Template", systemImage: "plus")
                 }
-                .disabled(home == nil || model.state != .loaded)
+                .disabled(home == nil || model.loadable.state != .loaded)
                 .accessibilityIdentifier("template-add")
             }
         }
         .sheet(item: $editor) { target in
             TemplateEditorSheet(target: target) { title, html in
                 let text = RichText.plainText(from: RichText.attributed(fromHTML: html))
-                return await model.save {
-                    switch target {
-                    case .new:
-                        guard let home else { throw LoadFailure.forbidden }
-                        _ = try await session.services.api.mailExtras.createTemplate(
-                            NewTemplate(mailboxID: home.id, from: home.address, title: title, html: html, text: text))
-                    case .edit(let template):
-                        _ = try await session.services.api.mailExtras.updateTemplate(
-                            id: template.id, TemplateUpdate(title: title, html: html, text: text))
-                    }
-                    return try await session.services.api.mailExtras.templates()
+                switch target {
+                case .new: return await model.create(title: title, html: html, text: text)
+                case .edit(let template): return await model.update(template, title: title, html: html, text: text)
                 }
             }
         }
@@ -86,12 +75,7 @@ struct TemplatesView: View {
             titleVisibility: .visible, presenting: deleting
         ) { template in
             Button("Delete Template", role: .destructive) {
-                Task {
-                    await model.save {
-                        try await session.services.api.mailExtras.deleteTemplate(id: template.id)
-                        return try await session.services.api.mailExtras.templates()
-                    }
-                }
+                Task { await model.delete(template) }
             }
         }
     }

@@ -43,19 +43,14 @@ struct GeneralSettingsView: View {
     }
 }
 
-private struct TimeZoneChoice: Equatable {
-    var identifier: String?
-}
-
 private struct TimeZoneScreen: View {
     let session: AccountSession
-    @State private var model: Loadable<TimeZoneChoice>
+    @State private var model: TimeZoneSettingsModel
     @State private var query = ""
 
     init(session: AccountSession) {
         self.session = session
-        _model = State(
-            initialValue: Loadable { TimeZoneChoice(identifier: try await session.services.api.me.profile().timeZone) })
+        _model = State(initialValue: TimeZoneSettingsModel(session: session))
     }
 
     private var zones: [String] {
@@ -65,7 +60,7 @@ private struct TimeZoneScreen: View {
     }
 
     var body: some View {
-        LoadablePane(model: model) { choice in
+        LoadablePane(model: model.loadable) { choice in
             List {
                 Section {
                     row(title: String(localized: "Same as Device"), detail: TimeZone.current.identifier, selected: choice.identifier == nil, id: "device") {
@@ -102,11 +97,7 @@ private struct TimeZoneScreen: View {
     }
 
     private func set(_ zone: String?) {
-        Task {
-            await model.save {
-                TimeZoneChoice(identifier: try await session.services.api.settings.setTimeZone(zone))
-            }
-        }
+        Task { await model.set(zone) }
     }
 }
 
@@ -141,40 +132,24 @@ struct ReadingSettingsView: View {
     }
 }
 
-private struct RemoteContentState: Equatable {
-    var mode: RemoteContentMode
-    var senders: [String]
-}
-
 private struct RemoteContentScreen: View {
     let session: AccountSession
-    @State private var model: Loadable<RemoteContentState>
+    @State private var model: RemoteContentSettingsModel
 
     init(session: AccountSession) {
         self.session = session
-        _model = State(
-            initialValue: Loadable {
-                let setting = try await session.services.api.settings.remoteContentSenders()
-                return RemoteContentState(mode: setting.mode, senders: setting.senders ?? [])
-            })
+        _model = State(initialValue: RemoteContentSettingsModel(session: session))
     }
 
     var body: some View {
-        LoadablePane(model: model) { state in
+        LoadablePane(model: model.loadable) { state in
             Form {
                 Section {
                     Picker(
                         "Load Remote Content",
                         selection: Binding(
                             get: { state.mode },
-                            set: { mode in
-                                Task {
-                                    await model.save {
-                                        RemoteContentState(
-                                            mode: try await session.services.api.settings.setRemoteContentMode(mode), senders: state.senders)
-                                    }
-                                }
-                            })
+                            set: { mode in Task { await model.setMode(mode) } })
                     ) {
                         Text("Ask Each Time").tag(RemoteContentMode.ask)
                         Text("From Senders I Allow").tag(RemoteContentMode.newSender)
@@ -195,9 +170,9 @@ private struct RemoteContentScreen: View {
                     ForEach(state.senders, id: \.self) { sender in
                         Text(verbatim: sender)
                             .swipeActions {
-                                Button("Forget", role: .destructive) { forget(sender, state: state) }
+                                Button("Forget", role: .destructive) { forget(sender) }
                             }
-                            .accessibilityActions { Button("Forget") { forget(sender, state: state) } }
+                            .accessibilityActions { Button("Forget") { forget(sender) } }
                     }
                 }
             }
@@ -206,13 +181,8 @@ private struct RemoteContentScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func forget(_ sender: String, state: RemoteContentState) {
-        Task {
-            await model.save {
-                try await session.services.api.settings.forgetRemoteContent(from: sender)
-                return RemoteContentState(mode: state.mode, senders: state.senders.filter { $0 != sender })
-            }
-        }
+    private func forget(_ sender: String) {
+        Task { await model.forget(sender) }
     }
 }
 
@@ -255,22 +225,22 @@ struct ComposeSettingsView: View {
 
 private struct SendingSettingsScreen: View {
     let session: AccountSession
-    @State private var model: Loadable<ComposeSettings>
+    @State private var model: ComposeSettingsModel
 
     init(session: AccountSession) {
         self.session = session
-        _model = State(initialValue: Loadable { try await session.services.api.settings.compose() })
+        _model = State(initialValue: ComposeSettingsModel(session: session))
     }
 
     var body: some View {
-        LoadablePane(model: model) { settings in
+        LoadablePane(model: model.loadable) { settings in
             Form {
                 Section {
                     Picker(
                         "Undo Send",
                         selection: Binding(
                             get: { settings.undoSendSeconds },
-                            set: { seconds in save(ComposeSettingsUpdate(undoSendSeconds: seconds)) })
+                            set: { seconds in Task { await model.setUndoSend(seconds: seconds) } })
                     ) {
                         Text("Off").tag(0)
                         ForEach([5, 10, 15, 30], id: \.self) { Text("\($0) seconds").tag($0) }
@@ -284,7 +254,7 @@ private struct SendingSettingsScreen: View {
                         "Track Opens by Default",
                         isOn: Binding(
                             get: { settings.trackOpensDefault },
-                            set: { save(ComposeSettingsUpdate(trackOpensDefault: $0)) })
+                            set: { enabled in Task { await model.setTrackOpensDefault(enabled) } })
                     )
                     .accessibilityIdentifier("track-opens")
                 } footer: {
@@ -295,27 +265,23 @@ private struct SendingSettingsScreen: View {
         .navigationTitle("Sending")
         .navigationBarTitleDisplayMode(.inline)
     }
-
-    private func save(_ update: ComposeSettingsUpdate) {
-        Task { await model.save { try await session.services.api.settings.updateCompose(update) } }
-    }
 }
 
 // MARK: Forwarding
 
 struct ForwardingSettingsView: View {
     let session: AccountSession
-    @State private var model: Loadable<UserProfile>
+    @State private var model: ForwardingSettingsModel
     @State private var address = ""
     @State private var didLoad = false
 
     init(session: AccountSession) {
         self.session = session
-        _model = State(initialValue: Loadable { try await session.services.api.settings.profile() })
+        _model = State(initialValue: ForwardingSettingsModel(session: session))
     }
 
     var body: some View {
-        LoadablePane(model: model) { profile in
+        LoadablePane(model: model.loadable) { profile in
             Form {
                 Section {
                     TextField("Forward to", text: $address)
@@ -333,7 +299,7 @@ struct ForwardingSettingsView: View {
                     }
                 }
                 Section {
-                    Button("Save") { save(profile) }
+                    Button("Save") { Task { await model.save(address: address) } }
                         .disabled(!profile.canForwardEmail || address.trimmingCharacters(in: .whitespaces) == (profile.forwardingEmail ?? ""))
                         .accessibilityIdentifier("forwarding-save")
                 }
@@ -348,39 +314,28 @@ struct ForwardingSettingsView: View {
         .navigationTitle("Forwarding")
         .navigationBarTitleDisplayMode(.inline)
     }
-
-    private func save(_ profile: UserProfile) {
-        let value = address.trimmingCharacters(in: .whitespaces)
-        Task {
-            await model.save {
-                var changed = profile
-                changed.forwardingEmail = try await session.services.api.settings.setForwarding(email: value)
-                return changed
-            }
-        }
-    }
 }
 
 // MARK: Spam and Trash
 
 struct SpamSettingsView: View {
     let session: AccountSession
-    @State private var model: Loadable<Bool>
+    @State private var model: SpamSettingsModel
 
     init(session: AccountSession) {
         self.session = session
-        _model = State(initialValue: Loadable { try await session.services.api.settings.spamProtection() })
+        _model = State(initialValue: SpamSettingsModel(session: session))
     }
 
     var body: some View {
-        LoadablePane(model: model) { enabled in
+        LoadablePane(model: model.loadable) { enabled in
             Form {
                 Section {
                     Toggle(
                         "Spam Protection",
                         isOn: Binding(
                             get: { enabled },
-                            set: { value in Task { await model.save { try await session.services.api.settings.setSpamProtection(value) } } })
+                            set: { value in Task { await model.set(value) } })
                     )
                     .accessibilityIdentifier("spam-toggle")
                 } footer: {
@@ -393,34 +348,24 @@ struct SpamSettingsView: View {
     }
 }
 
-private struct Retention: Equatable {
-    var days: Int?
-}
-
 struct TrashSettingsView: View {
     let session: AccountSession
-    @State private var model: Loadable<Retention>
+    @State private var model: TrashSettingsModel
 
     init(session: AccountSession) {
         self.session = session
-        _model = State(initialValue: Loadable { Retention(days: try await session.services.api.settings.trashRetentionDays()) })
+        _model = State(initialValue: TrashSettingsModel(session: session))
     }
 
     var body: some View {
-        LoadablePane(model: model) { retention in
+        LoadablePane(model: model.loadable) { retention in
             Form {
                 Section {
                     Picker(
                         "Empty Trash After",
                         selection: Binding(
                             get: { retention.days ?? 0 },
-                            set: { days in
-                                Task {
-                                    await model.save {
-                                        Retention(days: try await session.services.api.settings.setTrashRetentionDays(days == 0 ? nil : days))
-                                    }
-                                }
-                            })
+                            set: { days in Task { await model.set(days: days == 0 ? nil : days) } })
                     ) {
                         Text("Never").tag(0)
                         ForEach([7, 14, 30, 60, 90, 365], id: \.self) { Text("\($0) days").tag($0) }
@@ -445,16 +390,16 @@ struct TrashSettingsView: View {
 
 struct DevicesSettingsView: View {
     let session: AccountSession
-    @State private var model: Loadable<[DeviceKey]>
+    @State private var model: DevicesSettingsModel
     @State private var revoking: DeviceKey?
 
     init(session: AccountSession) {
         self.session = session
-        _model = State(initialValue: Loadable { try await session.services.api.settings.devices() })
+        _model = State(initialValue: DevicesSettingsModel(session: session))
     }
 
     var body: some View {
-        LoadablePane(model: model) { devices in
+        LoadablePane(model: model.loadable) { devices in
             if devices.isEmpty {
                 EmptyStateView(title: "No devices", systemImage: "iphone", message: "Devices signed in to this account show up here.")
             } else {
@@ -491,14 +436,7 @@ struct DevicesSettingsView: View {
             "Revoke this device?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }),
             titleVisibility: .visible, presenting: revoking
         ) { device in
-            Button("Revoke \(device.name)", role: .destructive) {
-                Task {
-                    await model.save {
-                        try await session.services.api.settings.revokeDevice(id: device.id)
-                        return try await session.services.api.settings.devices()
-                    }
-                }
-            }
+            Button("Revoke \(device.name)", role: .destructive) { Task { await model.revoke(device) } }
         } message: { _ in
             Text("If this is the device you are using now, you are signed out of it.")
         }

@@ -122,11 +122,10 @@ private struct ComposerForm: View {
         .sheet(isPresented: $isScheduling) {
             ScheduleSheet { date in
                 Task {
-                    await model.schedule(at: date)
+                    await model.schedule(at: date, followUpDays: session.followUpDays)
                     if case .scheduled = model.sendState {
                         var message = String(localized: "Scheduled for \(date.formatted(date: .abbreviated, time: .shortened))")
-                        // The server takes the reminder with a message that goes out now, not with a queued one.
-                        if session.followUpDays != nil { message += " " + String(localized: "No reminder is set for scheduled messages.") }
+                        if session.followUpDays != nil { message += " " + String(localized: "Reminder set.") }
                         toasts.show(Toast(message: message))
                         await coordinator.finish(session, keepDraft: false)
                         close()

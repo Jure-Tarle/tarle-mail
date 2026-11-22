@@ -577,8 +577,8 @@ public final class ComposerModel {
 
     /// Schedules the message on the server (`mail:extras`). The server sends it at `date`; until then it is in the
     /// Scheduled list and can be rescheduled or cancelled. Attachments that were not uploaded by this composer (a
-    /// forwarded attachment) cannot be scheduled.
-    public func schedule(at date: Date) async {
+    /// forwarded attachment) cannot be scheduled. `followUpDays` arms a reminder for that many days after the send.
+    public func schedule(at date: Date, followUpDays: Int? = nil) async {
         guard canSend, session.features.extras, let identity = selectedIdentity else {
             sendFailure = session.features.extras ? nil : .forbidden
             return
@@ -597,7 +597,7 @@ public final class ComposerModel {
             html: htmlBody.isEmpty ? nil : htmlBody, mailboxID: identity.id.mailboxId,
             inReplyTo: inReplyTo.first.map { "<\($0)>" },
             references: references.isEmpty ? nil : references.map { "<\($0)>" }.joined(separator: " "),
-            attachments: scheduled.isEmpty ? nil : scheduled, scheduledAt: date)
+            attachments: scheduled.isEmpty ? nil : scheduled, scheduledAt: date, followUpDays: followUpDays)
         do {
             let result = try await session.services.api.mailExtras.schedule(request)
             sendFailure = nil

@@ -1,60 +1,9 @@
-import Observation
 import SwiftUI
 import TMDesign
 import TMFeatures
 import TMServerAPI
 
-/// The reminders that came due without a reply (`GET /api/v1/follow-ups`), for the section on top of All Inboxes.
-@MainActor
-@Observable
-final class DueFollowUpsModel {
-    let session: AccountSession
-    private(set) var items: [DueFollowUp] = []
-    private(set) var failure: LoadFailure?
-
-    init(session: AccountSession) {
-        self.session = session
-    }
-
-    func load() async {
-        guard session.features.extras else { return }
-        do {
-            items = try await session.services.api.mailExtras.followUps()
-            failure = nil
-        } catch {
-            failure = LoadFailure(error)
-        }
-    }
-
-    /// Both return why the call failed, nil when it worked.
-    func dismiss(_ item: DueFollowUp) async -> LoadFailure? {
-        await run(removing: item) { try await $0.dismissFollowUp(id: item.id) }
-    }
-
-    func snooze(_ item: DueFollowUp, days: Int) async -> LoadFailure? {
-        await run(removing: item) { try await $0.snoozeFollowUp(id: item.id, days: days) }
-    }
-
-    private func run(removing item: DueFollowUp, _ call: (MailExtrasAPI) async throws -> Void) async -> LoadFailure? {
-        do {
-            try await call(session.services.api.mailExtras)
-            items.removeAll { $0.id == item.id }
-            return nil
-        } catch {
-            return LoadFailure(error)
-        }
-    }
-}
-
-/// How long to wait for a reply, as the composer and the conversation menu offer it.
-enum FollowUpChoice: Int, CaseIterable, Identifiable {
-    case tomorrow = 1
-    case threeDays = 3
-    case oneWeek = 7
-    case twoWeeks = 14
-
-    var id: Int { rawValue }
-
+extension FollowUpChoice {
     var title: LocalizedStringKey {
         switch self {
         case .tomorrow: "In 1 day"
@@ -234,11 +183,10 @@ extension FollowUpChoice {
     /// Arms the reminder on the sent message `messageID` and says so.
     @MainActor
     func arm(messageID: String, session: AccountSession, toasts: ToastCenter) async {
-        do {
-            _ = try await session.services.api.mailExtras.setFollowUp(messageID: messageID, days: rawValue)
+        if let failure = await arm(messageID: messageID, session: session) {
+            toasts.show(Toast(message: failure.userMessage))
+        } else {
             toasts.show(Toast(message: String(localized: "Reminder set")))
-        } catch {
-            toasts.show(Toast(message: LoadFailure(error).userMessage))
         }
     }
 }

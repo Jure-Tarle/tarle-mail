@@ -2817,17 +2817,6 @@
         }
       }
     },
-    "No reminder is set for scheduled messages.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Für geplante Nachrichten wird keine Erinnerung gesetzt."
-          }
-        }
-      }
-    },
     "No reply from %@": {
       "extractionState": "manual",
       "localizations": {
