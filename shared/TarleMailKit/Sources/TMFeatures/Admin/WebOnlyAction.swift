@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the apps do not offer natively: secrets, irreversible or very large operations stay in the web administration
-/// and the apps link there (plans/01 M9, plans/02 I9). The paths are the web app's administration pages.
+/// and the apps link there (plans/01 M9, plans/02 I9). The paths are the web app's administration pages (src/app/(admin)/*: /domains holds provider credentials, /accounts/[id] the primary transfer).
 public enum WebOnlyAction: String, CaseIterable, Hashable, Sendable {
     /// Resend key, AWS keys, SMTP login.
     case providerCredentials
@@ -15,11 +15,11 @@ public enum WebOnlyAction: String, CaseIterable, Hashable, Sendable {
 
     public var path: [String] {
         switch self {
-        case .providerCredentials: ["admin", "providers"]
-        case .brandingEdit: ["admin", "branding"]
-        case .backupRestore, .backupDownload: ["admin", "backups"]
-        case .primaryTransfer: ["admin", "users"]
-        case .adminAPIKeys: ["admin", "api-keys"]
+        case .providerCredentials: ["domains"]
+        case .brandingEdit: ["branding"]
+        case .backupRestore, .backupDownload: ["backups"]
+        case .primaryTransfer: ["accounts"]
+        case .adminAPIKeys: ["api-keys"]
         case .administration: ["admin"]
         }
     }
