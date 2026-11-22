@@ -1,1 +1,9 @@
-Read AGENTS.md before changing native code. The Tarle Mail Web fork is the source of feature truth. Use SwiftUI Expert Skill, Apple Design and Apple HIG Skill, as described in AGENTS.md. Never add Paymug licensing or one-click upstream replacement updates.
+# Tarle Mail native App Planungsrepository
+
+Vor allen Änderungen `AGENTS.md` und `README.md` lesen.
+
+**Aktueller Auftrag: ausschließlich Dokumentation und Planung.** Keine Swift-Dateien, keine Xcode-Konfiguration, keine ausführbaren Tests und keine CI-Workflows anlegen.
+
+Tarle Mail Web ist Quelle der funktionalen Wahrheit. Mailflare macOS ist die Desktop-Bedienreferenz. iOS wird davon fachlich, aber mit eigenständigen Apple-HIG-Navigationsmustern abgeleitet.
+
+Die Skill-Referenzen sind in `AGENTS.md` festgelegt. Weder Paymug-Lizenzprüfungen noch das destruktive One-Click-Upstream-Update in Planungen aufnehmen.

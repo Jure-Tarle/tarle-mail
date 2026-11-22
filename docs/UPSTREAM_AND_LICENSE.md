@@ -1,23 +1,27 @@
-# Herkunft und Lizenzprüfung
+# Herkunft, Lizenzen und Grenzen des Plans
 
-## Tarle Mail
+## Tarle Mail Web
 
 https://github.com/Jure-Tarle/tarle-mail
 
-Das `NOTICE.md` des Forks nennt Mailflare unter AGPL-3.0, sowie aus OpenInbox (MIT) adaptierte Komponenten. Der Fork enthält Branding und zusätzliche Funktionalitäten, entfernt die Paymug-Lizenzprüfung und deaktiviert das One-Click-Update, das den Fork durch den Upstream-Baum ersetzt. Beide Produktentscheidungen sind bindend.
+Laut `NOTICE.md` ist Tarle Mail ein modifizierter Mailflare-Fork unter AGPL-3.0, mit Teilen aus OpenInbox unter MIT-Lizenz. Der Fork dokumentiert die Entfernung von Paymug-Lizenzkontrolle/Aktivierung und die Deaktivierung des Updates, das den Fork durch den Upstream-Stand ersetzt.
 
-## Mailflare macOS
+Diese Entfernung ist Bestandteil der Produktanforderungen der nativen Tarle-Mail-Apps. Sie ist **keine** Erlaubnis, weitere Rechte- oder Serverprüfungen anderer Produkte zu umgehen. Lizenz- und Attributionpflichten des tatsächlich verwendeten Quellcodes sind unabhängig davon zu beachten.
+
+## Mailflare für macOS
 
 https://github.com/hieunc229/mailflare-macos
 
-Die Mac-App steht unter AGPL-3.0. Sie ist Designreferenz. Quellcode nicht ohne Lizenzprüfung kopieren. Insbesondere `Mailflare/Store/LicenseManager.swift` und `Mailflare/Store/AppUpdater.swift` nicht übertragen.
+Die Desktop-App steht nach ihrem Repository unter AGPL-3.0. Sie dient als **Bedien- und Architekturreferenz**. Der Plan sieht keine ungeprüfte Codeübernahme vor. Besonders sind Paymug-/Lizenzmanager und Upstream-Updater nicht in die eigene App zu integrieren.
 
-## mailflare-core
+## Mailflare Core
 
 https://github.com/hieunc229/mailflare-core
 
-Rust-Core mit iOS-Builder und UniFFI/Swift-Bindings. Bei Prüfung enthielt der Root keine LICENSE-Datei. Vor direkter Übernahme sind die Nutzungsrechte mit dem Urheber zu klären. Daher nutzt die erste native Basis eine eigenständige Swift-JMAP-Implementierung.
+Der Rust-Core enthält JMAP, Synchronisation und Swift-Bindings. Beim aktuellen Review wurde keine eindeutige LICENSE-Datei im Root gefunden. Vor direkter Codeübernahme Berechtigung, Lizenz und Kompatibilität zum Tarle-Mail-Fork klären. Der Plan ist unabhängig davon ausführbar, ob dieser Core später verwendet wird.
 
-## Veröffentlichung
+## Umfang dieses Repositories
 
-Der neu erstellte Startcode erhält zunächst keine öffentliche Distributionslizenz. Das Repository kann privat bleiben. Sollte später Upstream-AGPL-Code übernommen werden, müssen die Lizenzpflichten des Gesamtergebnisses separat geklärt werden.
+Dieses Repository enthält nur eigene **Planungsdokumente** und leere Strukturordner. Es enthält keine übernommene Mailflare-Implementierung, kein Rust-Core, keine Swift-App und derzeit keine installierbare Anwendung.
+
+Bei späterer Verteilung einer vom AGPL-Upstream abgeleiteten Anwendung die Pflichten für Quellcode, Kennzeichnung und Lizenztexte gesondert prüfen.

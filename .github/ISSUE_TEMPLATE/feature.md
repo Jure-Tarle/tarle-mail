@@ -1,19 +1,25 @@
 ---
-name: Native feature
-about: A Tarle Mail capability for iOS and macOS
-labels: enhancement
+name: Feature-Planung
+about: Dokumentiere eine native Tarle Mail Funktion für macOS und iOS
+labels: documentation
 ---
 
-## User workflow
+## Web-Funktion und Quellpfade
 
-## Tarle Mail source and API route
+## macOS-Bedienfluss
 
-## Required JMAP or REST scope
+## iOS- und iPadOS-Ableitung
 
-## iOS UX and macOS UX
+## Serverroute und benötigte Scopes
 
-## Offline and security behavior
+## Zustände: Normal, Laden, Leer, Fehler, Offline
 
-## Tests and accessibility
+## Sicherheits- und Datenschutzfragen
 
-## Feature matrix update
+## Designreferenzen und Apple HIG
+
+## Test- und Abnahmekriterien
+
+## Offene Entscheidungen
+
+## Verknüpfung zur Feature-Matrix

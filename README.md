@@ -1,49 +1,44 @@
 # Tarle Mail App
 
-Native Apps für iPhone, iPad und Mac, in Swift und SwiftUI.
+**Status: Planungsrepository. Es enthält bewusst keinen Swift-Code, keine App-Targets und kein ausführbares Xcode-Projekt.**
 
-**Status:** Frühes, noch nicht auf Apple-Geräten getestetes MVP. Nicht als fertigen Mailclient verwenden.
+Dieses private Repository dokumentiert den geplanten Aufbau von zwei **echten nativen Apple-Apps** für Tarle Mail: einer macOS-App und einer davon funktional abgeleiteten iOS-App. Erst wenn die Pläne freigegeben sind, beginnt eine gesonderte Implementierungsphase.
 
-## Quellen und Priorität
+## Verbindliche Reihenfolge der Referenzen
 
-1. Funktionale und technische Wahrheit: [Tarle Mail Web](https://github.com/Jure-Tarle/tarle-mail).
-2. Desktop-Interaktionsmuster: [Mailflare macOS](https://github.com/hieunc229/mailflare-macos).
-3. Apple Human Interface Guidelines für native UI-Entscheidungen.
+1. **Funktionen, Branding, Berechtigungen und Serververhalten:** [Tarle Mail Web](https://github.com/Jure-Tarle/tarle-mail).
+2. **macOS-Interaktionskonzept:** [Mailflare macOS](https://github.com/hieunc229/mailflare-macos), angepasst an Tarle Mail.
+3. **Ableitung für iPhone und iPad:** Gemeinsam definierte Funktionsverträge, aber eine eigenständig native iOS-Bedienung.
+4. **Apple-Bedienkonventionen:** Apple HIG und dokumentierte Skills.
 
-Ein Monorepo mit zwei Xcode-Targets, einer gemeinsamen SwiftUI-Oberfläche und dem lokalen Swift-Paket TarleMailKit für JMAP. Kalender, Booking, Drive, KI-Assistenz und weitere Tarle-Mail-Funktionen folgen später über die passenden REST-APIs.
+## Pläne, in Umsetzungsreihenfolge
 
-### Start auf dem Mac
+1. [Bestandsaufnahme und gemeinsame Produktdefinition](plans/00-bestandsaufnahme-und-grundlagen.md)
+2. [Native macOS-App, vollständiger Etappenplan](plans/01-macos-app.md)
+3. [Native iOS-App als Ableitung, vollständiger Etappenplan](plans/02-ios-app.md)
+4. [Gemeinsame Komponenten und API-Integration](plans/03-gemeinsame-architektur.md)
+5. [Qualitätssicherung und Release-Abnahme](plans/04-tests-und-release.md)
 
-Voraussetzungen: Xcode mit iOS 18 und macOS 15 SDK sowie [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+## Hintergrunddokumentation
 
-```sh
-brew install xcodegen
-swift test --package-path Packages/TarleMailKit
-xcodegen generate
-open TarleMail.xcodeproj
-```
+- [Feature-Matrix](docs/FEATURE_PARITY.md)
+- [Architekturentscheidungen](docs/ARCHITECTURE.md)
+- [Native Gestaltung und Skill-Nutzung](docs/DESIGN.md)
+- [Sicherheit und Authentifizierung](docs/SECURITY.md)
+- [Meilensteine](docs/ROADMAP.md)
+- [Quellen und Lizenzgrenzen](docs/UPSTREAM_AND_LICENSE.md)
+- [Konkrete Server-Schnittstellen](docs/API_INTEGRATION.md)
+- [Agentenanweisungen](AGENTS.md)
 
-In Xcode eines der Schemes **TarleMailiOS** oder **TarleMailmacOS** auswählen und das Apple Developer Team unter Signing & Capabilities eintragen. Für das Anmelden ein Tarle-Mail-JMAP-App-Passwort in der Weboberfläche erzeugen.
+## Zwei absolute Produktvorgaben
 
-### Heute vorhanden
+- **Keine Paymug-Lizenzprüfung und keine Aktivierungsstrecke zurückbringen.**
+- **Kein One-Click-Upstream-Update einbauen, das Tarle Mail durch Mailflare ersetzt.**
 
-- SwiftUI-Shell für beide Plattformen mit Navigation, Postfachlisten und Nachrichtendetails.
-- JMAP-Session, Mailbox/Get, Email/query, Email/get, Identity/get sowie erster Sendepfad über Entwurf und Submission.
-- App-Passwort im Apple Keychain.
-- Dokumentation für Architektur, Sicherheit, Skill-Regeln und Feature-Parität.
+Beide Mechanismen hat der Tarle-Mail-Fork bewusst entfernt; siehe [NOTICE.md](https://github.com/Jure-Tarle/tarle-mail/blob/main/NOTICE.md).
 
-Noch **nicht** vorhanden: produktiver Offline-Sync, HTML-Rendering, Anhänge, Push, umfassende Suche, Multi-Account, Kalender, Booking und Drive.
+## Geplante Ordner
 
-### Dokumentation
+`apps/macOS/`, `apps/iOS/`, `shared/` und `plans/` sind lediglich Platzhalter beziehungsweise Dokumentation. Es gibt keine implementierte App, keine ausführbaren Tests und keine bestätigten Builds.
 
-- [Architektur](docs/ARCHITECTURE.md)
-- [Feature-Parität](docs/FEATURE_PARITY.md)
-- [API und Authentifizierung](docs/API_INTEGRATION.md)
-- [Design](docs/DESIGN.md)
-- [Sicherheit](docs/SECURITY.md)
-- [Roadmap](docs/ROADMAP.md)
-- [Lizenz und Quellen](docs/UPSTREAM_AND_LICENSE.md)
-
-Agent-Skills installieren: `bash scripts/install-skills.sh`. Anforderungen stehen in [AGENTS.md](AGENTS.md).
-
-**Wichtig:** Der initiale Swift-Code wurde neu verfasst. Nicht unbesehen Mailflare-Quellcode importieren. Die macOS-Referenz ist AGPL-3.0, die Lizenz des separat veröffentlichten mailflare-core ist vor Übernahme gesondert zu klären.
+**Stand der geprüften Quellen, 21.11.2026:** Tarle Mail Web `23a2df6100047846dd4869b7db96c5ae6100d324`, Mailflare macOS `7f9ef24012cd4af4c4bff99c08d959e85e6b227e`. Vor der späteren Implementierung erneut prüfen.

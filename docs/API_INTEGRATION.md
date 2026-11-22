@@ -1,29 +1,52 @@
-# API-Vertrag mit Tarle Mail
+# Geplante Schnittstellenintegration
 
-## JMAP
+Dieses Dokument ist ein **API-Inventar für die Planungsphase**. Es enthält keine implementierte Client-Bibliothek. Quellen: Tarle Mail `docs/api.md`, `docs/access.md`, `src/lib/jmap/` und die jeweils benannten Serverrouten.
 
-Der Fork implementiert JMAP unter `/jmap/*`. Discovery: `GET /jmap/session`, JMAP-Calls: `POST /jmap/api`, Autodiscovery: `/.well-known/jmap`. HTTP Authorization unterstützt Bearer-Keys und Basic mit App-Passwort.
+## Mail über JMAP
 
-Das JMAP-Session-Objekt liefert `primaryAccounts["urn:ietf:params:jmap:mail"]`, `apiUrl`, `uploadUrl` und `downloadUrl`.
+Discovery: `/.well-known/jmap` beziehungsweise `GET /jmap/session`.
 
-Für Mail: `Mailbox/get`, `Email/query`, `Email/get`, `Email/changes`, `Email/set`, `Identity/get`, `EmailSubmission/set`.
+API: `POST /jmap/api` nach JMAP RFC 8620/8621.
 
-Tarle Mail bildet physische Postfächer zu JMAP-Mailslots ab. Systemordner haben IDs der Form `<mailbox-id>~inbox`, `<mailbox-id>~drafts` etc. Absenderidentitäten nutzen `<mailbox-id>~<email>`. Details: `src/lib/jmap/ids.ts`.
+JMAP Session: `urn:ietf:params:jmap:mail` und `urn:ietf:params:jmap:submission`, API-URL, Account-ID, Blob-Upload und -Download.
 
-Der Versand muss erst einen Draft mit `Email/set` erzeugen und dann `EmailSubmission/set` mit der Entwurfs-ID und der Identity-ID ausführen. Bei unbekanntem Timeout nicht blind erneut senden.
+Im Server vorhanden: `Mailbox/get`, `Mailbox/query`, `Mailbox/changes`, `Mailbox/set`, `Email/get`, `Email/query`, `Email/changes`, `Email/set`, `Identity/get`, `EmailSubmission/set` und weitere Methoden. Einzelne optionale Methoden melden nur `cannotCalculateChanges` oder `unknownMethod`. Vor dem Cliententwurf die tatsächlichen Limitierungen vollständig erfassen.
 
-## Native Authentifizierung
+Tarle-Mail-spezifische Zuordnung: Postfach `<mailbox-id>`, Systemrolle `<mailbox-id>~inbox` oder `<mailbox-id>~drafts`; Absenderidentität `<mailbox-id>~<email>`. Die App muss Rechte auf der tatsächlichen Identität und dem Postfach überprüfen lassen.
 
-M0 verwendet ein manuell angelegtes JMAP-App-Passwort (Einstellungen > Konto > App-Passwörter), gespeichert im Keychain.
+Mailversand basiert auf Entwurfserstellung, anschließend Submission. Nach unklarer Serverantwort ist eine idempotente Wiederaufnahme zu planen.
 
-Der Fork besitzt optional `POST /api/auth/device`: Login mit Passwort und Gerätname, bei MFA Challenge + Code. Der Endpunkt gibt `key`, `keyId` und `sessionUrl` zurück. `DELETE /api/auth/device` widerruft Device-Keys. Diese Strecke erst vollständig mit MFA implementieren und testen, bevor ein UI dafür angeboten wird.
+## Anmeldung
+
+Alternativen:
+1. JMAP-App-Passwort aus der Tarle-Mail-Weboberfläche.
+2. `POST /api/auth/device`, mit Device-Key und optionaler MFA-Challenge; `DELETE` dient dem Widerruf des Geräteschlüssels.
+
+**Nicht annehmen:** Ein Device-Key, der `jmap` als Scope besitzt, hat automatisch Zugang zu Kalender, Drive, Booking oder Administration.
+
+## Zusätzliche Server-APIs
+
+| Bereich | Bekannte Route | Zu prüfender Punkt |
+| --- | --- | --- |
+| Kalender | `/api/calendar/events` | `calendar:read`, `calendar:write`; Einladungsrechte |
+| Booking | `/api/booking` | Sessionauth oder geeignete native Tokenauth |
+| Drive | `/api/drive` | Ordnerrechte, Upload/Download, externe Token |
+| Kontakte | `/api/contacts` | Auth und Suche |
+| AI | `/api/agent` | Auth, Modellkonfiguration und Freigaben |
+| MCP | `/mcp` | Scopes und gefährliche Aktionen |
+| Admin | `/api/v1` und `/api/admin` | Admin-Scope strikt getrennt |
+| Push | `/api/mobile/push` | Gerätebindung, APNs, Payload |
+
+Die bloße Existenz der Route beweist **nicht**, dass sie über ein natives App-Passwort aufgerufen werden darf. Vor Umsetzung einen Vertrag pro Route erstellen: Methode, Body, Antwort, Fehler, Auth-Scope, Rate-Limit, Plattform-Use-Case, Offlineverhalten, Testfall.
 
 ## Cloudflare Access
 
-Die Web-App kann Cloudflare Access verwenden. `/jmap/*` und `/api/auth/device` stehen laut `docs/access.md` und `src/lib/security/access-bypass.ts` für API-Clients außerhalb des Browser-Logins bereit, bleiben jedoch API-key-authentifiziert. Nie die Access-Bypass-Liste ohne Sicherheitsprüfung erweitern.
+Die Weboberfläche kann durch Cloudflare Access geschützt sein. Laut `src/lib/security/access-bypass.ts` haben JMAP, mobile Push-Endpunkte und Device-Login gesonderte Bypass-Regeln. Dieser Bypass ersetzt niemals den eigenen API-Key oder eine serverseitige Berechtigungsprüfung.
 
-## Erweiterungen
+## Quellen
 
-Kalenderzugriff über `/api/calendar/events` benötigt `calendar:read` oder `calendar:write`, Einladungen zusätzlich einen passenden `send`-Scope. Die übrigen Server-APIs haben ebenfalls separate Berechtigungen; der JMAP-App-Key ist dafür nicht automatisch ausreichend.
-
-Quellen: https://github.com/Jure-Tarle/tarle-mail/blob/main/docs/api.md und https://github.com/Jure-Tarle/tarle-mail/blob/main/docs/access.md
+- https://github.com/Jure-Tarle/tarle-mail/blob/main/docs/api.md
+- https://github.com/Jure-Tarle/tarle-mail/blob/main/docs/access.md
+- https://github.com/Jure-Tarle/tarle-mail/blob/main/src/lib/jmap/handler.ts
+- https://github.com/Jure-Tarle/tarle-mail/blob/main/src/app/api/auth/device/route.ts
+- https://github.com/Jure-Tarle/tarle-mail/blob/main/src/lib/security/access-bypass.ts

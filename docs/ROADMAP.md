@@ -1,28 +1,18 @@
-# Roadmap
+# Reihenfolge des Projekts
 
-## M0: Technische Basis
+**Dies ist eine Planungs-Roadmap, keine Liste bereits implementierter App-Funktionen.**
 
-- [x] Monorepo mit XcodeGen und zwei nativen SwiftUI-Targets
-- [x] Separat testbarer Swift-JMAP-Adapter, Keychain und App-Shell
-- [x] Dokumentierte Herkunft, Lizenzfragen, API-Verträge und Produktregeln
-- [ ] Xcode-Builds und UI-Tests auf Mac und iPhone
-- [ ] Test mit laufender Tarle-Mail-Instanz inklusive sicherem Mailversand
+| Stufe | Schwerpunkt | Ergebnis |
+| --- | --- | --- |
+| P0 | Web-Fork und macOS-Upstream inventarisieren | Quellenmatrix und Feature-Zuordnung |
+| P1 | Gemeinsame Produkt- und API-Verträge definieren | Datenflüsse, Rechte, Fehlerfälle |
+| M1 | Native macOS-UX gestalten | Navigation, Screens, Interaktionen, Apple HIG Review |
+| M2 | macOS-Mailplanung detaillieren | Lesen, Senden, Offline, Benachrichtigungen |
+| M3 | Tarle-Mail-Zusatzmodule für Mac planen | Kalender, Booking, Drive, AI, Admin |
+| I1 | Mac-Funktionsvertrag auf iOS ableiten | iPhone/iPad Navigation und Screenflows |
+| I2 | iOS-Mail, Composer und Sync planen | iOS-spezifische Interaktionen und Limits |
+| I3 | iOS-Zusatzmodule und Push planen | Parität mit Mac sowie APNs und Hintergrundregeln |
+| Q1 | Sicherheit, Barrierefreiheit und Testplan | Messbare Akzeptanzkriterien |
+| G | Dokumente freigeben | Implementierungsentscheidung für später |
 
-## M1: Native Mail für den Alltag
-
-- [ ] Offline-Datenhaltung, JMAP changes und verlässliche Fehler-/Retry-Semantik
-- [ ] Sichere HTML-Ansicht, Anhänge, Antworten, Forward, Cc/Bcc
-- [ ] Multi-Account, Suche, Filter, lokale Notifications und APNs
-- [ ] SwiftUI-Politur auf beiden Plattformen mit Apple HIG-Review
-
-## M2: Besonderheiten von Tarle Mail
-
-- [ ] Kalender inklusive Einladungen und Wiederholungen
-- [ ] Drive und Freigaben, Booking und öffentliche Termine
-- [ ] Snooze, Scheduled Send, Undo Send, Follow-ups, Vorlagen
-- [ ] Erweiterte Filter, Provider-Informationen, BIMI
-- [ ] MCP und KI-Assistent, niemals ohne Freigabe eigenständig senden
-
-## Abschlusskriterien
-
-Jede Funktion hat dokumentierten Backend-Vertrag, Scopes, Testfälle, sichere Fehlerbehandlung und macOS-/iOS-Abnahme. Kein Lizenzserver, kein automatischer Upstream-Ersatz.
+Details und offene Fragen stehen in `plans/`. Ein Meilenstein gilt nur als **geplant**, bis eine spätere separate Implementierung beauftragt wird.
