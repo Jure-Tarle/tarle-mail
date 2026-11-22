@@ -1,7 +1,8 @@
 import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { getDb } from "@/db";
 import { contacts } from "@/db/schema";
-import { escapeLike, insensitiveLike } from "@/db/sql";
+import { schemaDialect } from "@/db/dialect";
+import { escapeLike, insensitiveLike, LIKE_ESCAPE } from "@/db/sql";
 import { getContactId } from "@/lib/contacts/utils";
 
 type Db = ReturnType<typeof getDb>;
@@ -14,6 +15,16 @@ export function parseContactsLimit(value: string | null): number {
 	const parsed = Number(value);
 	if (!Number.isInteger(parsed) || parsed < 1) return CONTACTS_LIST_DEFAULT_LIMIT;
 	return Math.min(parsed, CONTACTS_LIST_MAX_LIMIT);
+}
+
+export const CONTACTS_SEARCH_DEFAULT_LIMIT = 20;
+export const CONTACTS_SEARCH_MAX_LIMIT = 50;
+
+export function parseSearchLimit(value: string | null): number {
+	if (value === null) return CONTACTS_SEARCH_DEFAULT_LIMIT;
+	const parsed = Number(value);
+	if (!Number.isInteger(parsed) || parsed < 1) return CONTACTS_SEARCH_DEFAULT_LIMIT;
+	return Math.min(parsed, CONTACTS_SEARCH_MAX_LIMIT);
 }
 
 export async function getContactByEmail(db: Db, userId: string, email: string) {
@@ -41,6 +52,35 @@ export async function listContacts(db: Db, input: { userId: string; query: strin
 		.from(contacts)
 		.where(and(...conditions))
 		// Name-less contacts sort by address; lower() keeps ordering consistent across dialects.
+		.orderBy(
+			asc(sql`lower(coalesce(${contacts.displayName}, ${contacts.email}))`),
+			asc(contacts.email),
+		)
+		.limit(input.limit);
+}
+
+/**
+ * Recipient autocomplete: the address or the name starts with the query, or any word of the name does.
+ * `contacts_user_idx` narrows to one user; the prefix test runs on those rows only.
+ */
+export async function searchContacts(db: Db, input: { userId: string; query: string; limit: number }) {
+	const conditions = [eq(contacts.userId, input.userId)];
+	if (input.query) {
+		const op = sql.raw(schemaDialect() === "postgres" ? "ilike" : "like");
+		const escape = sql.raw(`escape '${LIKE_ESCAPE}'`);
+		const prefix = `${escapeLike(input.query)}%`;
+		conditions.push(
+			or(
+				sql`${contacts.email} ${op} ${prefix} ${escape}`,
+				sql`${contacts.displayName} ${op} ${prefix} ${escape}`,
+				sql`${contacts.displayName} ${op} ${`% ${prefix}`} ${escape}`,
+			)!,
+		);
+	}
+	return db
+		.select()
+		.from(contacts)
+		.where(and(...conditions))
 		.orderBy(
 			asc(sql`lower(coalesce(${contacts.displayName}, ${contacts.email}))`),
 			asc(contacts.email),
