@@ -1,0 +1,66 @@
+name: TarleMail
+options:
+  bundleIdPrefix: com.tarle.mail
+  deploymentTarget:
+    macOS: "27.0"
+    iOS: "27.0"
+  createIntermediateGroups: true
+configs:
+  Debug: debug
+  Release: release
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Release: Config/Release.xcconfig
+packages:
+  TarleMailKit:
+    path: shared/TarleMailKit
+targets:
+  TarleMail-macOS:
+    type: application
+    platform: macOS
+    sources:
+      - path: apps/macOS/TarleMail
+        excludes:
+          - "*.entitlements"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).mac
+        PRODUCT_NAME: TarleMail
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tarle Mail
+        CODE_SIGN_ENTITLEMENTS: apps/macOS/TarleMail/TarleMail.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+    dependencies:
+      - package: TarleMailKit
+        product: TMModel
+  TarleMail-iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: apps/iOS/TarleMail
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios
+        PRODUCT_NAME: TarleMail
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tarle Mail
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - package: TarleMailKit
+        product: TMModel
+schemes:
+  TarleMail-macOS:
+    build:
+      targets:
+        TarleMail-macOS: all
+    run:
+      config: Debug
+  TarleMail-iOS:
+    build:
+      targets:
+        TarleMail-iOS: all
+    run:
+      config: Debug

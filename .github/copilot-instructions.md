@@ -2,7 +2,7 @@
 
 Vor allen Änderungen `AGENTS.md` und `README.md` lesen.
 
-**Aktueller Auftrag: ausschließlich Dokumentation und Planung.** Keine Swift-Dateien, keine Xcode-Konfiguration, keine ausführbaren Tests und keine CI-Workflows anlegen.
+**Umsetzung freigegeben seit 22.11.2026.** Arbeitspakete und Reihenfolge stehen in `plans/`; das Xcode-Projekt wird mit XcodeGen aus `project.yml` erzeugt.
 
 Tarle Mail Web ist Quelle der funktionalen Wahrheit. Mailflare macOS ist die Desktop-Bedienreferenz. iOS wird davon fachlich, aber mit eigenständigen Apple-HIG-Navigationsmustern abgeleitet.
 

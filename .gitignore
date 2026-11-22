@@ -1,0 +1,7 @@
+.DS_Store
+DerivedData/
+xcuserdata/
+TarleMail.xcodeproj/
+.build/
+.swiftpm/
+.contract.env

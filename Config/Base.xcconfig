@@ -1,0 +1,9 @@
+// Shared build settings. No secrets: signing identities and profiles stay out of the repo.
+// Bundle prefix is a placeholder until S0 (plans/03) fixes it.
+TM_BUNDLE_PREFIX = com.tarle.mail
+DEVELOPMENT_TEAM =
+
+SWIFT_VERSION = 6
+SWIFT_STRICT_CONCURRENCY = complete
+MACOSX_DEPLOYMENT_TARGET = 27.0
+IPHONEOS_DEPLOYMENT_TARGET = 27.0

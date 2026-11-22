@@ -1,8 +1,8 @@
 # Projektregeln: Tarle Mail native Apps
 
-## Derzeit ausschließlich Planung
+## Umsetzungsstand
 
-**Keinen Swift-Code, keine Views, kein Swift-Paket, keine Xcode-Datei, keine Tests und keine CI zum Kompilieren erzeugen, solange der Auftrag nur Planung umfasst.** Zulässig sind Strukturplatzhalter, Analyse, Roadmap, Screenpläne, Schnittstelleninventar, Entscheidungsunterlagen und Abnahmekriterien.
+**Seit 22.11.2026 ist die Umsetzung freigegeben (Gate D).** Code entsteht in Wellen nach `plans/01`–`05`; Reihenfolge laut README. Jedes Paket wird erst nach Review und Prüfung committet, auf einem Branch, nie auf `main`. Das Xcode-Projekt wird mit XcodeGen aus `project.yml` erzeugt (`scripts/generate-project.sh`) und nicht eingecheckt. Server-Erweiterungen entstehen im Web-Repo auf einem eigenen Branch.
 
 ## Quellen und Priorität
 
@@ -23,4 +23,4 @@ Skills sind **vorgesehen und dokumentiert**, nicht automatisch als Abhängigkeit
 
 ## Freigabecheck vor dem Codieren
 
-Für jedes Feature erst Quelle und Serverroute, benötigte Berechtigung, macOS-Bedienfluss, iOS-Bedienfluss, Offlineverhalten, Datenschutz, Testfälle und Abnahmekriterien vervollständigen. Unbestätigte Punkte als offen kennzeichnen. Kein Code in dieser Planungsphase.
+Für jedes Feature erst Quelle und Serverroute, benötigte Berechtigung, macOS-Bedienfluss, iOS-Bedienfluss, Offlineverhalten, Datenschutz, Testfälle und Abnahmekriterien vervollständigen. Unbestätigte Punkte als offen kennzeichnen. Die Baupläne in `plans/` erfüllen diesen Check für die dort beschriebenen Pakete.
