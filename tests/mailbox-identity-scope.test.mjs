@@ -132,7 +132,7 @@ test("outgoing mail and message lists use the mailbox's own name", () => {
 		"every personal mailbox would send under the account owner's name",
 	);
 
-	const messages = read("src/app/api/messages/route.ts");
+	const messages = read("src/lib/messages/list.ts");
 	assert.match(messages, /tracksAccountIdentity\(mailbox, user\.email\)/);
 });
 
