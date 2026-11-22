@@ -9,8 +9,10 @@ struct MessageListColumn: View {
     var focus: FocusState<MailColumn?>.Binding
 
     var body: some View {
-        if let list = model.list {
-            MessageListContent(list: list, focus: focus)
+        if model.isSearching, let search = model.search {
+            SearchResultsView(model: model, search: search)
+        } else if let list = model.list {
+            MessageListContent(model: model, list: list, focus: focus)
         } else {
             EmptyStateView(title: "No folder selected", systemImage: "sidebar.left")
         }
@@ -19,9 +21,14 @@ struct MessageListColumn: View {
 
 private struct MessageListContent: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+    let model: MailWindowModel
     @Bindable var list: MessageListModel
     var focus: FocusState<MailColumn?>.Binding
     @AppStorage("list.previewLines") private var previewLines = 2
+    @AppStorage(WebShortcuts.defaultsKey) private var webShortcuts = false
+    @State private var awaitingSecondKey = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,6 +37,7 @@ private struct MessageListContent: View {
             }
             content
         }
+        .overlay(alignment: .bottom) { ActionErrorBanner(list: list) }
         .accessibilityIdentifier("messageList")
     }
 
@@ -69,7 +77,8 @@ private struct MessageListContent: View {
     private var rows: some View {
         List(selection: $list.selectedIDs) {
             ForEach(list.rows) { row in
-                MessageRowView(row: row, showsRecipient: showsRecipient, previewLines: previewLines)
+                MessageRowView(email: row.email, showsRecipient: showsRecipient, previewLines: previewLines)
+                    .draggable(DraggedMessages(ids: list.selectedIDs.contains(row.id) ? list.selectedIDs : [row.id]))
                     .onAppear {
                         if row.id == list.rows.last?.id { Task { await list.loadOlder() } }
                     }
@@ -77,13 +86,30 @@ private struct MessageListContent: View {
             footer
         }
         .listStyle(.inset)
+        .contextMenu(forSelectionType: String.self) { ids in
+            let ids = ids.isEmpty ? nil : ids
+            MessageActionMenu(model: model, ids: ids)
+        }
         .focused(focus, equals: .list)
+        .onKeyPress(phases: .down) { press in handle(press) }
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.contentOffset.y > 24
         } action: { _, awayFromTop in
             list.holdsNewMail = awayFromTop
         }
         .overlay(alignment: .top) { newMailPill }
+    }
+
+    /// The single keys of the web app, when Settings › Keyboard turns them on. Only plain keys; Command, Option and
+    /// Control stay with the menus.
+    private func handle(_ press: KeyPress) -> KeyPress.Result {
+        guard webShortcuts, press.modifiers.isDisjoint(with: [.command, .option, .control]) else { return .ignored }
+        let outcome = WebShortcuts.resolve(press.characters, pending: awaitingSecondKey)
+        awaitingSecondKey = outcome.pending
+        guard let command = outcome.command else { return outcome.pending ? .handled : .ignored }
+        model.run(command, in: CommandContext(
+            openCompose: { openWindow(value: $0) }, openSettings: { openSettings() }))
+        return .handled
     }
 
     @ViewBuilder
@@ -132,6 +158,37 @@ private struct MessageListContent: View {
         case .mailbox(let id):
             if case .role(_, .sent)? = MailboxRef(encoded: id) { true } else { false }
         default: false
+        }
+    }
+}
+
+/// A change the server refused was rolled back: say so (plans/01 M4.1).
+private struct ActionErrorBanner: View {
+    let list: MessageListModel
+
+    var body: some View {
+        if let error = list.lastError {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(TMColor.warning)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(error.isForbidden ? "The change was not allowed and was undone." : "The change failed and was undone.")
+                        .fontWeight(.semibold)
+                    Text(verbatim: error.message)
+                        .foregroundStyle(TMColor.secondaryLabel)
+                }
+                .font(.callout)
+                Spacer(minLength: 8)
+                Button("Dismiss") { list.dismissError() }
+                    .controlSize(.small)
+            }
+            .padding(10)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(TMColor.separator))
+            .padding(8)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("messageList.actionError")
         }
     }
 }

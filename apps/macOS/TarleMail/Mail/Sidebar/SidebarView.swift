@@ -22,21 +22,22 @@ private struct SidebarList: View {
     let mailboxes: MailboxListModel
     var focus: FocusState<MailColumn?>.Binding
     @State private var collapsed: Set<String> = []
+    @State private var nameText = ""
 
     var body: some View {
         List(selection: Binding(get: { model.selection }, set: { model.select($0) })) {
             Section("Favorites") {
                 ForEach(mailboxes.favorites) { entry in
-                    SidebarRow(entry: entry, mailboxes: mailboxes)
+                    SidebarRow(entry: entry, model: model, mailboxes: mailboxes)
                 }
             }
             ForEach(mailboxes.groups) { group in
                 Section(isExpanded: expansion(of: group.id)) {
                     ForEach(group.roleFolders + group.customFolders) { entry in
-                        SidebarRow(entry: entry, mailboxes: mailboxes)
+                        SidebarRow(entry: entry, model: model, mailboxes: mailboxes)
                     }
                 } header: {
-                    GroupHeader(group: group)
+                    GroupHeader(group: group, model: model, mailboxes: mailboxes)
                 }
             }
             if let session = model.session {
@@ -49,6 +50,74 @@ private struct SidebarList: View {
         .overlay { stateOverlay }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SidebarFooter(model: model, mailboxes: mailboxes)
+        }
+        .alert(promptTitle, isPresented: asksForName) {
+            TextField("Folder name", text: $nameText)
+            Button("Cancel", role: .cancel) {}
+            Button(model.folderPrompt.map(confirmTitle) ?? "") {
+                if let prompt = model.folderPrompt { commit(prompt, name: nameText) }
+            }
+            .disabled(nameText.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .confirmationDialog(promptTitle, isPresented: asksToDelete, titleVisibility: .visible) {
+            Button("Delete Folder", role: .destructive) {
+                if let prompt = model.folderPrompt { commit(prompt, name: "") }
+            }
+        } message: {
+            Text("The messages in this folder move to Trash.")
+        }
+        .alert("The folder action failed", isPresented: Binding(get: { model.folderFailureMessage != nil }, set: { if !$0 { model.folderFailureMessage = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: model.folderFailureMessage ?? "")
+        }
+        .onChange(of: model.folderPrompt) { _, prompt in
+            if case .rename(let entry)? = prompt { nameText = entry.title } else { nameText = "" }
+        }
+    }
+
+    // MARK: Folder actions (plans/01 M4.2)
+
+    private var asksForName: Binding<Bool> {
+        Binding(
+            get: { model.folderPrompt?.asksForName == true },
+            set: { if !$0 { model.folderPrompt = nil } })
+    }
+
+    private var asksToDelete: Binding<Bool> {
+        Binding(
+            get: { if case .delete? = model.folderPrompt { true } else { false } },
+            set: { if !$0 { model.folderPrompt = nil } })
+    }
+
+    private var promptTitle: LocalizedStringKey {
+        switch model.folderPrompt {
+        case .create(_, let parent?): "New Subfolder in “\(parent.title)”"
+        case .create, nil: "New Folder"
+        case .rename: "Rename Folder"
+        case .delete(let entry): "Delete “\(entry.title)”?"
+        }
+    }
+
+    private func confirmTitle(_ prompt: FolderPrompt) -> LocalizedStringKey {
+        if case .rename = prompt { "Rename" } else { "Create" }
+    }
+
+    private func commit(_ prompt: FolderPrompt, name: String) {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        model.folderPrompt = nil
+        Task {
+            let succeeded: Bool
+            switch prompt {
+            case .create(let mailboxID, let parent):
+                succeeded = await mailboxes.createFolder(name: name, parent: parent.map(SidebarRow.folderID), in: mailboxID)
+            case .rename(let entry):
+                succeeded = await mailboxes.renameFolder(SidebarRow.folderID(entry), to: name)
+            case .delete(let entry):
+                succeeded = await mailboxes.deleteFolder(SidebarRow.folderID(entry))
+                if succeeded, model.selection == entry.selection { model.select(.allInboxes) }
+            }
+            model.report(folderAction: succeeded, failure: mailboxes.folderFailure)
         }
     }
 
@@ -87,27 +156,52 @@ private struct SidebarList: View {
     }
 }
 
-private struct SidebarRow: View {
+struct SidebarRow: View {
     let entry: SidebarEntry
+    let model: MailWindowModel
     let mailboxes: MailboxListModel
+    @State private var isDropTarget = false
+
+    static func folderID(_ entry: SidebarEntry) -> String {
+        if case .mailbox(let id) = entry.selection { id } else { entry.id }
+    }
 
     var body: some View {
         Label(entry.title, systemImage: symbol)
             .padding(.leading, CGFloat(entry.depth) * 14)
             .badge(entry.count?.value ?? 0)
             .tag(entry.selection)
+            .listRowBackground(isDropTarget ? TMColor.accent.opacity(0.25) : nil)
+            .dropDestination(for: DraggedMessages.self) { items, _ in
+                guard case .mailbox(let id) = entry.selection else { return false }
+                let ids = items.reduce(into: Set<String>()) { $0.formUnion($1.ids) }
+                guard model.availability(of: .move(to: id), ids: ids).isEnabled else { return false }
+                model.perform(.move(to: id), ids: ids)
+                return true
+            } isTargeted: { isDropTarget = $0 }
             .accessibilityIdentifier("sidebar.\(entry.id)")
             .contextMenu {
-                // The model has no "mark all as read" yet; the entry stays visible so the menu does not change shape.
-                Button("Mark All as Read") {}
-                    .disabled(true)
-                if isUserFolder {
-                    Button("New Subfolder…") {}
-                        .disabled(true)
-                    Button("Rename…") {}
-                        .disabled(true)
-                    Button("Delete Folder…") {}
-                        .disabled(true)
+                if case .mailbox(let id) = entry.selection {
+                    Button("Mark All as Read") {
+                        Task {
+                            let succeeded = await mailboxes.markAllRead(in: id)
+                            model.report(folderAction: succeeded, failure: mailboxes.folderFailure)
+                        }
+                    }
+                    .accessibilityIdentifier("sidebar.markAllRead")
+                    Divider()
+                    let canManage = mailboxes.canManageFolders(in: id)
+                    Button("New Subfolder…") { model.folderPrompt = .create(mailboxID: id, parent: isUserFolder ? entry : nil) }
+                        .disabled(!canManage)
+                    if isUserFolder {
+                        Button("Rename…") { model.folderPrompt = .rename(entry) }
+                            .disabled(!canManage)
+                        Button("Delete Folder…") { model.folderPrompt = .delete(entry) }
+                            .disabled(!canManage)
+                    }
+                    if !canManage {
+                        Text("Managing folders needs full access to this mailbox.")
+                    }
                 }
                 Divider()
                 Button("Refresh") { Task { await mailboxes.refresh() } }
@@ -142,6 +236,8 @@ private struct SidebarRow: View {
 
 private struct GroupHeader: View {
     let group: MailboxGroup
+    let model: MailWindowModel
+    let mailboxes: MailboxListModel
 
     var body: some View {
         HStack(spacing: 6) {
@@ -154,6 +250,10 @@ private struct GroupHeader: View {
             }
         }
         .help(group.permission?.explanation ?? "")
+        .contextMenu {
+            Button("New Folder…") { model.folderPrompt = .create(mailboxID: group.id, parent: nil) }
+                .disabled(!mailboxes.canManageFolders(in: group.id))
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityIdentifier("sidebar.group.\(group.id)")
@@ -220,6 +320,9 @@ private struct SidebarFooter: View {
                     .lineLimit(1)
                     .accessibilityIdentifier("sidebar.syncStatus")
                 Spacer(minLength: 0)
+                if let outbox = model.outbox {
+                    OutboxButton(model: outbox)
+                }
                 Menu {
                     Picker("Account", selection: $environment.activeAccountID) {
                         ForEach(app.environment.sessions) { session in

@@ -2,10 +2,16 @@ import Foundation
 import Observation
 import TMFeatures
 import TMMailContent
+import TMModel
 
 /// The three columns of the main window, for the keyboard (plans/01 section 2).
 enum MailColumn: Hashable {
     case sidebar, list, reader
+}
+
+/// What the search looks at: the open folder or every mailbox (plans/01 M4.3).
+enum SearchScopeChoice: Hashable {
+    case currentMailbox, allMailboxes
 }
 
 /// What one main window shows: the sidebar of the active account, the list of the selected folder and the reader.
@@ -18,15 +24,33 @@ final class MailWindowModel {
     private(set) var mailboxes: MailboxListModel?
     private(set) var list: MessageListModel?
     private(set) var reader: ReaderModel?
+    private(set) var search: SearchModel?
+    private(set) var outbox: OutboxModel?
     private(set) var selection: MailSelection?
     /// Set by the menu; the window moves the keyboard focus and clears it.
     var focusRequest: MailColumn?
+    var isSearchPresented = false
+    var searchScope = SearchScopeChoice.allMailboxes {
+        didSet { applySearchScope() }
+    }
+    /// The message selected in the search results.
+    var searchSelection: String?
+    var isPaletteShown = false
+    var folderPrompt: FolderPrompt?
+    /// Why the last folder action failed, for the alert of the sidebar.
+    var folderFailureMessage: String?
+    /// Messages waiting for the confirmation to be deleted for good.
+    var pendingPermanentDelete: Set<String>?
+    /// The window's undo manager; the actions register their reversal there, so Edit > Undo and ⌘Z work.
+    @ObservationIgnored var undoManager: UndoManager?
+    @ObservationIgnored private let recents: any RecentSearchStore
 
     @ObservationIgnored private var listTask: Task<Void, Never>?
     @ObservationIgnored private var mailboxesTask: Task<Void, Never>?
 
-    init(environment: AppEnvironment) {
+    init(environment: AppEnvironment, recents: any RecentSearchStore = InMemoryRecentSearchStore()) {
         self.environment = environment
+        self.recents = recents
     }
 
     /// The title of the selected folder, for the window title.
@@ -45,6 +69,8 @@ final class MailWindowModel {
         let mailboxes = MailboxListModel(session: session)
         self.mailboxes = mailboxes
         reader = ReaderModel(session: session, linkPolicy: LinkPolicy(allowsCalls: false), imageScheme: ReaderModel.imageScheme)
+        search = SearchModel(session: session, scope: .allMailboxes, recents: recents)
+        outbox = OutboxModel(session: session)
         mailboxesTask = Task { await mailboxes.start() }
         select(stored ?? .allInboxes)
     }
@@ -55,6 +81,7 @@ final class MailWindowModel {
         list?.stop()
         reader?.close()
         self.selection = selection
+        applySearchScope()
         guard let session, let selection else {
             list = nil
             return
@@ -79,8 +106,192 @@ final class MailWindowModel {
         list = nil
         mailboxes = nil
         reader = nil
+        search = nil
+        outbox = nil
         selection = nil
         session = nil
+    }
+
+    // MARK: Opened message
+
+    /// Typing in the search field replaces the list with the results.
+    var isSearching: Bool {
+        guard let search else { return false }
+        return !search.queryText.isEmpty
+    }
+
+    /// The message the reader shows: the one selected row of the list, or the selected search result.
+    var openEmailID: String? {
+        if isSearching { return searchSelection }
+        guard let list, list.selectedIDs.count == 1 else { return nil }
+        return list.selectedIDs.first
+    }
+
+    var selectedCount: Int {
+        isSearching ? (searchSelection == nil ? 0 : 1) : (list?.selectedIDs.count ?? 0)
+    }
+
+    // MARK: Search
+
+    /// The scope the picker means: "current mailbox" is the open folder, or everything while a unified view is open.
+    var currentSearchScope: SearchScope {
+        if searchScope == .currentMailbox, case .mailbox(let id)? = selection { return .mailbox(id) }
+        return .allMailboxes
+    }
+
+    private func applySearchScope() {
+        search?.scope = currentSearchScope
+        if isSearching, let search { Task { await search.queryChanged() } }
+    }
+
+    func beginSearch(_ text: String = "") {
+        isSearchPresented = true
+        search?.queryText = text
+        if let search { Task { await search.submit() } }
+    }
+
+    // MARK: Composing
+
+    func composeRequest(_ kind: ComposeRequest.Kind) -> ComposeRequest? {
+        guard let session else { return nil }
+        if kind == .new { return .new(accountID: session.id.rawValue) }
+        guard let id = openEmailID else { return nil }
+        return .answering(kind, emailID: id, accountID: session.id.rawValue)
+    }
+
+    // MARK: Actions (plans/01 M4.1)
+
+    func availability(of action: MailAction, ids: Set<String>? = nil) -> ActionAvailability {
+        guard let list, !isSearching else { return .disabled(isSearching ? .notAvailableHere : .nothingSelected) }
+        return list.availability(of: action, ids: ids)
+    }
+
+    /// Reading state the menu offers: "Mark as Read" while a selected message is unread, else "Mark as Unread".
+    func readAction(ids: Set<String>? = nil) -> MailAction {
+        .setRead(rows(of: ids).contains { $0.isUnread })
+    }
+
+    func flagAction(ids: Set<String>? = nil) -> MailAction {
+        .setFlagged(rows(of: ids).contains { !$0.isFlagged })
+    }
+
+    private func rows(of ids: Set<String>?) -> [MessageRow] {
+        guard let list else { return [] }
+        let wanted = ids ?? list.selectedIDs
+        return list.rows.filter { wanted.contains($0.id) }
+    }
+
+    /// The folders of the mailbox the selected messages are in, for "Move to".
+    func moveTargets(ids: Set<String>? = nil) -> [SidebarEntry] {
+        guard let mailboxes else { return [] }
+        let owners = Set(rows(of: ids).compactMap {
+            $0.mailboxId.flatMap(MailboxRef.init(encoded:))?.ownerMailboxId
+        })
+        guard owners.count == 1, let owner = owners.first, let group = mailboxes.groups.first(where: { $0.id == owner }) else {
+            return []
+        }
+        return (group.roleFolders + group.customFolders).filter { entry in
+            if case .mailbox = entry.selection { true } else { false }
+        }
+    }
+
+    /// Runs `action` on `ids` (the selection by default). A delete from Trash or Drafts waits for the confirmation.
+    func perform(_ action: MailAction, ids: Set<String>? = nil, confirmed: Bool = false) {
+        guard let list else { return }
+        let wanted = ids ?? list.selectedIDs
+        guard list.availability(of: action, ids: wanted).isEnabled else { return }
+        if action == .delete, !confirmed, list.deleteIsPermanent(ids: wanted) {
+            pendingPermanentDelete = wanted
+            return
+        }
+        let origins = list.rows.filter { wanted.contains($0.id) }.map(Origin.init)
+        let permanent = action == .delete && list.deleteIsPermanent(ids: wanted)
+        let follower = removesRows(action) ? neighbor(of: wanted, in: list) : nil
+        Task {
+            await list.perform(action, ids: wanted)
+            if let follower, list.rows.contains(where: { $0.id == follower }), list.selectedIDs.isEmpty {
+                list.selectedIDs = [follower]
+            }
+            if !permanent { registerUndo(of: action, origins: origins) }
+        }
+    }
+
+    func confirmPermanentDelete() {
+        guard let ids = pendingPermanentDelete else { return }
+        pendingPermanentDelete = nil
+        perform(.delete, ids: ids, confirmed: true)
+    }
+
+    private func removesRows(_ action: MailAction) -> Bool {
+        switch action {
+        case .archive, .delete, .markSpam, .notSpam, .move: true
+        case .setFlagged, .setRead: false
+        }
+    }
+
+    /// The row to select after the selected ones are gone: the next below, else the previous above.
+    private func neighbor(of ids: Set<String>, in list: MessageListModel) -> String? {
+        let rows = list.rows
+        guard let last = rows.lastIndex(where: { ids.contains($0.id) }) else { return nil }
+        if let next = rows[(last + 1)...].first(where: { !ids.contains($0.id) }) { return next.id }
+        return rows[..<last].last(where: { !ids.contains($0.id) })?.id
+    }
+
+    // MARK: Undo
+
+    struct Origin: Equatable {
+        var id: String
+        var mailboxId: String?
+        var wasUnread: Bool
+        var wasFlagged: Bool
+
+        init(_ row: MessageRow) {
+            id = row.id
+            mailboxId = row.mailboxId
+            wasUnread = row.isUnread
+            wasFlagged = row.isFlagged
+        }
+    }
+
+    /// The reversal is a new queued change, not a cancelled one: the outbox cannot take back a move that already went
+    /// out, and an inverse change is right in both cases.
+    private func registerUndo(of action: MailAction, origins: [Origin]) {
+        guard let undoManager else { return }
+        undoManager.registerUndo(withTarget: self) { target in
+            Task { @MainActor in await target.reverse(action, origins) }
+        }
+        undoManager.setActionName(ActionPresentation.undoName(for: action))
+    }
+
+    func reverse(_ action: MailAction, _ origins: [Origin]) async {
+        guard let session else { return }
+        let outbox = session.services.outbox
+        do {
+            for origin in origins {
+                switch action {
+                case .archive, .delete, .markSpam, .notSpam, .move:
+                    guard let original = origin.mailboxId,
+                        let current = try await session.services.store.email(id: origin.id)?.mailboxIds.sorted().first,
+                        current != original
+                    else { continue }
+                    try await outbox.move(emailId: origin.id, from: current, to: original)
+                case .setFlagged(let flagged):
+                    guard origin.wasFlagged != flagged else { continue }
+                    try await outbox.setKeywords(
+                        emailId: origin.id, add: flagged ? [] : [.flagged], remove: flagged ? [.flagged] : [])
+                case .setRead(let read):
+                    guard origin.wasUnread == read else { continue }
+                    try await outbox.setKeywords(emailId: origin.id, add: read ? [] : [.seen], remove: read ? [.seen] : [])
+                }
+            }
+        } catch {
+            return
+        }
+        session.notifyChanged()
+        // The list holds back arrivals while rows are selected; a message that comes back is not an arrival.
+        await list?.showNewMail()
+        let restored = Set(origins.map(\.id))
+        if let list, restored.isSubset(of: Set(list.rows.map(\.id))) { list.selectedIDs = restored }
     }
 }
 

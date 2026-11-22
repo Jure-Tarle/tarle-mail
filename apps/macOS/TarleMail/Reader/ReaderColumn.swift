@@ -10,8 +10,8 @@ struct ReaderColumn: View {
     var focus: FocusState<MailColumn?>.Binding
 
     var body: some View {
-        if let reader = model.reader, let list = model.list {
-            ReaderContent(reader: reader, list: list, focus: focus)
+        if let reader = model.reader {
+            ReaderContent(model: model, reader: reader, focus: focus)
         } else {
             EmptyStateView(title: "No message selected", systemImage: "envelope.open")
         }
@@ -20,14 +20,12 @@ struct ReaderColumn: View {
 
 private struct ReaderContent: View {
     @Environment(AppModel.self) private var app
+    let model: MailWindowModel
     let reader: ReaderModel
-    let list: MessageListModel
     var focus: FocusState<MailColumn?>.Binding
 
-    /// A message opens when exactly one row is selected.
-    private var openID: String? {
-        list.selectedIDs.count == 1 ? list.selectedIDs.first : nil
-    }
+    /// A message opens when exactly one row (or one search result) is selected.
+    private var openID: String? { model.openEmailID }
 
     var body: some View {
         content
@@ -41,8 +39,8 @@ private struct ReaderContent: View {
     private var content: some View {
         switch reader.state {
         case .idle:
-            if list.selectedIDs.count > 1 {
-                EmptyStateView(title: "\(list.selectedIDs.count) messages selected", systemImage: "envelope.stack")
+            if model.selectedCount > 1 {
+                EmptyStateView(title: "\(model.selectedCount) messages selected", systemImage: "envelope.stack")
             } else {
                 EmptyStateView(title: "No message selected", systemImage: "envelope.open")
             }
@@ -89,9 +87,9 @@ private struct MessageView: View {
     let detail: EmailDetail
     let rendered: RenderedMail
     var focus: FocusState<MailColumn?>.Binding
+    @Environment(\.openWindow) private var openWindow
     @State private var webHeight: CGFloat = 40
     @State private var linkTarget: String?
-    @State private var notice: String?
 
     var body: some View {
         ScrollView {
@@ -103,13 +101,14 @@ private struct MessageView: View {
                 MailWebView(
                     html: ReaderHTML.prepare(rendered), reader: reader,
                     height: $webHeight, linkTarget: $linkTarget,
-                    onCompose: { _ in notice = String(localized: "Writing messages is not available yet.") }
+                    onCompose: { openWindow(value: ComposeRequest.mailto($0, accountID: reader.session.id.rawValue)) }
                 )
                 .id(reader.session.id)
                 .frame(height: webHeight)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .accessibilityLabel("Message text")
                 attachments
+                QuickReplyView(reader: reader, detail: detail)
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -136,7 +135,7 @@ private struct MessageView: View {
     /// The real target of the link under the pointer or just opened, like the status bar of a browser.
     @ViewBuilder
     private var statusLine: some View {
-        if let text = linkTarget ?? notice {
+        if let text = linkTarget {
             Text(verbatim: text)
                 .font(.footnote)
                 .lineLimit(1)

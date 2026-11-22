@@ -7,6 +7,9 @@ struct SettingsView: View {
             Tab("Accounts", systemImage: "person.crop.circle") {
                 AccountsSettingsView()
             }
+            Tab("Keyboard", systemImage: "keyboard") {
+                KeyboardSettingsView()
+            }
         }
         .scenePadding()
         .frame(width: 640, height: 440)

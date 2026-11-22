@@ -3,10 +3,10 @@ import TMDesign
 import TMFeatures
 import TMModel
 
-/// One row of the message list: avatar, sender (the recipient in Sent), subject, preview, relative date, and the
+/// One row of the message list or of the search results: avatar, sender (the recipient in Sent), subject, preview, relative date, and the
 /// unread, flag and attachment indicators.
 struct MessageRowView: View {
-    let row: MessageRow
+    let email: EmailSummary
     let showsRecipient: Bool
     let previewLines: Int
 
@@ -17,19 +17,19 @@ struct MessageRowView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(verbatim: counterpartTitle)
-                        .font(TMTypography.sender.weight(row.isUnread ? .semibold : .regular))
+                        .font(TMTypography.sender.weight(email.isUnread ? .semibold : .regular))
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     indicators
-                    Text(verbatim: RelativeDate.text(for: row.email.receivedAt))
+                    Text(verbatim: RelativeDate.text(for: email.receivedAt))
                         .font(TMTypography.timestamp)
                         .foregroundStyle(TMColor.secondaryLabel)
                 }
                 Text(verbatim: subject)
-                    .font(TMTypography.subject.weight(row.isUnread ? .semibold : .regular))
+                    .font(TMTypography.subject.weight(email.isUnread ? .semibold : .regular))
                     .lineLimit(1)
-                if previewLines > 0, !row.email.preview.isEmpty {
-                    Text(verbatim: row.email.preview)
+                if previewLines > 0, !email.preview.isEmpty {
+                    Text(verbatim: email.preview)
                         .font(TMTypography.preview)
                         .foregroundStyle(TMColor.secondaryLabel)
                         .lineLimit(previewLines)
@@ -39,12 +39,12 @@ struct MessageRowView: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
-        .accessibilityIdentifier("message.\(row.id)")
+        .accessibilityIdentifier("message.\(email.id)")
     }
 
     private var unreadDot: some View {
         Circle()
-            .fill(row.isUnread ? TMColor.accent : Color.clear)
+            .fill(email.isUnread ? TMColor.accent : Color.clear)
             .frame(width: 8, height: 8)
             .padding(.top, 12)
             .accessibilityHidden(true)
@@ -52,10 +52,10 @@ struct MessageRowView: View {
 
     private var indicators: some View {
         HStack(spacing: 4) {
-            if row.isFlagged {
+            if email.isFlagged {
                 Image(systemName: "flag.fill").foregroundStyle(TMColor.warning)
             }
-            if row.email.hasAttachment {
+            if email.hasAttachment {
                 Image(systemName: "paperclip").foregroundStyle(TMColor.secondaryLabel)
             }
         }
@@ -64,7 +64,7 @@ struct MessageRowView: View {
     }
 
     private var counterpart: EmailAddress? {
-        (showsRecipient ? row.email.to.first : row.email.from.first) ?? row.email.from.first
+        (showsRecipient ? email.to.first : email.from.first) ?? email.from.first
     }
 
     private var counterpartTitle: String {
@@ -74,18 +74,18 @@ struct MessageRowView: View {
     }
 
     private var subject: String {
-        let text = row.email.subject?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let text = email.subject?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return text.isEmpty ? String(localized: "(No subject)") : text
     }
 
     private var accessibilityLabel: String {
         var parts: [String] = []
-        if row.isUnread { parts.append(String(localized: "Unread")) }
-        if row.isFlagged { parts.append(String(localized: "Flagged")) }
+        if email.isUnread { parts.append(String(localized: "Unread")) }
+        if email.isFlagged { parts.append(String(localized: "Flagged")) }
         parts.append(counterpartTitle)
         parts.append(subject)
-        if row.email.hasAttachment { parts.append(String(localized: "Has attachment")) }
-        parts.append(RelativeDate.text(for: row.email.receivedAt))
+        if email.hasAttachment { parts.append(String(localized: "Has attachment")) }
+        parts.append(RelativeDate.text(for: email.receivedAt))
         return parts.joined(separator: ", ")
     }
 }

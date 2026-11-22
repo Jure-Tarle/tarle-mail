@@ -1,0 +1,369 @@
+import SwiftUI
+import TMDesign
+import TMFeatures
+import TMModel
+import UniformTypeIdentifiers
+
+/// One message being written (plans/01 M5.1 to M5.4): sender, recipients, subject, the rich text editor with its
+/// formatting bar, attachments, autosave state and the send banner.
+struct ComposerView: View {
+    @Bindable var model: ComposerModel
+    let request: ComposeRequest
+    let snapshots: ComposeSnapshotStore
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.fontResolutionContext) private var fontContext
+    @State private var editor = ComposerEditorState()
+    @State private var intake = AttachmentIntake()
+    @State private var showsCopies = false
+    @State private var isImporting = false
+    @State private var isScheduling = false
+    @State private var loadedText: AttributedString?
+    @State private var pushedHTML = ""
+    @State private var initialKey: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            FormattingBar(editor: editor)
+            Divider()
+            TextEditor(text: $editor.text, selection: $editor.selection)
+                .font(.body)
+                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 8)
+                .accessibilityLabel("Message body")
+                .accessibilityIdentifier("composer.body")
+            ComposerAttachmentsView(model: model, intake: intake)
+            SendStatusBar(model: model)
+        }
+        .frame(minWidth: 560, minHeight: 440)
+        .navigationTitle(model.subject.isEmpty ? String(localized: "New Message") : model.subject)
+        .toolbar { toolbar }
+        .focusedSceneValue(model)
+        .focusedSceneValue(editor)
+        .dropDestination(for: URL.self) { urls, _ in
+            Task { await intake.add(urls: urls, to: model) }
+            return !urls.isEmpty
+        }
+        .onPasteCommand(of: [.fileURL, .image]) { providers in
+            Task { await intake.add(providers: providers, to: model) }
+        }
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { Task { await intake.add(urls: urls, to: model) } }
+        }
+        .onAppear(perform: loadEditor)
+        .onChange(of: editor.text) { _, text in
+            guard text != loadedText else { return }
+            editor.fontContext = fontContext
+            let html = editor.html
+            pushedHTML = html
+            model.setBody(html: html, text: editor.plain)
+        }
+        .onChange(of: model.htmlBody) { _, html in
+            // The model changed the body itself (a new sender swaps the signature).
+            guard html != pushedHTML else { return }
+            load(html: html)
+        }
+        .onChange(of: model.sendState) { _, state in
+            switch state {
+            case .sent:
+                snapshots.remove(request.id)
+                Task {
+                    try? await Task.sleep(for: .seconds(1.2))
+                    dismiss()
+                }
+            case .scheduled:
+                snapshots.remove(request.id)
+            default:
+                break
+            }
+        }
+        .task(id: snapshotKey) {
+            guard let initialKey, snapshotKey != initialKey, model.sendState == .editing else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, let draft = model.makeDraft() else { return }
+            snapshots.save(draft, for: request.id)
+        }
+        .onDisappear {
+            let model = model
+            Task {
+                await model.autosaveIfNeeded()
+                model.close()
+            }
+        }
+        .accessibilityIdentifier("composer")
+    }
+
+    // MARK: Loading
+
+    private func loadEditor() {
+        editor.fontContext = fontContext
+        let html = model.htmlBody
+        if html.isEmpty, !model.textBody.isEmpty {
+            load(html: model.textBody.split(separator: "\n", omittingEmptySubsequences: false)
+                .map { "<div>\($0.isEmpty ? "<br>" : RichText.escape(String($0)))</div>" }.joined())
+        } else {
+            load(html: html)
+        }
+        initialKey = snapshotKey
+    }
+
+    private func load(html: String) {
+        editor.load(html: html)
+        loadedText = editor.text
+        pushedHTML = html
+    }
+
+    private var snapshotKey: String {
+        ([model.htmlBody, model.subject, model.selectedIdentityID?.encoded ?? ""] + (model.to + model.cc + model.bcc).map(\.id))
+            .joined(separator: "\u{1F}")
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            fromRow
+            RecipientFieldView(title: "To", field: .to, model: model, identifier: "composer.to")
+            if showsCopies || !model.cc.isEmpty || !model.bcc.isEmpty {
+                RecipientFieldView(title: "Cc", field: .cc, model: model, identifier: "composer.cc")
+                RecipientFieldView(title: "Bcc", field: .bcc, model: model, identifier: "composer.bcc")
+            }
+            HStack(spacing: 8) {
+                Text("Subject")
+                    .foregroundStyle(TMColor.secondaryLabel)
+                    .frame(width: 52, alignment: .trailing)
+                TextField("", text: $model.subject)
+                    .textFieldStyle(.plain)
+                    .accessibilityLabel("Subject")
+                    .accessibilityIdentifier("composer.subject")
+                if !(showsCopies || !model.cc.isEmpty || !model.bcc.isEmpty) {
+                    Button("Cc/Bcc") { showsCopies = true }
+                        .buttonStyle(.link)
+                        .controlSize(.small)
+                        .accessibilityIdentifier("composer.showCopies")
+                }
+            }
+        }
+        .font(.body)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private var fromRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("From")
+                .foregroundStyle(TMColor.secondaryLabel)
+                .frame(width: 52, alignment: .trailing)
+            if model.identities.isEmpty {
+                Text(verbatim: model.identityFailure?.message ?? String(localized: "No sender is available for this account."))
+                    .foregroundStyle(TMColor.danger)
+                    .accessibilityIdentifier("composer.noIdentity")
+            } else {
+                Picker("From", selection: Binding(
+                    get: { model.selectedIdentityID },
+                    set: { if let id = $0 { model.selectIdentity(id) } })
+                ) {
+                    ForEach(model.identities) { identity in
+                        Text(verbatim: identity.name.isEmpty ? identity.email : "\(identity.name) <\(identity.email)>")
+                            .tag(Optional(identity.id))
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityIdentifier("composer.from")
+            }
+            if model.sendsOnBehalf, let identity = model.selectedIdentity {
+                Label("Sent on behalf of \(identity.email)", systemImage: "person.badge.shield.checkmark")
+                    .font(.caption)
+                    .foregroundStyle(TMColor.secondaryLabel)
+                    .accessibilityIdentifier("composer.onBehalf")
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: Toolbar
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .status) { saveIndicator }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button("Attach", systemImage: "paperclip") { isImporting = true }
+                .help("Attach files")
+                .accessibilityIdentifier("composer.attach")
+            Button("Schedule", systemImage: "clock") { isScheduling = true }
+                .disabled(!model.canSend || !model.session.features.extras)
+                .help(scheduleHelp)
+                .popover(isPresented: $isScheduling) {
+                    ScheduleSendView(model: model) { isScheduling = false }
+                }
+                .accessibilityIdentifier("composer.schedule")
+            Button("Send", systemImage: "paperplane") { Task { await model.send() } }
+                .disabled(!model.canSend)
+                .help(sendHelp)
+                .accessibilityIdentifier("composer.send")
+        }
+    }
+
+    @ViewBuilder
+    private var saveIndicator: some View {
+        if let failure = model.saveFailure {
+            Label("Draft not saved", systemImage: "exclamationmark.triangle")
+                .font(.caption)
+                .foregroundStyle(TMColor.danger)
+                .help(failure.message)
+                .accessibilityIdentifier("composer.saveState")
+        } else if let saved = model.lastSavedAt {
+            Text("Draft saved \(saved.formatted(date: .omitted, time: .shortened))")
+                .font(.caption)
+                .foregroundStyle(TMColor.secondaryLabel)
+                .accessibilityIdentifier("composer.saveState")
+        }
+    }
+
+    private var sendHelp: String {
+        ComposerIssueText.explanation(for: model.issues) ?? String(localized: "Send the message (⌘↩)")
+    }
+
+    private var scheduleHelp: String {
+        if !model.session.features.extras { return String(localized: "Scheduled send needs a sign-in with the extras permission.") }
+        return ComposerIssueText.explanation(for: model.issues) ?? String(localized: "Send the message later")
+    }
+}
+
+/// Why a message cannot be sent yet, for the tooltip of the disabled Send button.
+enum ComposerIssueText {
+    static func explanation(for issues: [ComposerIssue]) -> String? {
+        guard let issue = issues.first else { return nil }
+        switch issue {
+        case .noIdentity: return String(localized: "Choose a sender that may send mail.")
+        case .noRecipient: return String(localized: "Add a recipient.")
+        case .invalidRecipient(let address): return String(localized: "“\(address)” is not a valid address.")
+        case .attachmentUploading(let name): return String(localized: "“\(name)” is still uploading.")
+        case .attachmentOverLimit(let name): return String(localized: "“\(name)” is too large. Remove it or send it as a Drive link.")
+        }
+    }
+}
+
+// MARK: - Formatting bar
+
+private struct FormattingBar: View {
+    @Bindable var editor: ComposerEditorState
+    @State private var isLinking = false
+    @State private var linkText = ""
+
+    var body: some View {
+        HStack(spacing: 2) {
+            toggle("Bold", "bold", isOn: editor.isBold, id: "bold") { editor.toggleBold() }
+            toggle("Italic", "italic", isOn: editor.isItalic, id: "italic") { editor.toggleItalic() }
+            toggle("Underline", "underline", isOn: editor.isUnderlined, id: "underline") { editor.toggleUnderline() }
+            toggle("Strikethrough", "strikethrough", isOn: editor.isStruckThrough, id: "strike") { editor.toggleStrikethrough() }
+            Divider().frame(height: 16).padding(.horizontal, 4)
+            toggle("Bulleted List", "list.bullet", isOn: false, id: "bullets") { editor.toggle(.bullet) }
+            toggle("Numbered List", "list.number", isOn: false, id: "numbers") { editor.toggle(.numbered) }
+            toggle("Quote", "text.quote", isOn: false, id: "quote") { editor.toggle(.quote) }
+            toggle("Link…", "link", isOn: editor.link != nil, id: "link") {
+                linkText = editor.link?.absoluteString ?? "https://"
+                isLinking = true
+            }
+            .popover(isPresented: $isLinking) { linkEditor }
+            Spacer()
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .onChange(of: editor.linkRequest) { _, requested in
+            guard requested else { return }
+            editor.linkRequest = false
+            linkText = editor.link?.absoluteString ?? "https://"
+            isLinking = true
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("composer.formatting")
+    }
+
+    private func toggle(_ title: LocalizedStringKey, _ symbol: String, isOn: Bool, id: String, action: @escaping () -> Void) -> some View {
+        Toggle(isOn: Binding(get: { isOn }, set: { _ in action() })) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+        }
+        .toggleStyle(.button)
+        .buttonStyle(.borderless)
+        .help(Text(title))
+        .accessibilityIdentifier("composer.format.\(id)")
+    }
+
+    private var linkEditor: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Link").font(.headline)
+            TextField("Address", text: $linkText)
+                .frame(width: 260)
+                .onSubmit(apply)
+                .accessibilityIdentifier("composer.linkField")
+            HStack {
+                if editor.link != nil {
+                    Button("Remove Link") {
+                        editor.setLink(nil)
+                        isLinking = false
+                    }
+                }
+                Spacer()
+                Button("Cancel") { isLinking = false }
+                    .keyboardShortcut(.cancelAction)
+                Button("Apply", action: apply)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(Self.url(from: linkText) == nil)
+            }
+        }
+        .padding(14)
+    }
+
+    private func apply() {
+        guard let url = Self.url(from: linkText) else { return }
+        editor.setLink(url)
+        isLinking = false
+    }
+
+    /// Only web and mail links go into a message.
+    static func url(from text: String) -> URL? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(),
+            ["http", "https", "mailto"].contains(scheme), url.host() != nil || scheme == "mailto"
+        else { return nil }
+        return url
+    }
+}
+
+// MARK: - Scheduled send
+
+private struct ScheduleSendView: View {
+    let model: ComposerModel
+    let done: () -> Void
+    @State private var date = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: Date.now.addingTimeInterval(86_400)) ?? Date.now.addingTimeInterval(86_400)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Send Later").font(.headline)
+            DatePicker("Send on", selection: $date, in: Date.now.addingTimeInterval(60)...)
+                .datePickerStyle(.field)
+                .accessibilityIdentifier("composer.scheduleDate")
+            HStack {
+                Spacer()
+                Button("Cancel", action: done)
+                    .keyboardShortcut(.cancelAction)
+                Button("Schedule") {
+                    Task {
+                        await model.schedule(at: date)
+                        done()
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("composer.scheduleConfirm")
+            }
+        }
+        .padding(14)
+        .frame(width: 300)
+    }
+}

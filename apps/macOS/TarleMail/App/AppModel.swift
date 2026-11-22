@@ -14,6 +14,8 @@ import TMNetworking
 final class AppModel {
     let environment: AppEnvironment
     let accounts: AccountsModel
+    /// The drafts of the open composer windows, restored after a restart.
+    let snapshots: ComposeSnapshotStore
     private(set) var didRestore = false
     /// Shows the onboarding as a sheet over the main window (the "Add Account" command and "Sign in again").
     var isAddingAccount = false
@@ -22,6 +24,8 @@ final class AppModel {
 
     init(configuration: AppEnvironmentConfiguration) {
         environment = AppEnvironment(configuration: configuration)
+        snapshots = ComposeSnapshotStore(directory: configuration.container.appending(path: "Compose", directoryHint: .isDirectory))
+        snapshots.prune()
         accounts = AccountsModel(
             environment: environment, deviceName: Host.current().localizedName ?? ProcessInfo.processInfo.hostName)
     }
