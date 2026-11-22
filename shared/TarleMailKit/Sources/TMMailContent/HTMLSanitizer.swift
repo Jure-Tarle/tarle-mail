@@ -15,6 +15,12 @@ public enum HTMLSanitizer {
 
     private static let maxPasses = 4
     private static let maxDepth = 200
+    /// SwiftSoup's tree builder is quadratic on unclosed nested formatting elements (`<font><div>` repeated: 2000
+    /// tags take 0.25 s, 20000 take 26 s), so the input is bounded before it is parsed; input over a limit is
+    /// shown as inert text.
+    static let maxInputBytes = 2 * 1024 * 1024
+    static let maxTagOpeners = 20_000
+    static let maxUnclosedElements = 2_000
 
     private static let allowedTags: Set<String> = [
         "a", "abbr", "address", "article", "aside", "b", "bdi", "bdo", "big", "blockquote", "br", "caption", "center",
@@ -58,6 +64,7 @@ public enum HTMLSanitizer {
     private static let dangerousAttributes: Set<String> = ["formaction", "srcdoc", "action", "ping", "xlink:href"]
 
     public static func sanitize(_ html: String) -> Output {
+        guard isWithinLimits(html) else { return inertText(html) }
         var current = html
         var blocked = false
         for pass in 0..<maxPasses {
@@ -69,7 +76,53 @@ public enum HTMLSanitizer {
             current = result.html
         }
         // Parsing failed or the markup never settled: show the source as inert text.
-        return Output(html: "<div>" + HTMLEscaping.escape(html) + "</div>", hasBlockedContent: true)
+        return inertText(html)
+    }
+
+    private static func inertText(_ html: String) -> Output {
+        Output(html: "<div>" + HTMLEscaping.escape(html) + "</div>", hasBlockedContent: true)
+    }
+
+    private static let voidTags: Set<String> = [
+        "br", "wbr", "hr", "img", "input", "meta", "link", "col", "base", "area", "embed", "param", "source", "track",
+    ]
+
+    /// Size, tag count and a running estimate of unclosed elements, read without parsing: `<tag` raises the
+    /// estimate, `</tag` lowers it, void tags such as `<br>` do not count (one per line in plain-text bodies).
+    private static func isWithinLimits(_ html: String) -> Bool {
+        let bytes = Array(html.utf8)
+        guard bytes.count <= maxInputBytes else { return false }
+        func isLetter(_ byte: UInt8) -> Bool { (byte | 0x20) >= 0x61 && (byte | 0x20) <= 0x7A }
+        var openers = 0
+        var unclosed = 0
+        var index = 0
+        while index + 1 < bytes.count {
+            guard bytes[index] == 0x3C else {
+                index += 1
+                continue
+            }
+            let isClosing = bytes[index + 1] == 0x2F
+            let start = index + (isClosing ? 2 : 1)
+            guard start < bytes.count, isLetter(bytes[start]) else {
+                index += 1
+                continue
+            }
+            var end = start
+            while end < bytes.count, end - start < 8, isLetter(bytes[end]) || (bytes[end] >= 0x30 && bytes[end] <= 0x39) {
+                end += 1
+            }
+            index = end
+            if isClosing {
+                unclosed = max(0, unclosed - 1)
+                continue
+            }
+            let name = String(decoding: bytes[start..<end].map { $0 | 0x20 }, as: UTF8.self)
+            if voidTags.contains(name) { continue }
+            openers += 1
+            unclosed += 1
+            if openers > maxTagOpeners || unclosed > maxUnclosedElements { return false }
+        }
+        return true
     }
 
     private struct Context {

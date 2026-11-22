@@ -39,6 +39,8 @@ public struct RenderedMail: Equatable, Sendable {
     public var hasRemoteContent: Bool { !remoteResources.isEmpty }
 }
 
+/// Sanitizing and parsing take time proportional to the mail size (bounded by the sanitizer's input limits, which
+/// fall back to escaped text), so call `render` off the main actor.
 public enum MailRenderer {
     public static func render(_ email: EmailDetail, options: RenderOptions = RenderOptions()) -> RenderedMail {
         render(BodySelector.select(from: email), options: options)
@@ -80,7 +82,7 @@ public enum MailRenderer {
             html: document(body: bodyHTML, policy: policy),
             remoteResources: outcome.resources,
             trackingPixelCount: outcome.trackingPixelCount,
-            hasBlockedContent: sanitized.hasBlockedContent || failed || outcome.rejectedProxyURL,
+            hasBlockedContent: sanitized.hasBlockedContent || failed || outcome.rejectedProxyURL || outcome.droppedResources,
             remoteContentLoaded: loaded && !outcome.resources.isEmpty,
             quoteBlockCount: quoteCount,
             contentSecurityPolicy: policy)
@@ -97,6 +99,7 @@ public enum MailRenderer {
         "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
             + "<meta http-equiv=\"Content-Security-Policy\" content=\"\(HTMLEscaping.escapeAttribute(policy))\">"
             + "<meta name=\"referrer\" content=\"no-referrer\">"
+            + "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">"
             + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
             + "</head><body>\(body)</body></html>"
     }

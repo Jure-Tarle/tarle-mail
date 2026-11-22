@@ -39,11 +39,15 @@ public struct RemoteResource: Hashable, Sendable {
 
 struct RemoteContentOutcome {
     var resources: [RemoteResource] = []
+    /// Resources beyond ``maxRecordedResources`` are still neutralized, but not listed.
+    var droppedResources = false
     var trackingPixelCount = 0
     /// A resource stayed blocked although loading was allowed (the proxy returned an unusable URL).
     var rejectedProxyURL = false
     /// URL schemes of resolved `cid:` images, needed for the CSP.
     var inlineSchemes = Set<String>()
+    var recorded = Set<RemoteResource>()
+    static let maxRecordedResources = 1000
 }
 
 /// Collects remote references and either neutralizes them or routes them through the proxy; resolves `cid:` images.
@@ -58,6 +62,7 @@ struct RemoteContentProcessor {
         "/pixel", "pixel.gif", "pixel.png", "/beacon", "tracking", "/track/", "/track?", "/trk/", "open.gif", "/wf/open", "/o.gif",
         "email-open", "emailopen",
     ]
+    private static let maxHiddenAncestors = 10
     private static let forbiddenLocalSchemes: Set<String> = ["http", "https", "javascript", "vbscript", "data"]
 
     func process(body: Element) throws -> RemoteContentOutcome {
@@ -169,9 +174,19 @@ struct RemoteContentProcessor {
         case let (nil, height?) where height <= 2: return true
         default: break
         }
-        if styleValue("display", in: style) == "none" || styleValue("visibility", in: style) == "hidden" { return true }
+        if isHidden(style) { return true }
+        var ancestor = image.parent()
+        for _ in 0..<maxHiddenAncestors {
+            guard let element = ancestor else { break }
+            if isHidden((try? element.attr("style")) ?? "") { return true }
+            ancestor = element.parent()
+        }
         let address = url.absoluteString.lowercased()
         return pixelHints.contains { address.contains($0) }
+    }
+
+    private static func isHidden(_ style: String) -> Bool {
+        styleValue("display", in: style) == "none" || styleValue("visibility", in: style) == "hidden"
     }
 
     /// Pixel size of `1`, `1px` or `1.0`; percentages and other units are unknown.
@@ -192,7 +207,13 @@ struct RemoteContentProcessor {
 
 extension RemoteContentOutcome {
     fileprivate mutating func record(_ resource: RemoteResource, countPixel: Bool) {
-        if !resources.contains(resource) { resources.append(resource) }
+        if recorded.insert(resource).inserted {
+            if resources.count < Self.maxRecordedResources {
+                resources.append(resource)
+            } else {
+                droppedResources = true
+            }
+        }
         if countPixel { trackingPixelCount += 1 }
     }
 }
