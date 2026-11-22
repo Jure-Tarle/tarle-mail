@@ -235,6 +235,44 @@ struct AppEnvironmentTests {
         for restored in fresh.sessions { await restored.stop() }
     }
 
+    @Test func restoreRemovesKeysWithoutARegistryEntry() async throws {
+        let s = setup()
+        s.http.json("GET", "/api/v1/me", profileJSON())
+        let session = try await s.environment.signIn(with: credential())
+        await session.stop()
+        // What a reinstall leaves behind: keys in the keychain, an empty registry or one without them.
+        let leftover = AccountID(rawValue: "old")
+        try s.credentials.save(credential(), for: leftover)
+        try s.credentials.save(credential(), for: AccountID(rawValue: "older"))
+
+        let fresh = AppEnvironment(configuration: s.environment.configuration)
+        await fresh.restore()
+
+        #expect(try s.credentials.load(for: leftover) == nil)
+        #expect(try s.credentials.load(for: AccountID(rawValue: "older")) == nil)
+        #expect(try s.credentials.allAccounts() == [session.id])
+        #expect(fresh.sessions.map(\.id) == [session.id])
+        #expect(fresh.restoreFailures.isEmpty)
+        for restored in fresh.sessions { await restored.stop() }
+    }
+
+    @Test func restoreKeepsEveryKeyWhenTheStoreCannotListItsItems() async throws {
+        struct Unlisted: CredentialStore {
+            let inner = InMemoryCredentialStore()
+            func save(_ credential: AccountCredential, for account: AccountID) throws { try inner.save(credential, for: account) }
+            func load(for account: AccountID) throws -> AccountCredential? { try inner.load(for: account) }
+            func delete(for account: AccountID) throws { try inner.delete(for: account) }
+        }
+        let store = Unlisted()
+        try store.save(credential(), for: AccountID(rawValue: "old"))
+        var configuration = setup().environment.configuration
+        configuration.credentials = store
+
+        await AppEnvironment(configuration: configuration).restore()
+
+        #expect(try store.load(for: AccountID(rawValue: "old")) != nil)
+    }
+
     @Test func accountDirectoryIsOneSafePathComponent() {
         let configuration = setup().environment.configuration
         let directory = configuration.directory(for: AccountID(rawValue: "../../evil/id"))

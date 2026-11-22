@@ -41,9 +41,6 @@ struct MessageFeed: Sendable {
 }
 
 extension EmailSummary {
-    var isUnread: Bool { !keywords.contains(.seen) }
-    var isFlagged: Bool { keywords.contains(.flagged) }
-
     /// A row of the server-side lists (snoozed, scheduled) as a summary. REST rows carry no JMAP mailbox id.
     init(listed message: ListedMessage) {
         var keywords: Set<Keyword> = []

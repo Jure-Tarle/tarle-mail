@@ -5,7 +5,7 @@ import TMSync
 
 extension MailboxRef {
     /// The Tarle Mail mailbox the reference belongs to.
-    var ownerMailboxId: String {
+    public var ownerMailboxId: String {
         switch self {
         case .account(let mailboxId), .role(let mailboxId, _), .folder(let mailboxId, _): mailboxId
         }

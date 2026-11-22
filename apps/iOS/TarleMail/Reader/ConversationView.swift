@@ -121,14 +121,14 @@ struct ConversationView: View {
                     run(.toggleRead)
                 } label: {
                     Label(
-                        model.opened?.keywords.contains(.seen) == true ? "Mark as Unread" : "Mark as Read",
+                        model.opened?.isUnread == false ? "Mark as Unread" : "Mark as Read",
                         systemImage: "envelope.badge")
                 }
                 Button {
                     run(.toggleFlag)
                 } label: {
                     Label(
-                        model.opened?.keywords.contains(.flagged) == true ? "Remove Flag" : "Flag", systemImage: "flag")
+                        model.opened?.isFlagged == true ? "Remove Flag" : "Flag", systemImage: "flag")
                 }
                 Button {
                     run(.markSpam)

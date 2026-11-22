@@ -90,7 +90,8 @@ public final class AccountsModel {
     public private(set) var isPasskeyOnly = false
     /// Seconds left of a rate limit; nil when nothing is waiting. Submitting is refused while it is set.
     public private(set) var retryCountdown: Int?
-    /// Set after ``remove(_:)``: what the user has to do on the server.
+    /// Set after ``remove(_:)``: what the user has to do on the server. It stays after the last account is gone, so
+    /// the onboarding that follows can show it, and clears when a new onboarding begins or is cancelled.
     public private(set) var lastSignOut: SignOutOutcome?
     public private(set) var removeFailure: LoadFailure?
 
@@ -105,7 +106,8 @@ public final class AccountsModel {
         }
     }
 
-    private let deviceName: String
+    /// The name the server lists the device under; read when a sign-in is submitted, so the user may change it.
+    public var deviceName: String
     private let sleep: @Sendable (Duration) async throws -> Void
     private var challengeToken: String?
     private var countdownTask: Task<Void, Never>?
@@ -301,5 +303,6 @@ public final class AccountsModel {
         isPasskeyOnly = false
         retryCountdown = nil
         challengeToken = nil
+        lastSignOut = nil
     }
 }

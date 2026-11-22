@@ -8,6 +8,14 @@ public protocol CredentialStore: Sendable {
     func load(for account: AccountID) throws -> AccountCredential?
     /// Deleting a missing item is not an error.
     func delete(for account: AccountID) throws
+    /// Every account that has a key in the store, in no particular order. For finding keys the app no longer knows
+    /// (a reinstall keeps the keychain).
+    func allAccounts() throws -> [AccountID]
+}
+
+extension CredentialStore {
+    /// A store that cannot list its items reports none, so nothing is cleaned up by mistake.
+    public func allAccounts() throws -> [AccountID] { [] }
 }
 
 /// For tests and previews.
@@ -26,5 +34,9 @@ public final class InMemoryCredentialStore: CredentialStore {
 
     public func delete(for account: AccountID) throws {
         items.withLock { _ = $0.removeValue(forKey: account) }
+    }
+
+    public func allAccounts() throws -> [AccountID] {
+        items.withLock { Array($0.keys) }
     }
 }

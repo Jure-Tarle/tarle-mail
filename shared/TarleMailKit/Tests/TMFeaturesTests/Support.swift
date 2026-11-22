@@ -236,6 +236,11 @@ final class FakeBackend: MailBackend, Sendable {
         var detailCalls = 0
         var uploads: [String] = []
         var filters: [EmailFilter] = []
+        var downloadData: [String: Data] = [:]
+        var downloadError: (any Error)?
+        var downloads: [String] = []
+        var folderError: (any Error)?
+        var folderCalls: [String] = []
     }
 
     private let state = Mutex(State())
@@ -243,6 +248,49 @@ final class FakeBackend: MailBackend, Sendable {
     var detailCalls: Int { state.withLock { $0.detailCalls } }
     var uploads: [String] { state.withLock { $0.uploads } }
     var filters: [EmailFilter] { state.withLock { $0.filters } }
+    /// Encoded blob ids, in the order they were downloaded.
+    var downloads: [String] { state.withLock { $0.downloads } }
+    /// `create <name> in <mailbox>`, `rename <id>=<name>,…` (sorted) and `delete <id>`.
+    var folderCalls: [String] { state.withLock { $0.folderCalls } }
+
+    func setDownload(_ blob: BlobRef, data: Data) { state.withLock { $0.downloadData[blob.encoded] = data } }
+    func setDownloadError(_ error: (any Error)?) { state.withLock { $0.downloadError = error } }
+    func setFolderError(_ error: (any Error)?) { state.withLock { $0.folderError = error } }
+
+    func downloadAttachment(blobId: BlobRef, name: String, type: String, to destination: URL) async throws {
+        let (data, error) = state.withLock { state -> (Data?, (any Error)?) in
+            state.downloads.append(blobId.encoded)
+            return (state.downloadData[blobId.encoded], state.downloadError)
+        }
+        if let error { throw error }
+        guard let data else { throw LoadFailure.notFound }
+        try data.write(to: destination)
+    }
+
+    func createFolder(name: String, in mailboxId: String) async throws -> String {
+        let error = state.withLock { state -> (any Error)? in
+            state.folderCalls.append("create \(name) in \(mailboxId)")
+            return state.folderError
+        }
+        if let error { throw error }
+        return "\(mailboxId)~f~new"
+    }
+
+    func renameFolders(_ names: [String: String]) async throws {
+        let error = state.withLock { state -> (any Error)? in
+            state.folderCalls.append("rename " + names.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ","))
+            return state.folderError
+        }
+        if let error { throw error }
+    }
+
+    func deleteFolder(id: String) async throws {
+        let error = state.withLock { state -> (any Error)? in
+            state.folderCalls.append("delete \(id)")
+            return state.folderError
+        }
+        if let error { throw error }
+    }
 
     func setDetail(_ detail: EmailDetail) { state.withLock { $0.details[detail.id] = detail } }
     func setDetailError(_ error: (any Error)?) { state.withLock { $0.detailError = error } }

@@ -178,16 +178,14 @@ final class ImageSchemeHandler: NSObject, WKURLSchemeHandler {
 
     func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
         let key = ObjectIdentifier(urlSchemeTask as AnyObject)
-        let server = reader.session.services.api.baseURL
-        guard let requested = urlSchemeTask.request.url, let proxied = ReaderHTML.proxyURL(forImageRequest: requested, server: server)
-        else {
+        guard let requested = urlSchemeTask.request.url else {
             urlSchemeTask.didFailWithError(URLError(.unsupportedURL))
             return
         }
         tasks[key] = Task {
             defer { tasks[key] = nil }
             do {
-                let (data, mimeType) = try await reader.loadProxiedImage(url: proxied)
+                let (data, mimeType) = try await reader.loadProxiedImage(url: requested)
                 guard !Task.isCancelled else { return }
                 urlSchemeTask.didReceive(
                     URLResponse(url: requested, mimeType: mimeType, expectedContentLength: data.count, textEncodingName: nil))

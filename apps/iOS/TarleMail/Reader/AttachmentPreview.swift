@@ -1,22 +1,19 @@
 import QuickLook
 import SwiftUI
 import TMFeatures
-import TMJMAP
 import TMModel
 
 /// Downloads an attachment into a protected temporary file for Quick Look and sharing.
 @MainActor
 enum AttachmentLoader {
     static func download(_ attachment: Attachment, session: AccountSession) async throws -> URL {
-        guard let client = (session.services.backend as? JMAPMailBackend)?.client else {
-            throw LoadFailure.failed(String(localized: "Attachments are not available for this account."))
-        }
         let directory = FileManager.default.temporaryDirectory.appending(path: "attachments-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
         let name = fileName(for: attachment)
         let destination = directory.appending(path: name)
-        try await client.download(blob: attachment.blobId, name: name, type: attachment.type, to: destination)
+        try await session.services.backend.downloadAttachment(
+            blobId: attachment.blobId, name: name, type: attachment.type, to: destination)
         return destination
     }
 

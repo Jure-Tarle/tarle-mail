@@ -4,15 +4,68 @@ import SwiftSoup
 /// The server proxy (B4 `GET /api/v1/remote-images`) that remote images are loaded through once the user allows
 /// them. Remote content is never loaded directly: without a proxy it stays blocked.
 public struct RemoteProxy: Sendable {
-    /// `scheme://host[:port]`, used for the CSP `img-src`.
+    /// `scheme://host[:port]` (or `scheme:` for an app scheme), used for the CSP `img-src`.
     public let origin: String
     let rewrite: @Sendable (URL) -> URL
+    /// Set for an app scheme proxy: the rewritten URLs must carry it.
+    private let appScheme: String?
+
+    /// Host of the URLs an app scheme proxy produces: `<scheme>://i/?url=<percent-encoded remote URL>`.
+    public static let appSchemeHost = "i"
 
     /// Fails unless `origin` is an http(s) URL with a plain host.
     public init?(origin: URL, rewrite: @escaping @Sendable (URL) -> URL) {
         guard let origin = Self.originString(of: origin) else { return nil }
         self.origin = origin
         self.rewrite = rewrite
+        appScheme = nil
+    }
+
+    /// A proxy behind an app-defined URL scheme, for web views that cannot send the account's key themselves: the
+    /// renderer writes `<scheme>://i/?url=<remote URL>` and the CSP allows `img-src <scheme>:`; the app answers those
+    /// requests (see ``remoteURL(inRequest:scheme:)``). Fails for a scheme that is malformed or one the web owns.
+    public init?(scheme: String) {
+        let scheme = scheme.lowercased()
+        guard let first = scheme.unicodeScalars.first, ("a"..."z").contains(first),
+            scheme.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) || ("0"..."9").contains($0) || "+-.".unicodeScalars.contains($0) }),
+            !Self.reservedSchemes.contains(scheme)
+        else { return nil }
+        origin = scheme + ":"
+        appScheme = scheme
+        rewrite = { remote in
+            var components = URLComponents()
+            components.scheme = scheme
+            components.host = Self.appSchemeHost
+            components.path = "/"
+            components.percentEncodedQuery = "url=" + Self.encode(remote.absoluteString)
+            return components.url ?? remote
+        }
+    }
+
+    /// The remote http(s) URL behind a `<scheme>://i/?url=…` request, or nil for anything else.
+    public static func remoteURL(inRequest request: URL, scheme: String) -> URL? {
+        guard request.scheme?.lowercased() == scheme.lowercased(), request.host()?.lowercased() == appSchemeHost,
+            let components = URLComponents(url: request, resolvingAgainstBaseURL: false),
+            let value = components.queryItems?.first(where: { $0.name == "url" })?.value
+        else { return nil }
+        return URLSafety.webURL(URLSafety.cleaned(value))
+    }
+
+    private static let reservedSchemes: Set<String> = [
+        "http", "https", "javascript", "vbscript", "data", "file", "blob", "about", "cid", "mailto", "tel", "ftp",
+    ]
+
+    /// Whether the URL the rewrite closure produced points back to this proxy.
+    func accepts(_ url: URL) -> Bool {
+        if let appScheme { return url.scheme?.lowercased() == appScheme && url.host()?.lowercased() == Self.appSchemeHost }
+        return Self.originString(of: url) == origin
+    }
+
+    /// Everything but unreserved characters, so `&`, `=`, `+` and `?` of the remote URL stay inside the value.
+    private static func encode(_ value: String) -> String {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
     }
 
     static func originString(of url: URL) -> String? {
@@ -150,7 +203,7 @@ struct RemoteContentProcessor {
     private func proxiedURL(for url: URL, outcome: inout RemoteContentOutcome) -> URL? {
         guard allowRemote, let proxy else { return nil }
         let proxied = proxy.rewrite(url)
-        guard RemoteProxy.originString(of: proxied) == proxy.origin else {
+        guard proxy.accepts(proxied) else {
             outcome.rejectedProxyURL = true
             return nil
         }

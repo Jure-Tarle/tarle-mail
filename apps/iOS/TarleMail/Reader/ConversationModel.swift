@@ -108,11 +108,11 @@ final class ConversationModel {
                 }
             case .toggleRead:
                 guard capabilities.canMarkRead else { throw LoadFailure.forbidden }
-                let unread = !email.keywords.contains(.seen)
+                let unread = email.isUnread
                 _ = try await outbox.setKeywords(emailId: email.id, add: unread ? [.seen] : [], remove: unread ? [] : [.seen])
             case .toggleFlag:
                 guard capabilities.canFlag else { throw LoadFailure.forbidden }
-                let flagged = email.keywords.contains(.flagged)
+                let flagged = email.isFlagged
                 _ = try await outbox.setKeywords(emailId: email.id, add: flagged ? [] : [.flagged], remove: flagged ? [.flagged] : [])
             }
         } catch {
@@ -130,14 +130,10 @@ final class ConversationModel {
 
     private func capabilities(of email: EmailSummary) async -> MailboxCapabilities? {
         guard let mailboxId = email.mailboxIds.sorted().first else { return nil }
-        let mailbox = try? await session.services.store.mailboxes().first { $0.id == mailboxId }
-        return MailboxCapabilities(rights: mailbox?.myRights, permission: session.services.permissions.permission(for: mailboxId))
+        return await session.services.capabilities(ofMailbox: mailboxId)
     }
 
     private static func owner(of mailboxId: String) -> String {
-        switch MailboxRef(encoded: mailboxId) {
-        case .account(let owner)?, .role(let owner, _)?, .folder(let owner, _)?: owner
-        case nil: mailboxId
-        }
+        MailboxRef(encoded: mailboxId)?.ownerMailboxId ?? mailboxId
     }
 }

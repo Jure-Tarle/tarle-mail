@@ -44,18 +44,18 @@ struct MailModelTests {
 
     @Test func openingAMessageWithRemoteImagesBlocksThemUntilAllowed() async throws {
         let (_, session) = try await signedInApp()
-        let reader = ReaderModel(session: session)
+        let reader = ReaderModel(session: session, imageScheme: ReaderModel.imageScheme)
         await reader.open(emailId: "m2")
         #expect(reader.state == .loaded)
         #expect(reader.remoteDecision == .blocked)
         #expect(reader.rendered?.remoteContentLoaded == false)
         let blocked = try #require(reader.rendered)
-        #expect(!ReaderHTML.prepare(blocked, server: session.services.api.baseURL).contains("tmimg://i/"))
+        #expect(!ReaderHTML.prepare(blocked).contains("tmimg://i/"))
 
         await reader.allowRemoteContentOnce()
         #expect(reader.remoteDecision == .allowedOnce)
         let allowed = try #require(reader.rendered)
-        let html = ReaderHTML.prepare(allowed, server: session.services.api.baseURL)
+        let html = ReaderHTML.prepare(allowed)
         #expect(html.contains("tmimg://i/?url="))
         #expect(!html.contains("https://mail.example.test/api/v1/remote-images"))
         // The policy lets the image scheme through and no longer names the server.
@@ -65,15 +65,19 @@ struct MailModelTests {
         #expect(!policyText.contains("mail.example.test"))
     }
 
-    @Test func imageSchemeRequestsMapBackToTheProxyAndNothingElse() {
-        let server = URL(string: "https://mail.example.test")!
-        let request = URL(string: "tmimg://i/?url=https%3A%2F%2Fimages.example.net%2Fa.png")!
-        #expect(
-            ReaderHTML.proxyURL(forImageRequest: request, server: server)?.absoluteString
-                == "https://mail.example.test/api/v1/remote-images?url=https%3A%2F%2Fimages.example.net%2Fa.png")
-        #expect(ReaderHTML.proxyURL(forImageRequest: URL(string: "https://evil.example/?url=x")!, server: server) == nil)
-        #expect(ReaderHTML.proxyURL(forImageRequest: URL(string: "tmimg://other/?url=x")!, server: server) == nil)
-        #expect(ReaderHTML.proxyURL(forImageRequest: URL(string: "tmimg://i/")!, server: server) == nil)
+    @Test func imageSchemeRequestsLoadThroughTheProxyAndNothingElse() async throws {
+        let (_, session) = try await signedInApp()
+        let reader = ReaderModel(session: session, imageScheme: ReaderModel.imageScheme)
+        let (data, mime) = try await reader.loadProxiedImage(
+            url: URL(string: "tmimg://i/?url=https%3A%2F%2Fimages.example.net%2Fhero.png")!)
+        #expect(mime == "image/png")
+        #expect(!data.isEmpty)
+        await #expect(throws: ReaderError.unsupportedImageURL) {
+            try await reader.loadProxiedImage(url: URL(string: "tmimg://other/?url=x")!)
+        }
+        await #expect(throws: ReaderError.unsupportedImageURL) {
+            try await reader.loadProxiedImage(url: URL(string: "tmimg://i/")!)
+        }
     }
 
     @Test func proxiedImagesCarryTheKeyOnlyToTheServer() async throws {

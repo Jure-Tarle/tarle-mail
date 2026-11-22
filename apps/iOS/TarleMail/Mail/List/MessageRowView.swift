@@ -8,8 +8,8 @@ struct MessageRowView: View {
     /// Sent and Drafts show who the message went to instead of who sent it.
     var showsRecipient = false
 
-    private var isUnread: Bool { !email.keywords.contains(.seen) }
-    private var isFlagged: Bool { email.keywords.contains(.flagged) }
+    private var isUnread: Bool { email.isUnread }
+    private var isFlagged: Bool { email.isFlagged }
     private var person: EmailAddress? { (showsRecipient ? email.to.first : email.from.first) }
     private var personName: String {
         let name = person?.name?.trimmingCharacters(in: .whitespaces) ?? ""
