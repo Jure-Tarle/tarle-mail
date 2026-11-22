@@ -1,4 +1,5 @@
-import { count, inArray, like, or } from "drizzle-orm";
+import { count, getTableColumns, inArray, like, or } from "drizzle-orm";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { getDb } from "@/db";
 import {
 	domains,
@@ -117,9 +118,21 @@ function chunk<T>(rows: T[], size: number): T[][] {
 	return Array.from({ length: Math.ceil(rows.length / size) }, (_, index) => rows.slice(index * size, (index + 1) * size));
 }
 
+/** D1 on workerd binds at most 100 variables per statement. */
+const D1_MAX_VARIABLES = 100;
+
+/** Multi-row insert that stays under the D1 variable limit; the column count is an upper bound of the variables per row. */
+async function insertRows<T extends SQLiteTable>(db: ReturnType<typeof getDb>, table: T, rows: T["$inferInsert"][]) {
+	const columns = Object.keys(getTableColumns(table)).length;
+	for (const part of chunk(rows, Math.max(1, Math.floor(D1_MAX_VARIABLES / columns)))) {
+		await db.insert(table).values(part).onConflictDoNothing();
+	}
+}
+
+/** A stream of zero bytes with a known length, which R2 on workerd requires (a plain ReadableStream is rejected there). */
 function zeroStream(bytes: number): ReadableStream<Uint8Array> {
 	let remaining = bytes;
-	return new ReadableStream({
+	const source = new ReadableStream<Uint8Array>({
 		pull(controller) {
 			if (remaining <= 0) return controller.close();
 			const size = Math.min(remaining, 1024 * 1024);
@@ -127,6 +140,11 @@ function zeroStream(bytes: number): ReadableStream<Uint8Array> {
 			remaining -= size;
 		},
 	});
+	const FixedLengthStreamCtor = (globalThis as { FixedLengthStream?: new (length: number) => TransformStream<Uint8Array, Uint8Array> }).FixedLengthStream;
+	if (!FixedLengthStreamCtor) return source;
+	const fixed = new FixedLengthStreamCtor(bytes);
+	void source.pipeTo(fixed.writable);
+	return fixed.readable;
 }
 
 /** Writes the large Drive file as two streamed multipart parts, so it never sits in memory. Skipped when it is already stored. */
@@ -238,7 +256,7 @@ export async function seedNativeFixtures(env: CloudflareEnv): Promise<NativeFixt
 		{ id: `${P}mbx-catchall`, userId: owner.id, domainId: routingDomain.id, localPart: "catchall", displayName: "Catch-all" },
 		{ id: `${P}mbx-sales`, userId: owner.id, domainId: routingDomain.id, localPart: "sales", displayName: "Sales" },
 	];
-	await db.insert(mailboxes).values(mailboxRows).onConflictDoNothing();
+	await insertRows(db, mailboxes, mailboxRows);
 	const addressOf = (id: string) => {
 		const row = mailboxRows.find((mailbox) => mailbox.id === id)!;
 		return `${row.localPart}@${row.domainId === mainDomain.id ? mainHost : routingHost}`;
@@ -262,14 +280,14 @@ export async function seedNativeFixtures(env: CloudflareEnv): Promise<NativeFixt
 		{ id: `${P}als-user-cross`, mailboxId: `${P}mbx-user`, domainId: routingDomain.id, localPart: "hello", host: routingHost },
 		{ id: `${P}als-shared`, mailboxId: `${P}mbx-shared-full_access`, domainId: mainDomain.id, localPart: "team", host: mainHost },
 	];
-	await db.insert(mailboxAliases).values(aliasRows.map(({ id, mailboxId, domainId, localPart }) => ({ id, mailboxId, domainId, localPart }))).onConflictDoNothing();
+	await insertRows(db, mailboxAliases, aliasRows.map(({ id, mailboxId, domainId, localPart }) => ({ id, mailboxId, domainId, localPart })));
 
 	// Folders of the bulk mailbox. The web app keeps folders flat, so the hierarchy is carried in the names.
 	const userMailboxId = `${P}mbx-user`;
 	const userAddress = addressOf(userMailboxId);
 	const folderNames = ["Projects", "Projects/Alpha", "Projects/Beta", "Receipts", "Receipts/2026", "Travel"];
 	const folderRows = folderNames.map((name, index) => ({ id: `${P}fld-${index + 1}`, userId: accountIds.user, mailboxId: userMailboxId, name, color: FOLDER_COLOR_VALUES[index % FOLDER_COLOR_VALUES.length] }));
-	await db.insert(folders).values(folderRows).onConflictDoNothing();
+	await insertRows(db, folders, folderRows);
 
 	// Messages
 	const bulk = buildBulkMessages({ now, userId: accountIds.user, mailboxId: userMailboxId, address: userAddress, folderIds: folderRows.map((folder) => folder.id) });
@@ -306,9 +324,7 @@ export async function seedNativeFixtures(env: CloudflareEnv): Promise<NativeFixt
 		read: true,
 	};
 	const sharedRows = sharedMailboxes.flatMap((shared) => buildSharedMessages({ now, ownerId: owner.id, key: shared.permission, mailboxId: shared.id, address: shared.address }));
-	for (const part of chunk([...bulk.rows, scheduledRow, ...templateRows, ...sharedRows], 20)) {
-		await db.insert(messages).values(part).onConflictDoNothing();
-	}
+	await insertRows(db, messages, [...bulk.rows, scheduledRow, ...templateRows, ...sharedRows]);
 	await db
 		.insert(outboundJobs)
 		.values({
@@ -320,9 +336,7 @@ export async function seedNativeFixtures(env: CloudflareEnv): Promise<NativeFixt
 			scheduledAt: new Date(now + 3 * 86_400_000),
 		})
 		.onConflictDoNothing();
-	for (const part of chunk(bulk.attachments.map((attachment) => attachment.row), 20)) {
-		await db.insert(messageAttachments).values(part).onConflictDoNothing();
-	}
+	await insertRows(db, messageAttachments, bulk.attachments.map((attachment) => attachment.row));
 	for (const attachment of bulk.attachments) {
 		await env.BUCKET.put(attachment.row.r2Key, attachment.content, { httpMetadata: { contentType: attachment.row.contentType } });
 	}
@@ -358,12 +372,12 @@ export async function seedNativeFixtures(env: CloudflareEnv): Promise<NativeFixt
 		driveItem("trashed", "trashed.txt", null, { size: readme.length, contentType: "text/plain", trashed: true }),
 		driveItem("big", "big-file.bin", "docs", { size: NATIVE_BIG_FILE_BYTES, contentType: "application/octet-stream" }),
 	];
-	await db.insert(driveItems).values(driveRows).onConflictDoNothing();
+	await insertRows(db, driveItems, driveRows);
 	const driveShareRows = [
 		{ id: `${P}dsh-view`, itemId: `${P}drv-shared-view`, userId: accountIds.user, role: "view" as const },
 		{ id: `${P}dsh-edit`, itemId: `${P}drv-shared-edit`, userId: accountIds.delegatedAdmin, role: "edit" as const },
 	];
-	await db.insert(driveShares).values(driveShareRows).onConflictDoNothing();
+	await insertRows(db, driveShares, driveShareRows);
 	for (const row of driveRows) {
 		if (row.kind !== "file" || row.id === `${P}drv-big`) continue;
 		const content = row.id === `${P}drv-report` ? fixtureAttachment("report.pdf") : new TextEncoder().encode(readme);
@@ -378,7 +392,7 @@ export async function seedNativeFixtures(env: CloudflareEnv): Promise<NativeFixt
 		{ id: `${P}rule-sales`, name: "Sales mail", matchField: "recipient", matchOperator: "starts_with", matchValue: "sales-", action: "store", mailboxId: `${P}mbx-sales`, priority: 10 },
 		{ id: `${P}rule-catchall`, name: "Catch-all", matchField: "recipient", matchOperator: "contains", matchValue: "*", action: "store", mailboxId: `${P}mbx-catchall`, priority: 0 },
 	].map((rule) => ({ ...rule, userId: owner.id, domainId: routingDomain.id, scope: "domain" as const, pattern: rule.matchValue }) as typeof routingRules.$inferInsert);
-	await db.insert(routingRules).values(ruleRows).onConflictDoNothing();
+	await insertRows(db, routingRules, ruleRows);
 
 	const counts = await countFixtures(env);
 	const accounts = Object.fromEntries(

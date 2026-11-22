@@ -188,6 +188,26 @@ test("running twice, and reset then seed, give the same end state", async (t) =>
 	assert.deepEqual(snapshot(), afterFirst);
 });
 
+test("no statement binds more variables than workerd D1 allows", async (t) => {
+	const { database, env } = await createFixture(t);
+	let widest = 0;
+	const prepare = database.prepare.bind(database);
+	env.DB = Object.assign(Object.create(database), {
+		prepare(query) {
+			const statement = prepare(query);
+			const bind = statement.bind.bind(statement);
+			statement.bind = (...values) => {
+				widest = Math.max(widest, values.length);
+				assert.ok(values.length <= 100, `${values.length} variables in: ${query.slice(0, 80)}`);
+				return bind(...values);
+			};
+			return statement;
+		},
+	});
+	await seedNativeFixtures(env);
+	assert.ok(widest > 0 && widest <= 100, `widest statement binds ${widest}`);
+});
+
 test("the bulk mailbox has 500 varied messages in nested folders", async (t) => {
 	const { env, sql } = await createFixture(t);
 	const result = await seedNativeFixtures(env);

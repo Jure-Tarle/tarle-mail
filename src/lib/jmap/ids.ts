@@ -52,6 +52,9 @@ export function decodeIdentityId(id: string): { mailboxId: string; address: stri
 	return { mailboxId: id.slice(0, index), address: id.slice(index + 1) };
 }
 
+/** Statuses the account-level Mailbox leaves out: composer templates and sends still waiting in the queue (scheduled or retrying). */
+export const ACCOUNT_EXCLUDED_STATUSES = ["template", "queued"];
+
 /** Status/folder predicate for each system role, as a plain description the query layer turns into SQL. */
 export function roleToStatus(role: SystemRole): string {
 	switch (role) {
