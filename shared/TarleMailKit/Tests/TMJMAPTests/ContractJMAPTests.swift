@@ -78,17 +78,12 @@ struct ContractJMAPTests {
         let total = try #require(query.total, "Email/query must report total when asked")
         let (_, emails) = try await client.queryAndGetEmails(filter: filter, limit: 50)
         let expected = try #require(Int(environment.value("TM_BULK_MESSAGE_COUNT")))
-        #expect(total >= expected)
+        #expect(total == expected)
         #expect(emails.count == 50)
         for email in emails { _ = try email.summary() }
 
         let root = try #require(try await client.call(MailboxGet(ids: .list([userMailbox]))).list.first)
         #expect(root.totalEmails == total)
-
-        // The root mailbox also lists the two templates and the scheduled send next to the 500 generated messages.
-        withKnownIssue("Email/query on the account mailbox counts templates and the scheduled send: total \(total), not \(expected)") {
-            #expect(total == expected)
-        }
     }
 
     @Test func queryingAllBulkMessagesPagesAcrossTheLimits() async throws {

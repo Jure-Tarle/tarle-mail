@@ -32,16 +32,10 @@ Die Geräteanmeldung erlaubt 10 Versuche pro Minute. Ein vollständiger Lauf bra
 
 ## Bekannte Abweichungen des Servers
 
-Zwei Fälle sind mit `withKnownIssue` festgehalten. Sie schlagen nicht fehl, melden aber, sobald der Server sich ändert und die Erwartung des Plans erfüllt wird (dann den Test anpassen):
+Ein Fall ist mit `withKnownIssue` festgehalten und bewusst so entschieden (plans/05, B13):
 
-- `POST /api/auth/device` antwortet für ein reines Passkey-Konto mit 401 „Invalid credentials“, nicht mit 403 und Hinweis auf das App-Passwort (`AuthError.passkeyOnly`, plans/01 M2.1). Den 403-Zweig gibt es nur für Konten mit Zweitfaktor-Pflicht ohne TOTP.
-- `Email/query` und `Mailbox/get` auf dem Konto-Postfach (`nfx-mbx-user`) zählen 503 statt der 500 erzeugten Nachrichten, weil die zwei Vorlagen und die geplante Sendung mitgezählt werden.
+- `POST /api/auth/device` antwortet für ein reines Passkey-Konto mit 401 „Invalid credentials“, nicht mit 403 und Passkey-Hinweis. Ein eigener Hinweis würde offenlegen, dass ein Konto existiert und nur Passkeys nutzt. Die Apps zeigen den App-Passwort-Hinweis deshalb bei jedem „Zugangsdaten falsch“.
 
 ## Voraussetzungen im Web-Repo
 
-`npm run dev` (Vite mit Cloudflare-Plugin, Miniflare) und die Seed-Route `src/lib/seed-native.ts` passen derzeit nicht zusammen:
-
-- Mehrzeilige `insert`s sind für D1 zu breit (Grenze 100 gebundene Variablen je Statement): `mailboxes` (11 Zeilen mit je 13 Variablen) und die `messages`-Pakete zu je 20 Zeilen scheitern mit „too many SQL variables“; `driveItems` und `messageAttachments` sind ähnlich breit und wurden nicht einzeln geprüft. Das Node-Runtime-Testumfeld (better-sqlite3) kennt die Grenze nicht.
-- `ensureBigFile` legt die 65-MiB-Datei als Stream ohne bekannte Länge an; Miniflare-R2 verlangt einen `FixedLengthStream` („Provided readable stream must have a known length“). Die Dokumentation nennt dafür den Node-Dev-Bucket.
-
-Bis das im Web-Repo behoben ist, lässt sich `/api/seed/native` unter `npm run dev` nicht ausführen; die Vertragstests wurden gegen eine Kopie mit kleineren Insert-Paketen und ohne die große Datei (`WEB_DIR=<Kopie>`) geprüft.
+Seit B13 (Web-Branch `native-api`, Commit `9565d6d`) seedet `/api/seed/native` auch unter `npm run dev`: Mehrzeilen-Inserts bleiben unter der D1-Grenze von 100 gebundenen Variablen, die große Testdatei wird mit fester Länge hochgeladen, und das Konto-Postfach zählt Vorlagen und eingeplante Sendungen nicht mehr mit (Gesamtzahl im Testpostfach genau 500).
