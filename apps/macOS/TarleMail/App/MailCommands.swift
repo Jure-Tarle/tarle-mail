@@ -1,17 +1,41 @@
 import SwiftUI
+import TMFeatures
 
 /// The menu bar of plans/01 section 2. What the app cannot do yet is in the menu and disabled, so the shortcuts are
 /// reserved and the menu does not change shape when the functions arrive.
 struct MailCommands: Commands {
     let app: AppModel
     @FocusedValue(MailWindowModel.self) private var window
+    @FocusedValue(ComposerModel.self) private var composer
+    @FocusedValue(ComposerEditorState.self) private var editor
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+
+    private var context: CommandContext {
+        CommandContext(openCompose: { openWindow(value: $0) }, openSettings: { openSettings() })
+    }
+
+    private func run(_ command: MailCommand) {
+        window?.run(command, in: context)
+    }
+
+    private func enabled(_ command: MailCommand) -> Bool {
+        window?.isEnabled(command) == true
+    }
+
+    private func perform(_ action: MailAction) {
+        window?.perform(action)
+    }
+
+    private func available(_ action: MailAction) -> Bool {
+        window?.availability(of: action).isEnabled == true
+    }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Message") {}
+            Button("New Message") { newMessage() }
                 .keyboardShortcut("n")
-                .disabled(true)
+                .disabled(!enabled(.newMessage) && composer == nil)
             Button("New Window") { openWindow(id: MainWindowID.main) }
                 .keyboardShortcut("n", modifiers: [.command, .option])
             Divider()
@@ -22,12 +46,12 @@ struct MailCommands: Commands {
 
         CommandGroup(after: .textEditing) {
             Divider()
-            Button("Find") {}
+            Button("Find") { run(.search("")) }
                 .keyboardShortcut("f", modifiers: [.command, .option])
-                .disabled(true)
-            Button("Command Palette…") {}
+                .disabled(window == nil)
+            Button("Command Palette…") { window?.isPaletteShown = true }
                 .keyboardShortcut("k")
-                .disabled(true)
+                .disabled(window == nil)
         }
 
         CommandGroup(after: .sidebar) {
@@ -52,42 +76,54 @@ struct MailCommands: Commands {
         }
 
         CommandMenu("Mailbox") {
-            Button("Get All New Mail") { window?.fetchAll() }
+            Button("Get All New Mail") { run(.fetchAll) }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
-                .disabled(window == nil)
-            Button("New Folder…") {}
-                .disabled(true)
+                .disabled(!enabled(.fetchAll))
+            Button("New Folder…") { window?.beginNewFolder() }
+                .disabled(window?.canCreateFolder != true)
         }
 
         CommandMenu("Message") {
-            Button("Reply") {}
+            Button("Reply") { run(.reply) }
                 .keyboardShortcut("r")
-                .disabled(true)
-            Button("Reply All") {}
+                .disabled(!enabled(.reply))
+            Button("Reply All") { run(.replyAll) }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
-                .disabled(true)
-            Button("Forward") {}
+                .disabled(!enabled(.replyAll))
+            Button("Forward") { run(.forward) }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
-                .disabled(true)
-            Button("Send") {}
-                .keyboardShortcut(.return)
-                .disabled(true)
+                .disabled(!enabled(.forward))
+            Button("Send") {
+                if let composer { Task { await composer.send() } }
+            }
+            .keyboardShortcut(.return, modifiers: .command)
+            .disabled(composer?.canSend != true)
             Divider()
-            Button("Archive") {}
+            Button("Archive") { perform(.archive) }
                 .keyboardShortcut("a", modifiers: [.command, .control])
-                .disabled(true)
-            Button("Delete") {}
-                .keyboardShortcut(.delete)
-                .disabled(true)
-            Button("Mark as Spam") {}
+                .disabled(!available(.archive))
+            Button("Delete") { perform(.delete) }
+                .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(!available(.delete))
+            Button("Mark as Spam") { perform(.markSpam) }
                 .keyboardShortcut("j", modifiers: [.command, .shift])
-                .disabled(true)
-            Button("Flag") {}
+                .disabled(!available(.markSpam))
+            Button("Not Spam") { perform(.notSpam) }
+                .disabled(!available(.notSpam))
+            Menu("Move to") {
+                ForEach(window?.moveTargets() ?? []) { entry in
+                    let id = SidebarRow.folderID(entry)
+                    Button(entry.title) { perform(.move(to: id)) }
+                        .disabled(!available(.move(to: id)))
+                }
+            }
+            .disabled((window?.moveTargets() ?? []).isEmpty)
+            Button((window?.flagAction()).map(Self.flagTitle) ?? "Flag") { run(.toggleFlag) }
                 .keyboardShortcut("l", modifiers: [.command, .shift])
-                .disabled(true)
-            Button("Mark as Read/Unread") {}
+                .disabled(!enabled(.toggleFlag))
+            Button((window?.readAction()).map(Self.readTitle) ?? "Mark as Read") { run(.toggleRead) }
                 .keyboardShortcut("u", modifiers: [.command, .shift])
-                .disabled(true)
+                .disabled(!enabled(.toggleRead))
             Button("Snooze…") {}
                 .disabled(true)
             Divider()
@@ -97,17 +133,43 @@ struct MailCommands: Commands {
         }
 
         CommandMenu("Format") {
-            Button("Bold") {}
+            Button("Bold") { editor?.toggleBold() }
                 .keyboardShortcut("b")
-                .disabled(true)
-            Button("Italic") {}
+                .disabled(editor == nil)
+            Button("Italic") { editor?.toggleItalic() }
                 .keyboardShortcut("i")
-                .disabled(true)
-            Button("List") {}
-                .disabled(true)
-            Button("Link…") {}
+                .disabled(editor == nil)
+            Button("Underline") { editor?.toggleUnderline() }
+                .keyboardShortcut("u")
+                .disabled(editor == nil)
+            Button("Strikethrough") { editor?.toggleStrikethrough() }
+                .disabled(editor == nil)
+            Divider()
+            Button("List") { editor?.toggle(.bullet) }
+                .disabled(editor == nil)
+            Button("Numbered List") { editor?.toggle(.numbered) }
+                .disabled(editor == nil)
+            Button("Quote") { editor?.toggle(.quote) }
+                .disabled(editor == nil)
+            Button("Link…") { editor?.linkRequest = true }
                 .keyboardShortcut("k", modifiers: [.command, .shift])
-                .disabled(true)
+                .disabled(editor == nil)
         }
+    }
+
+    private func newMessage() {
+        if enabled(.newMessage) {
+            run(.newMessage)
+        } else if let composer {
+            openWindow(value: ComposeRequest.new(accountID: composer.session.id.rawValue))
+        }
+    }
+
+    private static func flagTitle(_ action: MailAction) -> LocalizedStringKey {
+        ActionPresentation.title(of: action)
+    }
+
+    private static func readTitle(_ action: MailAction) -> LocalizedStringKey {
+        ActionPresentation.title(of: action)
     }
 }

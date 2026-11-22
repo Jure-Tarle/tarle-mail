@@ -15,6 +15,14 @@ struct TarleMailApp: App {
             MailCommands(app: model)
         }
 
+        WindowGroup("New Message", for: ComposeRequest.self) { $request in
+            if let request {
+                ComposerWindow(request: request)
+                    .environment(model)
+            }
+        }
+        .defaultSize(width: 680, height: 560)
+
         Settings {
             SettingsView()
                 .environment(model)

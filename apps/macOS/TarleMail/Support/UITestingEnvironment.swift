@@ -84,6 +84,8 @@ final class FakeServer: Sendable {
             return profile(for: request)
         case (.delete, "/api/auth/device"):
             return json(200, "{}")
+        case (.get, "/api/v1/contacts/search"):
+            return contactSearch(request)
         case (.get, "/api/v1/remote-images"):
             return HTTPResponse(status: 200, headers: ["Content-Type": "image/png"], body: Self.pixel)
         default:
@@ -136,6 +138,17 @@ final class FakeServer: Sendable {
                {"id":"mb4","address":"billing@example.test","displayName":"Billing","type":"shared","permission":"send_as","isPrimary":false},
                {"id":"mb5","address":"ops@example.test","displayName":"Operations","type":"shared","permission":"full_access","isPrimary":false}]}
             """)
+    }
+
+    /// The address book of the fake account, for the recipient suggestions of the composer.
+    private func contactSearch(_ request: HTTPRequest) -> HTTPResponse {
+        let query = URLComponents(url: request.url, resolvingAgainstBaseURL: false)?.queryItems?
+            .first { $0.name == "q" }?.value?.lowercased() ?? ""
+        let book = [("Grace Hopper", "grace@example.test"), ("Grant Gee", "grant@example.test"), ("Billing Desk", "billing@example.test")]
+        let found = book.filter { $0.0.lowercased().contains(query) || $0.1.hasPrefix(query) }.map {
+            #"{"id":"c-\#($0.1)","email":"\#($0.1)","displayName":"\#($0.0)","source":"inbound","blocked":false,"remoteContentAllowed":false,"hasAvatar":false}"#
+        }
+        return json(200, #"{"contacts":[\#(found.joined(separator: ","))]}"#)
     }
 
     /// A 1x1 PNG.
@@ -290,10 +303,14 @@ final class FakeMailService: MailService, Sendable {
     }
 
     func snapshot() async throws -> ServerSnapshot {
-        let identity = Identity(
-            id: IdentityID(mailboxId: "mb1", address: owner), name: "Ada", email: owner, textSignature: "", htmlSignature: "")
+        let identities = [
+            Identity(id: IdentityID(mailboxId: "mb1", address: owner), name: "Ada", email: owner, textSignature: "Ada\nTarle Mail", htmlSignature: ""),
+            Identity(id: IdentityID(mailboxId: "mb2", address: "support@example.test"), name: "Support", email: "support@example.test"),
+            Identity(id: IdentityID(mailboxId: "mb3", address: "sales@example.test"), name: "Sales", email: "sales@example.test"),
+            Identity(id: IdentityID(mailboxId: "mb4", address: "billing@example.test"), name: "Billing", email: "billing@example.test"),
+        ]
         return state.withLock {
-            ServerSnapshot(mailboxes: $0.mailboxes, mailboxState: "m1", identities: [identity], emailState: "e1", threadState: "t1")
+            ServerSnapshot(mailboxes: $0.mailboxes, mailboxState: "m1", identities: identities, emailState: "e1", threadState: "t1")
         }
     }
 
@@ -346,12 +363,13 @@ final class FakeMailService: MailService, Sendable {
         return .done
     }
 
+    /// Drafts and submissions succeed; the fake server keeps neither, a send only has to leave the outbox.
     func createDraft(_ draft: EmailDraft, messageId: String, destroying: [String]) async throws -> CreateOutcome {
-        .rejected(SetRejection(type: "forbidden", description: "The fake server does not take drafts."))
+        .created(id: "draft-\(messageId.prefix(8))")
     }
 
     func submit(identityId: IdentityID, emailId: String) async throws -> CreateOutcome {
-        .rejected(SetRejection(type: "forbidden", description: "The fake server does not send mail."))
+        .created(id: "submission-\(emailId)")
     }
 
     func lookupSend(messageId: String, draftEmailId: String?) async throws -> SendLookup {
@@ -374,7 +392,7 @@ struct FakeBackend: MailBackend {
     func search(filter: EmailFilter, limit: Int) async throws -> [EmailSummary] { [] }
 
     func upload(_ data: Data, type: String, name: String) async throws -> BlobRef {
-        throw LoadFailure.forbidden
+        BlobRef(kind: .upload, id: "up-\(data.count)")
     }
 }
 #endif
