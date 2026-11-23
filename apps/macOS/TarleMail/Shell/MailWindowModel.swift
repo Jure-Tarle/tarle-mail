@@ -15,6 +15,7 @@ enum SidebarItem: Hashable {
     case mail(MailSelection)
     case drive(DriveView)
     case contacts
+    case admin(AdminArea)
 }
 
 /// What the search looks at: the open folder or every mailbox (plans/01 M4.3).
@@ -40,6 +41,9 @@ final class MailWindowModel {
     private(set) var drive: DriveWorkspace?
     /// The address book shown instead of the mail columns (plans/01 M6.6).
     private(set) var contacts: ContactsWorkspace?
+    /// The administration shown instead of the mail columns (plans/01 M9), and the area of it that is open.
+    private(set) var admin: AdminWorkspace?
+    private(set) var adminArea: AdminArea?
     /// The reminders that came due without a reply, for the section on top of All Inboxes (plans/01 M6.2).
     private(set) var followUps: DueFollowUpsModel?
     /// What the last Tarle Mail extra did (snooze, reminder, unsubscribe): a banner at the bottom, with an optional Undo.
@@ -68,21 +72,33 @@ final class MailWindowModel {
     @ObservationIgnored var undoManager: UndoManager?
     @ObservationIgnored private let recents: any RecentSearchStore
     @ObservationIgnored private let driveHub: DriveHub?
+    @ObservationIgnored private let adminHub: AdminHub?
 
     @ObservationIgnored private var listTask: Task<Void, Never>?
     @ObservationIgnored private var mailboxesTask: Task<Void, Never>?
     @ObservationIgnored var noticeTask: Task<Void, Never>?
 
-    init(environment: AppEnvironment, recents: any RecentSearchStore = InMemoryRecentSearchStore(), driveHub: DriveHub? = nil) {
+    init(
+        environment: AppEnvironment, recents: any RecentSearchStore = InMemoryRecentSearchStore(), driveHub: DriveHub? = nil,
+        adminHub: AdminHub? = nil
+    ) {
         self.environment = environment
         self.recents = recents
         self.driveHub = driveHub
+        self.adminHub = adminHub
     }
+
+    /// The mail columns are shown: no Drive place, no address book, no administration.
+    var showsMail: Bool { drivePlace == nil && contacts == nil && adminArea == nil }
+
+    /// The administration of the account of this window; its sidebar section decides whether the account sees it.
+    var adminWorkspace: AdminWorkspace? { session.flatMap { adminHub?.workspace(for: $0) } }
 
     /// The title of the selected folder, for the window title.
     var title: String {
         if let drivePlace { return String(localized: drivePlace.title) }
         if contacts != nil { return String(localized: "Contacts") }
+        if let adminArea { return adminArea.plainTitle }
         guard let selection, let mailboxes else { return String(localized: "Tarle Mail") }
         let entries = mailboxes.favorites + mailboxes.groups.flatMap { $0.roleFolders + $0.customFolders }
         return entries.first { $0.selection == selection }?.title ?? String(localized: "Tarle Mail")
@@ -109,6 +125,7 @@ final class MailWindowModel {
     var sidebarSelection: SidebarItem? {
         if let drivePlace { return .drive(drivePlace) }
         if contacts != nil { return .contacts }
+        if let adminArea { return .admin(adminArea) }
         return selection.map(SidebarItem.mail)
     }
 
@@ -119,13 +136,17 @@ final class MailWindowModel {
             showDrive(place)
         case .contacts?:
             showContacts()
+        case .admin(let area)?:
+            showAdmin(area)
         case .mail(let selection)?:
             leaveDrive()
             leaveContacts()
+            leaveAdmin()
             select(selection)
         case nil:
             leaveDrive()
             leaveContacts()
+            leaveAdmin()
             select(nil)
         }
     }
@@ -139,6 +160,7 @@ final class MailWindowModel {
     /// Shows a Drive place in the content column. Does nothing for an account without Drive.
     func showDrive(_ place: DriveView) {
         guard let session, session.features.drive, let driveHub else { return }
+        leaveAdmin()
         drivePlace = place
         if let drive, drive.session === session {
             drive.show(place)
@@ -158,6 +180,7 @@ final class MailWindowModel {
     func showContacts() {
         guard let session, session.features.contacts else { return }
         leaveDrive()
+        leaveAdmin()
         guard contacts == nil else { return }
         contacts = ContactsWorkspace(session: session)
     }
@@ -165,6 +188,22 @@ final class MailWindowModel {
     private func leaveContacts() {
         contacts?.stop()
         contacts = nil
+    }
+
+    /// Shows an area of the administration in the content column. The area decides what the account may see: an account
+    /// that is no admin gets the "no access" state, a locked administration asks for password and code.
+    func showAdmin(_ area: AdminArea) {
+        guard let session, let adminHub else { return }
+        leaveDrive()
+        leaveContacts()
+        admin = adminHub.workspace(for: session)
+        adminArea = area
+        admin?.open()
+    }
+
+    private func leaveAdmin() {
+        admin = nil
+        adminArea = nil
     }
 
     func select(_ selection: MailSelection?) {
@@ -192,6 +231,7 @@ final class MailWindowModel {
     private func detach() {
         leaveDrive()
         leaveContacts()
+        leaveAdmin()
         noticeTask?.cancel()
         followUps = nil
         notice = nil
@@ -220,7 +260,7 @@ final class MailWindowModel {
 
     /// The message the reader shows: the one selected row of the list, or the selected search result.
     var openEmailID: String? {
-        if drivePlace != nil || contacts != nil { return nil }
+        if !showsMail { return nil }
         if isSearching { return searchSelection }
         guard let list, list.selectedIDs.count == 1 else { return nil }
         return list.selectedIDs.first
@@ -261,7 +301,7 @@ final class MailWindowModel {
     // MARK: Actions (plans/01 M4.1)
 
     func availability(of action: MailAction, ids: Set<String>? = nil) -> ActionAvailability {
-        guard let list, !isSearching, drivePlace == nil, contacts == nil else {
+        guard let list, !isSearching, showsMail else {
             return .disabled(isSearching ? .notAvailableHere : .nothingSelected)
         }
         return list.availability(of: action, ids: ids)

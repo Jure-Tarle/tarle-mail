@@ -32,7 +32,7 @@ extension MailWindowModel {
         case .action(let action): availability(of: action).isEnabled
         case .toggleRead: availability(of: readAction()).isEnabled
         case .toggleFlag: availability(of: flagAction()).isEnabled
-        case .nextMessage, .previousMessage: list?.rows.isEmpty == false && !isSearching && drivePlace == nil && contacts == nil
+        case .nextMessage, .previousMessage: list?.rows.isEmpty == false && !isSearching && showsMail
         case .search, .openSettings: true
         case .toggleNotes: session?.features.extras == true && openEmailID != nil
         case .go, .fetchAll: session != nil

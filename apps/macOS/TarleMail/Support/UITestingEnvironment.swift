@@ -39,9 +39,20 @@ enum UITesting {
     /// With `-uiTestingDueFollowUp`, a reminder for the sent message `m5` is due, so All Inboxes shows its section.
     static var hasDueFollowUp: Bool { ProcessInfo.processInfo.arguments.contains("-uiTestingDueFollowUp") }
 
+    /// With `-uiTestingAdmin` the signed-in account is the primary administrator, with `-uiTestingDelegatedAdmin` an
+    /// admin with user and domain rights only (plans/01 M9).
+    static var adminVariant: FakeAdminVariant? {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-uiTestingAdmin") { return .primary }
+        return arguments.contains("-uiTestingDelegatedAdmin") ? .delegated : nil
+    }
+
     @MainActor
-    static func configuration(signedIn: Bool = startsSignedIn, dueFollowUp: Bool = hasDueFollowUp) -> AppEnvironmentConfiguration {
-        let server = FakeServer(dueFollowUp: dueFollowUp)
+    static func configuration(
+        signedIn: Bool = startsSignedIn, dueFollowUp: Bool = hasDueFollowUp, admin: FakeAdminVariant? = adminVariant,
+        server: FakeServer? = nil
+    ) -> AppEnvironmentConfiguration {
+        let server = server ?? FakeServer(dueFollowUp: dueFollowUp, admin: admin)
         let credentials = InMemoryCredentialStore()
         let registry = InMemoryAccountRegistry()
         if signedIn {
@@ -66,9 +77,12 @@ enum UITesting {
 final class FakeServer: Sendable {
     let drive = FakeDrive()
     let extras: FakeExtrasServer
+    /// Nil for an ordinary account: the administration routes then answer like the real server does to a plain user.
+    let admin: FakeAdminServer?
 
-    init(dueFollowUp: Bool = false) {
+    init(dueFollowUp: Bool = false, admin: FakeAdminVariant? = nil) {
         extras = FakeExtrasServer(dueFollowUp: dueFollowUp)
+        self.admin = admin.map(FakeAdminServer.init)
     }
 
     func credential(email: String, keyKind: KeyKind) -> AccountCredential {
@@ -86,6 +100,11 @@ final class FakeServer: Sendable {
         let host = request.url.host() ?? ""
         let path = request.url.path
         if path.hasPrefix("/api/v1/drive/") { return drive.respond(request) }
+        if path.hasPrefix("/api/v1/admin/") || path == "/api/v1/me/admin-session" || path == "/api/v1/me/step-up" {
+            let isDevice = request.credential?.bearerKey.hasPrefix("ep_fake_") == true
+            if let admin, let response = admin.handle(request, isDeviceKey: isDevice) { return response }
+            return json(403, #"{"error":"admin_required"}"#)
+        }
         if path != "/api/v1/contacts/search",
             let response = extras.handle(request, isDeviceKey: request.credential?.bearerKey.hasPrefix("ep_fake_") == true)
         {
@@ -151,11 +170,12 @@ final class FakeServer: Sendable {
         let isDevice = key.hasPrefix("ep_fake_")
         let email = isDevice ? String(key.dropFirst("ep_fake_".count)) : "passkey@example.test"
         let scopes = isDevice ? #""jmap","mail:extras","settings","contacts","drive""# : #""jmap""#
+        let rights = isDevice ? admin?.profileFields : nil
         return json(
             200,
             """
-            {"id":"u-\(email)","email":"\(email)","name":"Ada","role":"user","isPrimaryAdmin":false,"canManageUsers":false,
-             "canManageDomains":false,"driveEnabled":\(isDevice),"requireSecondFactor":false,"totpEnabled":false,"timeZone":null,
+            {"id":"u-\(email)","email":"\(email)","name":"Ada",\(rights ?? #""role":"user","isPrimaryAdmin":false,"canManageUsers":false,"canManageDomains":false,"totpEnabled":false"#),
+             "driveEnabled":\(isDevice),"requireSecondFactor":false,"timeZone":null,
              "scopes":[\(scopes)],"keyKind":"\(isDevice ? "device" : "legacy")",
              "attachmentPolicy":{"maxMb":25,"cloudThresholdBytes":3000000},
              "mailboxes":[
@@ -194,6 +214,9 @@ struct FakeServerHTTP: HTTPClient {
         case 403: throw HTTPError.forbidden(body: response.body)
         case 404: throw HTTPError.notFound(body: response.body)
         case 413: throw HTTPError.payloadTooLarge
+        case 429:
+            let retry = response.headers.first { $0.key.lowercased() == "retry-after" }.flatMap { Double($0.value) }
+            throw HTTPError.rateLimited(retryAfter: retry.map { .seconds($0) })
         case 400..<500: throw HTTPError.client(status: response.status, body: response.body)
         default: throw HTTPError.server(status: response.status, body: response.body)
         }
