@@ -12,6 +12,8 @@ struct RootView: View {
     @State private var router = AppRouter()
     @State private var isReady = false
     @State private var pendingCompose: ComposeRequest.Kind?
+    /// Tells `AppActivity` which scene a phase change belongs to; the app is in the foreground while one scene is.
+    @State private var sceneID = UUID()
     @SceneStorage("tm.router") private var storedRouter = ""
 
     var body: some View {
@@ -28,6 +30,9 @@ struct RootView: View {
                 }
             }
             .onOpenURL { open($0) }
+            .onChange(of: scenePhase, initial: true) {
+                Task { await container.activity.scenePhaseChanged(scene: sceneID, phase: scenePhase) }
+            }
             .onChange(of: scenePhase) {
                 lock.scenePhaseChanged(scenePhase)
                 // Items the Share Extension left while the app was in the background.
@@ -38,6 +43,13 @@ struct RootView: View {
                 if isEmpty { router.isSettingsPresented = false }
             }
             .onChange(of: router.snapshot(account: environment.activeAccountID)) { _, value in storedRouter = value }
+            .onChange(of: environment.sessions.map(\.id), initial: true) { container.activity.observe(environment.sessions) }
+            .onChange(of: container.notificationRoutes.link, initial: true) { _, link in
+                // A tap on a notification: the account may still be opening, `open` keeps the link until it is.
+                guard let link else { return }
+                container.notificationRoutes.link = nil
+                open(link)
+            }
             .task { await start() }
     }
 
@@ -59,6 +71,7 @@ struct RootView: View {
         router.applyPending(in: environment)
         router.discardPending()
         isReady = true
+        await container.pushRegistrar.syncAtLaunch()
         // Drafts the system ended with the app, and what the Share Extension left, open again (plans/02 I5.3, I5.5).
         if let session = environment.activeSession {
             if let kind = pendingCompose { composer.open(kind, in: session) }

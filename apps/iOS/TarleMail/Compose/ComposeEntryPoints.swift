@@ -49,7 +49,9 @@ struct ComposeWindowRoot: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(AppLock.self) private var lock
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isReady = false
+    @State private var sceneID = UUID()
 
     var body: some View {
         Group {
@@ -67,6 +69,9 @@ struct ComposeWindowRoot: View {
         }
         .overlay {
             if lock.isLocked { TMColor.background.ignoresSafeArea() }
+        }
+        .onChange(of: scenePhase, initial: true) {
+            Task { await container.activity.scenePhaseChanged(scene: sceneID, phase: scenePhase) }
         }
         .task {
             await container.start()

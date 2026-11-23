@@ -2,7 +2,8 @@ import SwiftUI
 
 @main
 struct TarleMailApp: App {
-    @State private var container = AppContainer()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var container = AppContainer.shared
 
     var body: some Scene {
         WindowGroup {
@@ -14,6 +15,12 @@ struct TarleMailApp: App {
                 .environment(container.preferences)
                 .environment(container.drive)
                 .environment(container.admin)
+                .environment(container.storagePreferences)
+                .environment(container.storage)
+                .environment(container.notificationPreferences)
+                .environment(container.pushRegistrar)
+                .environment(container.notificationPrompt)
+                .environment(container.notificationRoutes)
         }
         // The composer on the iPad: one window per message, opened with the request as its value (plans/02 I5.1).
         WindowGroup("New Message", id: "compose", for: ComposeRequest.self) { $request in

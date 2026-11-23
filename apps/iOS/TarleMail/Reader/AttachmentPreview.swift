@@ -6,7 +6,11 @@ import TMModel
 /// Downloads an attachment into a protected temporary file for Quick Look and sharing.
 @MainActor
 enum AttachmentLoader {
-    static func download(_ attachment: Attachment, session: AccountSession) async throws -> URL {
+    static func download(_ attachment: Attachment, session: AccountSession, cache: AttachmentCache = AttachmentCache()) async throws -> URL {
+        // Fetched ahead of time (plans/02 I7.1): opens without a connection.
+        if let cached = cache.cached(account: session.id, blob: attachment.blobId, name: fileName(for: attachment)) {
+            return cached
+        }
         let directory = FileManager.default.temporaryDirectory.appending(path: "attachments-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])

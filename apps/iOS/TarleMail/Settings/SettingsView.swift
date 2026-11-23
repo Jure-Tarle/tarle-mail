@@ -200,6 +200,38 @@ struct SettingsView: View {
             NavigationLink("Security") { SecuritySettingsView(session: session) }
                 .accessibilityIdentifier("settings-security")
         }
+        deviceSection(session)
+    }
+
+    /// What belongs to this device and works without any scope: notifications, the offline cache and the outbox.
+    @ViewBuilder
+    private func deviceSection(_ session: AccountSession) -> some View {
+        Section {
+            NavigationLink("Notifications") { NotificationSettingsView(session: session) }
+                .accessibilityIdentifier("settings-notifications")
+            NavigationLink("Storage") { StorageSettingsView(session: session) }
+                .accessibilityIdentifier("settings-storage")
+            NavigationLink("Outbox") { OutboxSettingsView(session: session) }
+                .accessibilityIdentifier("settings-outbox")
+        } header: {
+            Text("This Device")
+        }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uiTesting") {
+            Section {
+                Button("Go Offline (Test)") {
+                    UITestNetwork.setDown(true)
+                    Task { await session.refresh() }
+                }
+                .accessibilityIdentifier("ui-go-offline")
+                Button("Go Online (Test)") {
+                    UITestNetwork.setDown(false)
+                    Task { await session.refresh() }
+                }
+                .accessibilityIdentifier("ui-go-online")
+            }
+        }
+        #endif
     }
 
     // MARK: Lock

@@ -11,12 +11,14 @@ struct MainTabView: View {
     @Environment(ComposeCoordinator.self) private var composer
     @Environment(ToastCenter.self) private var toasts
     @Environment(DriveHub.self) private var drive
+    @Environment(NotificationPrompt.self) private var notificationPrompt
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var router = router
         @Bindable var composer = composer
+        @Bindable var notificationPrompt = notificationPrompt
         if let session = environment.activeSession {
             let features = session.features
             TabView(selection: $router.tab) {
@@ -50,6 +52,13 @@ struct MainTabView: View {
             .tabViewStyle(.sidebarAdaptable)
             .sheet(isPresented: $router.isSettingsPresented) {
                 SettingsView(accountsModel: accountsModel)
+            }
+            .sheet(isPresented: $notificationPrompt.isPresented) {
+                NotificationPromptView(prompt: notificationPrompt)
+            }
+            .onChange(of: router.selection) { _, selection in
+                // The first time an inbox opens, the app explains what notifications are for (plans/02 I7.3).
+                if selection?.isInbox == true { Task { await notificationPrompt.inboxOpened() } }
             }
             .sheet(item: $composer.presented) { session in
                 ComposerView(session: session) { composer.presented = nil }
