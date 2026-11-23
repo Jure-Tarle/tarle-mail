@@ -137,6 +137,7 @@ struct CommandPaletteView: View {
                                         .tag(command.id)
                                         .contentShape(Rectangle())
                                         .onTapGesture { run(command) }
+                                        .accessibilityAddTraits(.isButton)
                                 }
                             }
                         }

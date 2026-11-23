@@ -13,6 +13,7 @@ struct RecipientFieldView: View {
     let identifier: String
     @State private var text = ""
     @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var recipients: [Recipient] {
         switch field {
@@ -24,7 +25,9 @@ struct RecipientFieldView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // The title sits above the addresses at accessibility sizes; beside them it would leave no room for them.
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+            layout {
                 Text(title)
                     .font(TMTypography.body)
                     .foregroundStyle(TMColor.secondaryLabel)

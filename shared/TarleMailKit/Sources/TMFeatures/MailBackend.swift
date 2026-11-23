@@ -32,19 +32,19 @@ public protocol MailBackend: Sendable {
 /// Backends that do not offer a call (the UI test environments) answer with a failure instead of crashing.
 extension MailBackend {
     public func downloadAttachment(blobId: BlobRef, name: String, type: String, to destination: URL) async throws {
-        throw LoadFailure.failed("Attachments are not available for this account.")
+        throw LoadFailure.failed(String(localized: "Attachments are not available for this account."))
     }
 
     public func createFolder(name: String, in mailboxId: String) async throws -> String {
-        throw LoadFailure.failed("Folders cannot be managed for this account.")
+        throw LoadFailure.failed(String(localized: "Folders cannot be managed for this account."))
     }
 
     public func renameFolders(_ names: [String: String]) async throws {
-        throw LoadFailure.failed("Folders cannot be managed for this account.")
+        throw LoadFailure.failed(String(localized: "Folders cannot be managed for this account."))
     }
 
     public func deleteFolder(id: String) async throws {
-        throw LoadFailure.failed("Folders cannot be managed for this account.")
+        throw LoadFailure.failed(String(localized: "Folders cannot be managed for this account."))
     }
 }
 

@@ -245,8 +245,12 @@ struct MessageExtrasBar: View {
         _unsubscribe = State(initialValue: UnsubscribeModel(session: session, messageID: messageID))
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 8) {
+        // Side by side the two buttons break their labels letter by letter at accessibility sizes: stack them there.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             Button {
                 showsInfo = true
             } label: {

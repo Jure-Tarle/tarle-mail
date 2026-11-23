@@ -55,7 +55,10 @@ struct SyncStatusLine: View {
     var body: some View {
         Text(SyncStatusFormatter.text(for: session.syncStatus, pending: pending))
             .font(TMTypography.secondary)
-            .foregroundStyle(TMColor.secondaryLabel)
+            // Secondary text on the bar material fails the contrast audit.
+            .foregroundStyle(TMColor.primaryLabel)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
             .background(.bar)

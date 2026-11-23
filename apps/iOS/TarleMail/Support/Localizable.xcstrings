@@ -78,6 +78,17 @@
         }
       }
     },
+    "%@, not a valid address": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, keine gültige Adresse"
+          }
+        }
+      }
+    },
     "%lld": {
       "extractionState": "manual",
       "localizations": {
@@ -104,9 +115,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Konten"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Konto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Konten"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld account"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld accounts"
+                }
+              }
+            }
           }
         }
       }
@@ -126,9 +167,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Tage"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Tag"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Tage"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld days"
+                }
+              }
+            }
           }
         }
       }
@@ -159,9 +230,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Objekte"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Objekt"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Objekte"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items"
+                }
+              }
+            }
           }
         }
       }
@@ -192,9 +293,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Nachrichten"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachricht"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachrichten"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld message"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld messages"
+                }
+              }
+            }
           }
         }
       }
@@ -285,9 +416,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld weitere neue Nachrichten"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld weitere neue Nachricht"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld weitere neue Nachrichten"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld more new message"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld more new messages"
+                }
+              }
+            }
           }
         }
       }
@@ -329,9 +490,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld neue Nachrichten"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neue Nachricht"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neue Nachrichten"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new message"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new messages"
+                }
+              }
+            }
           }
         }
       }
@@ -446,6 +637,17 @@
         }
       }
     },
+    "---------- Forwarded message ----------": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "---------- Weitergeleitete Nachricht ----------"
+          }
+        }
+      }
+    },
     "A cap must be 0 or more.": {
       "extractionState": "manual",
       "localizations": {
@@ -486,6 +688,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ein Ordner kann nicht in sich selbst verschoben werden."
+          }
+        }
+      }
+    },
+    "A folder name cannot be empty or contain “/”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Ordnername darf nicht leer sein und keinen „/“ enthalten."
+          }
+        }
+      }
+    },
+    "A folder with this name already exists.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Ordner mit diesem Namen existiert bereits."
           }
         }
       }
@@ -1348,6 +1572,17 @@
         }
       }
     },
+    "Avatar of %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avatar von %@"
+          }
+        }
+      }
+    },
     "BIMI Logo": {
       "extractionState": "manual",
       "localizations": {
@@ -1579,6 +1814,17 @@
         }
       }
     },
+    "Cancelled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgebrochen."
+          }
+        }
+      }
+    },
     "Catch-all": {
       "extractionState": "manual",
       "localizations": {
@@ -1608,6 +1854,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cc"
+          }
+        }
+      }
+    },
+    "Cc/Bcc": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cc/Bcc"
+          }
+        }
+      }
+    },
+    "Cc: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cc: %@"
           }
         }
       }
@@ -2356,6 +2624,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Änderungsdatum"
+          }
+        }
+      }
+    },
+    "Date: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum: %@"
           }
         }
       }
@@ -3713,6 +3992,17 @@
         }
       }
     },
+    "Folders cannot be managed for this account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner können für dieses Konto nicht verwaltet werden."
+          }
+        }
+      }
+    },
     "Forget": {
       "extractionState": "manual",
       "localizations": {
@@ -3984,6 +4274,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zustand"
+          }
+        }
+      }
+    },
+    "Hide Cc/Bcc": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cc/Bcc ausblenden"
           }
         }
       }
@@ -5693,6 +5994,17 @@
         }
       }
     },
+    "No access": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Zugriff"
+          }
+        }
+      }
+    },
     "No account fits the search or the filter.": {
       "extractionState": "manual",
       "localizations": {
@@ -6419,6 +6731,17 @@
         }
       }
     },
+    "On %@, %@ wrote:": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Am %1$@ schrieb %2$@:"
+          }
+        }
+      }
+    },
     "On Wi-Fi Only": {
       "extractionState": "manual",
       "localizations": {
@@ -6558,6 +6881,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nur der Primär-Administrator kann den Systembereich öffnen."
+          }
+        }
+      }
+    },
+    "Only your own folders can be deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur eigene Ordner können gelöscht werden."
+          }
+        }
+      }
+    },
+    "Only your own folders can be renamed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur eigene Ordner können umbenannt werden."
           }
         }
       }
@@ -7354,6 +7699,17 @@
         }
       }
     },
+    "Refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisieren"
+          }
+        }
+      }
+    },
     "Reject the message": {
       "extractionState": "manual",
       "localizations": {
@@ -7592,6 +7948,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Umbenennen"
+          }
+        }
+      }
+    },
+    "Rename Folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner umbenennen"
           }
         }
       }
@@ -9092,6 +9459,17 @@
         }
       }
     },
+    "Something went wrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwas ist schiefgelaufen"
+          }
+        }
+      }
+    },
     "Sort By": {
       "extractionState": "manual",
       "localizations": {
@@ -9220,6 +9598,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Betreff"
+          }
+        }
+      }
+    },
+    "Subject: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Betreff: %@"
           }
         }
       }
@@ -9609,6 +9998,17 @@
         }
       }
     },
+    "The file changed on the server while it was downloaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei hat sich auf dem Server geändert, während sie geladen wurde."
+          }
+        }
+      }
+    },
     "The file could not be read as an SVG.": {
       "extractionState": "manual",
       "localizations": {
@@ -9631,6 +10031,17 @@
         }
       }
     },
+    "The file could not be saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei konnte nicht gesichert werden."
+          }
+        }
+      }
+    },
     "The file is no longer available on this device.": {
       "extractionState": "manual",
       "localizations": {
@@ -9638,6 +10049,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Datei ist auf diesem Gerät nicht mehr verfügbar."
+          }
+        }
+      }
+    },
+    "The folder cannot be used as a parent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Ordner kann nicht als übergeordneter Ordner verwendet werden."
+          }
+        }
+      }
+    },
+    "The folder is not available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Ordner ist nicht verfügbar."
           }
         }
       }
@@ -9836,6 +10269,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Das Sendelimit muss 0 oder mehr sein."
+          }
+        }
+      }
+    },
+    "The sender identity is not available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Absenderidentität ist nicht verfügbar."
           }
         }
       }
@@ -10269,6 +10713,17 @@
         }
       }
     },
+    "This attachment cannot be sent on a schedule.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Anhang kann nicht zeitversetzt gesendet werden."
+          }
+        }
+      }
+    },
     "This cannot be undone.": {
       "extractionState": "manual",
       "localizations": {
@@ -10438,9 +10893,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diese Nachricht enthält %lld Tracking-Pixel."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Diese Nachricht enthält %lld Tracking-Pixel."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Diese Nachricht enthält %lld Tracking-Pixel."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This message contains %lld tracking pixel."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This message contains %lld tracking pixels."
+                }
+              }
+            }
           }
         }
       }
@@ -10592,9 +11077,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zu viele Versuche. Versuche es in %lld Sekunden erneut."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zu viele Versuche. Versuche es in %lld Sekunde erneut."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zu viele Versuche. Versuche es in %lld Sekunden erneut."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Too many attempts. Try again in %lld second."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Too many attempts. Try again in %lld seconds."
+                }
+              }
+            }
           }
         }
       }
@@ -10702,9 +11217,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Versuche es in %lld Sekunden erneut."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Versuche es in %lld Sekunde erneut."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Versuche es in %lld Sekunden erneut."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Try again in %lld second."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Try again in %lld seconds."
+                }
+              }
+            }
           }
         }
       }
@@ -11627,6 +12172,17 @@
         }
       }
     },
+    "Your account has no access to this mailbox.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto hat keinen Zugriff auf dieses Postfach."
+          }
+        }
+      }
+    },
     "Your account has no access to this part of the administration.": {
       "extractionState": "manual",
       "localizations": {
@@ -11803,6 +12359,17 @@
         }
       }
     },
+    "https://": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://"
+          }
+        }
+      }
+    },
     "https://example.com/hook": {
       "extractionState": "manual",
       "localizations": {
@@ -11821,6 +12388,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "ist genau"
+          }
+        }
+      }
+    },
+    "mail.example.com": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mail.example.com"
           }
         }
       }

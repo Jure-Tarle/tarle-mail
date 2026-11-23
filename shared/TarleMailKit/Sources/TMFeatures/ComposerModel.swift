@@ -611,7 +611,7 @@ public final class ComposerModel {
         var scheduled: [ScheduledSend.Attachment] = []
         for attachment in attachments where !attachment.sendAsDriveLink {
             guard let data = attachmentData[attachment.id] else {
-                sendFailure = .failed("This attachment cannot be sent on a schedule.")
+                sendFailure = .failed(String(localized: "This attachment cannot be sent on a schedule."))
                 return
             }
             scheduled.append(.init(filename: attachment.name, type: attachment.type, contentBase64: data.base64EncodedString()))

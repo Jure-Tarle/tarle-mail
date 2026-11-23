@@ -392,8 +392,10 @@ struct DriveRowView: View {
     let showsOwner: Bool
     /// Nil outside the edit mode.
     let selection: Bool?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let lines = typeSize.isAccessibilitySize ? 3 : 1
         HStack(spacing: 12) {
             if let selection {
                 Image(systemName: selection ? "checkmark.circle.fill" : "circle")
@@ -404,18 +406,18 @@ struct DriveRowView: View {
             Image(systemName: row.entry.symbol)
                 .font(.title2)
                 .foregroundStyle(row.isFolder ? Color.accentColor : TMColor.secondaryLabel)
-                .frame(width: 32)
+                .frame(minWidth: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: row.entry.name)
                     .font(TMTypography.sender)
                     .foregroundStyle(row.isTrashed ? TMColor.secondaryLabel : TMColor.primaryLabel)
-                    .lineLimit(1)
+                    .lineLimit(lines)
                     .truncationMode(.middle)
                 Text(verbatim: row.detailText(showsOwner: showsOwner))
                     .font(TMTypography.secondary)
                     .foregroundStyle(TMColor.secondaryLabel)
-                    .lineLimit(1)
+                    .lineLimit(lines)
             }
             Spacer(minLength: 0)
             if let text = row.entry.sharingText {
@@ -442,11 +444,12 @@ struct DriveCellView: View {
     let row: DriveRow
     let selection: Bool?
     let isHighlighted: Bool
+    @ScaledMetric(relativeTo: .title) private var iconSize = 36
 
     var body: some View {
         VStack(spacing: 6) {
             Image(systemName: row.entry.symbol)
-                .font(.system(size: 36))
+                .font(.system(size: iconSize))
                 .foregroundStyle(row.isFolder ? Color.accentColor : TMColor.secondaryLabel)
                 .frame(maxWidth: .infinity, minHeight: 72)
                 .background(isHighlighted ? Color.accentColor.opacity(0.15) : TMColor.secondaryBackground, in: RoundedRectangle(cornerRadius: 12))
@@ -485,7 +488,8 @@ struct StorageIndicator: View {
             }
         }
         .font(TMTypography.secondary)
-        .foregroundStyle(TMColor.secondaryLabel)
+        // Secondary text on the bar material fails the contrast audit.
+        .foregroundStyle(TMColor.primaryLabel)
         .padding(.horizontal)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
