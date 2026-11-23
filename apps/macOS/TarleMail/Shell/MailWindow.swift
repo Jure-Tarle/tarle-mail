@@ -21,9 +21,11 @@ struct MailWindow: View {
 
     private let environment: AppEnvironment
 
-    init(environment: AppEnvironment, drive: DriveHub) {
+    init(environment: AppEnvironment, drive: DriveHub, admin: AdminHub) {
         self.environment = environment
-        _model = State(initialValue: MailWindowModel(environment: environment, recents: RecentSearches.makeStore(), driveHub: drive))
+        _model = State(
+            initialValue: MailWindowModel(
+                environment: environment, recents: RecentSearches.makeStore(), driveHub: drive, adminHub: admin))
     }
 
     private var context: CommandContext {
@@ -63,6 +65,8 @@ struct MailWindow: View {
                 case .mail(let selection)?: storedSelection = selection.storageKey
                 case .drive(let place)?: storedSelection = place.storageKey
                 case .contacts?: storedSelection = ContactsWorkspace.storageKey
+                // A locked administration is not worth coming back to: the next launch opens the mail.
+                case .admin?: break
                 case nil: storedSelection = ""
                 }
             }
@@ -84,6 +88,9 @@ struct MailWindow: View {
             } else if let contacts = model.contacts {
                 ContactsColumn(workspace: contacts, focus: $focus)
                     .navigationSplitViewColumnWidth(min: 420, ideal: 560, max: 900)
+            } else if let admin = model.admin, let area = model.adminArea {
+                AdminColumn(workspace: admin, area: area, focus: $focus)
+                    .navigationSplitViewColumnWidth(min: 460, ideal: 640, max: 1000)
             } else {
                 MessageListColumn(model: model, focus: $focus)
                     .navigationSplitViewColumnWidth(min: 280, ideal: 360, max: 520)
@@ -93,6 +100,8 @@ struct MailWindow: View {
                 DriveInspector(workspace: drive)
             } else if let contacts = model.contacts {
                 ContactDetailView(workspace: contacts)
+            } else if let admin = model.admin, let area = model.adminArea {
+                AdminDetail(workspace: admin, area: area)
             } else {
                 ReaderColumn(model: model, focus: $focus)
             }
@@ -106,7 +115,7 @@ struct MailWindow: View {
         return columns
             .searchable(text: searchText, isPresented: $model.isSearchPresented, placement: .toolbar, prompt: searchPrompt)
             .searchSuggestions {
-                if model.drive == nil, model.contacts == nil, let search = model.search {
+                if model.showsMail, let search = model.search {
                     ForEach(search.recentSearches, id: \.self) { recent in
                         Label(recent, systemImage: "clock.arrow.circlepath")
                             .searchCompletion(recent)
@@ -114,13 +123,13 @@ struct MailWindow: View {
                 }
             }
             .searchScopes($model.searchScope) {
-                if model.drive == nil, model.contacts == nil {
+                if model.showsMail {
                     Text("All Mailboxes").tag(SearchScopeChoice.allMailboxes)
                     Text("This Mailbox").tag(SearchScopeChoice.currentMailbox)
                 }
             }
             .onSubmit(of: .search) {
-                if model.drive == nil, model.contacts == nil, let search = model.search { Task { await search.submit() } }
+                if model.showsMail, let search = model.search { Task { await search.submit() } }
             }
             .onChange(of: model.search?.queryText) { _, _ in
                 if let search = model.search { Task { await search.queryChanged() } }
@@ -128,21 +137,47 @@ struct MailWindow: View {
     }
 
     private var searchPrompt: Text {
-        if model.drive != nil { Text("Search files") } else if model.contacts != nil { Text("Search contacts") } else { Text("Search mail") }
+        if model.drive != nil {
+            Text("Search files")
+        } else if model.contacts != nil {
+            Text("Search contacts")
+        } else if let area = model.adminArea {
+            area == .mailboxes ? Text("Search mailboxes") : Text("Search users")
+        } else {
+            Text("Search mail")
+        }
     }
 
     private var searchText: Binding<String> {
         Binding(
-            get: { model.drive?.searchText ?? model.contacts?.searchText ?? model.search?.queryText ?? "" },
+            get: {
+                if let admin = model.admin, let area = model.adminArea { return Self.adminSearch(admin, area) }
+                return model.drive?.searchText ?? model.contacts?.searchText ?? model.search?.queryText ?? ""
+            },
             set: { text in
                 if let drive = model.drive {
                     drive.updateSearch(text)
                 } else if let contacts = model.contacts {
                     contacts.updateSearch(text)
+                } else if let admin = model.admin, let area = model.adminArea {
+                    switch area {
+                    case .users: admin.users.query = text
+                    case .mailboxes: admin.mailboxes.query = text
+                    default: break
+                    }
                 } else {
                     model.search?.queryText = text
                 }
             })
+    }
+
+    /// Only the users and the mailboxes have a search; the other admin areas leave the field empty.
+    private static func adminSearch(_ admin: AdminWorkspace, _ area: AdminArea) -> String {
+        switch area {
+        case .users: admin.users.query
+        case .mailboxes: admin.mailboxes.query
+        default: ""
+        }
     }
 
     private var columnVisibility: Binding<NavigationSplitViewVisibility> {
@@ -158,7 +193,7 @@ struct MailToolbar: ToolbarContent {
     let context: CommandContext
 
     var body: some ToolbarContent {
-        if model.drive == nil, model.contacts == nil { mailItems }
+        if model.showsMail { mailItems }
         ToolbarItem(placement: .status) {
             SyncIndicator(session: model.session)
         }

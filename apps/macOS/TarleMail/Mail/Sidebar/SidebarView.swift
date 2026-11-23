@@ -44,6 +44,7 @@ private struct SidebarList: View {
             if let session = model.session {
                 if session.features.drive { DriveSection() }
                 AreasSection(features: session.features)
+                if let admin = model.adminWorkspace { AdminSidebarSection(workspace: admin, current: model.adminArea ?? .users) }
             }
         }
         .listStyle(.sidebar)
@@ -284,29 +285,22 @@ private struct AreasSection: View {
     let features: AccountFeatures
 
     var body: some View {
-        Section("Areas") {
-            if features.isMailOnly {
-                Text("Only mail is available with an app password.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .selectionDisabled()
-                    .accessibilityIdentifier("sidebar.mailOnlyNote")
-            } else {
-                if features.contacts {
+        // The administration has a section of its own, so an admin without contacts has nothing left under "Areas".
+        if features.isMailOnly || features.contacts {
+            Section("Areas") {
+                if features.isMailOnly {
+                    Text("Only mail is available with an app password.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .selectionDisabled()
+                        .accessibilityIdentifier("sidebar.mailOnlyNote")
+                } else {
                     Label("Contacts", systemImage: "person.2")
                         .tag(SidebarItem.contacts)
                         .accessibilityIdentifier("sidebar.contacts")
                 }
-                if features.admin { area("Administration", "gearshape.2") }
             }
         }
-    }
-
-    private func area(_ title: LocalizedStringKey, _ symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .selectionDisabled()
-            .disabled(true)
-            .help("Available in a later version.")
     }
 }
 

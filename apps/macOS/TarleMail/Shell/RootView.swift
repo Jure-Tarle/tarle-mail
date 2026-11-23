@@ -13,7 +13,7 @@ struct RootView: View {
             } else if app.environment.sessions.isEmpty {
                 OnboardingView(model: app.accounts, onDone: { app.accounts.beginAddAccount() })
             } else {
-                MailWindow(environment: app.environment, drive: app.drive)
+                MailWindow(environment: app.environment, drive: app.drive, admin: app.admin)
             }
         }
         .frame(minWidth: 760, minHeight: 480)

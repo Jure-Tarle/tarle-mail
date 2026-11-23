@@ -38,7 +38,7 @@ extension MailWindowModel {
 
     // MARK: Snooze
 
-    var isSnoozedList: Bool { selection == .snoozed && drivePlace == nil && contacts == nil && !isSearching }
+    var isSnoozedList: Bool { selection == .snoozed && showsMail && !isSearching }
 
     private var needsExtras: String {
         String(localized: "This needs a sign-in with the extras permission.")
@@ -46,7 +46,7 @@ extension MailWindowModel {
 
     func snoozeAvailability(ids: Set<String>? = nil) -> ExtraAvailability {
         guard session?.features.extras == true else { return .disabled(needsExtras) }
-        guard list != nil, !isSearching, drivePlace == nil, contacts == nil, !isSnoozedList else {
+        guard list != nil, !isSearching, showsMail, !isSnoozedList else {
             return .disabled(ActionPresentation.explanation(of: .notAvailableHere))
         }
         let rows = rows(of: ids)

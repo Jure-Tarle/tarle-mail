@@ -150,6 +150,16 @@ struct MailCommands: Commands {
                 .disabled(true)
         }
 
+        CommandMenu("Administration") {
+            Button("Unlock Administration…") { window?.showAdmin(window?.adminArea ?? .users) }
+                .disabled(window?.adminWorkspace?.gate != .locked)
+            Button("Lock Administration") {
+                if let admin = window?.adminWorkspace { Task { await admin.lock() } }
+            }
+            .keyboardShortcut("l", modifiers: [.command, .control])
+            .disabled(window?.adminWorkspace?.gate != .open)
+        }
+
         CommandMenu("Format") {
             Button("Bold") { editor?.toggleBold() }
                 .keyboardShortcut("b")

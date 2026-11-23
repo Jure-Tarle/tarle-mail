@@ -16,6 +16,8 @@ final class AppModel {
     let accounts: AccountsModel
     /// The upload queues and downloads of the accounts' Drive, shared by every window.
     let drive: DriveHub
+    /// The unlocked administration of the accounts, shared by every window.
+    let admin = AdminHub()
     /// The drafts of the open composer windows, restored after a restart.
     let snapshots: ComposeSnapshotStore
     private(set) var didRestore = false
