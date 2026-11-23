@@ -12,7 +12,7 @@ struct SettingsTests {
     // MARK: Tabs by scope
 
     @Test func anAppPasswordKeepsOnlyTheLocalTabs() {
-        let expected: [SettingsTab] = [.accounts, .general, .reading, .keyboard]
+        let expected: [SettingsTab] = [.accounts, .general, .notifications, .reading, .keyboard, .storage]
         #expect(SettingsTab.visible(for: .mailOnly) == expected)
         #expect(SettingsTab.visible(for: AccountFeatures(keyKind: .legacy, scopes: ["jmap", "settings", "mail:extras"])) == expected)
         #expect(SettingsTab.visible(for: nil) == expected)
@@ -25,7 +25,7 @@ struct SettingsTests {
 
     @Test func tabsFollowTheScopesOfTheKey() {
         let extrasOnly = SettingsTab.visible(for: AccountFeatures(keyKind: .device, scopes: ["jmap", "mail:extras"]))
-        #expect(extrasOnly == [.accounts, .general, .reading, .compose, .security, .keyboard])
+        #expect(extrasOnly == [.accounts, .general, .notifications, .reading, .compose, .security, .keyboard, .storage])
 
         let settingsOnly = SettingsTab.visible(for: AccountFeatures(keyKind: .device, scopes: ["jmap", "settings"]))
         #expect(settingsOnly.contains(.signatures))
@@ -36,7 +36,7 @@ struct SettingsTests {
         #expect(settingsOnly.contains(.devices))
 
         let mailOnlyDevice = SettingsTab.visible(for: AccountFeatures(keyKind: .device, scopes: ["jmap"]))
-        #expect(mailOnlyDevice == [.accounts, .general, .reading, .keyboard])
+        #expect(mailOnlyDevice == [.accounts, .general, .notifications, .reading, .keyboard, .storage])
     }
 
     @Test func theSignedInFakeAccountSeesTheServerTabs() async throws {

@@ -52,7 +52,7 @@ private struct SidebarList: View {
         .accessibilityIdentifier("sidebar")
         .overlay { stateOverlay }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SidebarFooter(model: model, mailboxes: mailboxes)
+            SidebarFooter(model: model)
         }
         .alert(promptTitle, isPresented: asksForName) {
             TextField("Folder name", text: $nameText)
@@ -307,7 +307,6 @@ private struct AreasSection: View {
 private struct SidebarFooter: View {
     @Environment(AppModel.self) private var app
     let model: MailWindowModel
-    let mailboxes: MailboxListModel
 
     var body: some View {
         @Bindable var environment = app.environment
@@ -323,14 +322,7 @@ private struct SidebarFooter: View {
                 .accessibilityIdentifier("sidebar.signInAgain")
             }
             HStack(spacing: 6) {
-                if mailboxes.syncStatus == .syncing {
-                    ProgressView().controlSize(.small)
-                }
-                Text(verbatim: mailboxes.statusText)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("sidebar.syncStatus")
+                SyncStatusView(session: model.session, outbox: model.outbox)
                 Spacer(minLength: 0)
                 if let outbox = model.outbox {
                     OutboxButton(model: outbox)

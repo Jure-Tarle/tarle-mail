@@ -11,7 +11,7 @@ final class SettingsUITests: TarleMailUITestCase {
     func testTheServerTabsAreThereForAFullDeviceKey() {
         launch(signedIn: true)
         openSettings()
-        for title in ["Accounts", "General", "Reading", "Compose", "Signatures", "Auto-Reply", "Rules", "Forwarding", "Spam & Trash", "Devices", "Security", "Keyboard"] {
+        for title in ["Accounts", "General", "Notifications", "Reading", "Compose", "Signatures", "Auto-Reply", "Rules", "Forwarding", "Spam & Trash", "Devices", "Security", "Keyboard", "Storage"] {
             XCTAssertTrue(app.buttons[title].waitForExistence(timeout: 5), "Missing tab \(title)")
         }
     }
@@ -23,6 +23,18 @@ final class SettingsUITests: TarleMailUITestCase {
         waitFor(element("settings.markRead"))
         waitFor(element("settings.previewLines"))
         waitFor(element("settings.timeZone"))
+    }
+
+    func testNotificationsAndStorageOfferTheirChoices() {
+        launch(signedIn: true)
+        openSettings()
+        app.buttons["Notifications"].click()
+        waitFor(element("settings.notifications.preview"))
+        waitFor(element("settings.notifications.badge"))
+        app.buttons["Storage"].click()
+        waitFor(element("settings.storage.days"))
+        waitFor(element("settings.storage.count"))
+        waitFor(element("settings.storage.delete"))
     }
 
     func testReadingShowsTheRemoteContentModeAndTheRememberedSenders() {
