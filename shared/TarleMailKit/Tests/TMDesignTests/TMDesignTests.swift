@@ -102,3 +102,13 @@ import AppKit
     #expect(renders(AvatarView(name: nil, email: "a@x.de", imageData: Data([0, 1, 2]))))
 }
 #endif
+
+@Test func secondaryLabelMeetsAAOnSystemBackgrounds() {
+    // Light: white, grouped and macOS window backgrounds. Dark: black, grouped, elevated and macOS window.
+    for background in [0xFFFFFF, 0xF2F2F7, 0xEEF3FB, 0xECECEC, 0xE5E5EA] as [UInt32] {
+        #expect(TMContrast.ratio(TMPalette.secondaryLabelLight, TMRGB(hex: background)) >= TMContrast.minimumTextRatio)
+    }
+    for background in [0x000000, 0x1C1C1E, 0x202124, 0x2C2C2E, 0x323232, 0x3A3A3C] as [UInt32] {
+        #expect(TMContrast.ratio(TMPalette.secondaryLabelDark, TMRGB(hex: background)) >= TMContrast.minimumTextRatio)
+    }
+}

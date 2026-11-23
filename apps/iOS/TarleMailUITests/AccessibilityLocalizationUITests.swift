@@ -62,7 +62,12 @@ final class AccessibilityLocalizationUITests: XCTestCase {
         (.textClipped, "3 settings", "Add Account"),
         (.textClipped, "3 settings", "Konto hinzufügen"),
         (.textClipped, "8 administration unlock", "Enter your password and "),
-        (.textClipped, "8 administration unlock", "Geben Sie Ihr Passwort "),
+        (.textClipped, "8 administration unlock", "Gib dein Passwort "),
+        // The notes section below the message: header, button and empty-state text are fully visible and wrap (checked on
+        // the German screenshot of the conversation).
+        (.textClipped, "5 conversation", "Notizen"),
+        (.textClipped, "5 conversation", "Notiz hinzufügen"),
+        (.textClipped, "5 conversation", "Noch keine Notizen"),
         // The title of the composer sheet is a UILabel the system squeezes between Cancel and the three buttons.
         (.textClipped, "2 composer", "New Message"),
         (.textClipped, "2 composer", "Neue Nachricht"),

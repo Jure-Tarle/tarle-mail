@@ -15,9 +15,13 @@ public enum TMPalette {
     public static let onAccentDark = TMRGB(hex: 0x202124)
     public static let backgroundLight = TMRGB(hex: 0xFFFFFF)
     public static let backgroundDark = TMRGB(hex: 0x202124)
+    /// Secondary text, darker than the system grey so it meets WCAG AA (4.5:1) on every system
+    /// background, grouped and elevated ones included. Google grey 700 light, grey 300 dark.
+    public static let secondaryLabelLight = TMRGB(hex: 0x5F6368)
+    public static let secondaryLabelDark = TMRGB(hex: 0xBDC1C6)
 }
 
-/// Semantic colors. System colors for backgrounds and labels; only the brand accent is custom.
+/// Semantic colors. System colors for backgrounds and the primary label; the accent and, on iOS, the secondary label are custom.
 public enum TMColor {
     /// Brand accent: `#0b57d0` light, `#8ab4f8` dark.
     public static let accent = Color(light: TMPalette.accentLight, dark: TMPalette.accentDark)
@@ -27,7 +31,9 @@ public enum TMColor {
     public static let background = platformBackground
     public static let secondaryBackground = platformSecondaryBackground
     public static let primaryLabel = Color.primary
-    public static let secondaryLabel = Color.secondary
+    /// iOS: a darker grey than the system's, which only nearly passes AA on grouped backgrounds.
+    /// macOS: the system secondary label, which adapts to selected (emphasized) table and list rows.
+    public static let secondaryLabel = platformSecondaryLabel
     public static let separator = platformSeparator
 
     public static let warning = Color.orange
@@ -37,10 +43,12 @@ public enum TMColor {
     private static let platformBackground = Color(uiColor: .systemBackground)
     private static let platformSecondaryBackground = Color(uiColor: .secondarySystemBackground)
     private static let platformSeparator = Color(uiColor: .separator)
+    private static let platformSecondaryLabel = Color(light: TMPalette.secondaryLabelLight, dark: TMPalette.secondaryLabelDark)
     #else
     private static let platformBackground = Color(nsColor: .windowBackgroundColor)
     private static let platformSecondaryBackground = Color(nsColor: .controlBackgroundColor)
     private static let platformSeparator = Color(nsColor: .separatorColor)
+    private static let platformSecondaryLabel = Color.secondary
     #endif
 }
 
