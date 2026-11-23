@@ -217,6 +217,9 @@ schemes:
       config: Debug
     test:
       config: Debug
+      # The tests compare English texts; the Mac's own language must not change them.
+      language: en
+      region: US
       targets:
         - TarleMailTests
   TarleMail-macOS-UITests:
