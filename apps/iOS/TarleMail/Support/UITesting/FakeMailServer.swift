@@ -19,6 +19,7 @@ final class FakeMailData: Sendable {
         var text: String?
         var html: String?
         var changedAt: Int
+        var attachments: [Attachment] = []
     }
 
     struct State {
@@ -31,6 +32,8 @@ final class FakeMailData: Sendable {
     }
 
     private let state = Mutex(State())
+    private let offline = Mutex(false)
+    private let connections = Mutex(0)
 
     init() {
         let now = Date()
@@ -84,6 +87,44 @@ final class FakeMailData: Sendable {
 
     static func role(_ owner: String, _ role: SystemRole) -> String { MailboxRef.role(mailboxId: owner, role: role).encoded }
     static func inbox(_ owner: String) -> String { role(owner, .inbox) }
+
+    /// Event-source connections that are open: the live updates of the sync engine.
+    var liveConnections: Int { connections.withLock { $0 } }
+
+    func connectionOpened() {
+        connections.withLock { $0 += 1 }
+    }
+
+    func connectionClosed() {
+        connections.withLock { $0 -= 1 }
+    }
+
+    func setOffline(_ value: Bool) {
+        offline.withLock { $0 = value }
+    }
+
+    /// Throws what a real client throws without a connection.
+    func checkOnline() throws {
+        if offline.withLock({ $0 }) { throw URLError(.notConnectedToInternet) }
+    }
+
+    /// Mail that arrives: an unread message in the inbox of `owner`.
+    @discardableResult
+    func deliver(
+        id: String, from: EmailAddress, subject: String, preview: String = "", owner: String = FakeMailData.personal,
+        attachments: [Attachment] = []
+    ) -> Bool {
+        state.withLock { state in
+            guard state.messages[id] == nil else { return false }
+            state.version += 1
+            let summary = EmailSummary(
+                id: id, threadId: "t-\(id)", mailboxIds: [Self.inbox(owner)], keywords: [], from: [from],
+                to: [EmailAddress(name: "Ada Lovelace", email: "ada@example.com")], subject: subject,
+                receivedAt: Date().addingTimeInterval(60), preview: preview, hasAttachment: !attachments.isEmpty)
+            state.messages[id] = Message(summary: summary, text: preview, html: nil, changedAt: state.version, attachments: attachments)
+            return true
+        }
+    }
 
     var version: Int { state.withLock { $0.version } }
     var stateToken: String { "s\(version)" }
@@ -217,12 +258,14 @@ struct FakeMailService: MailService {
     }
 
     func snapshot() async throws -> ServerSnapshot {
-        ServerSnapshot(
+        try data.checkOnline()
+        return ServerSnapshot(
             mailboxes: data.mailboxes(), mailboxState: data.stateToken, identities: data.identities, emailState: data.stateToken,
             threadState: data.stateToken)
     }
 
     func changes(_ request: ChangesRequest) async throws -> ChangesResponse {
+        try data.checkOnline()
         func result(_ since: String?, _ ids: ([String], [String], [String])) -> ChangeResult? {
             since.map {
                 .changes(
@@ -241,6 +284,7 @@ struct FakeMailService: MailService {
     }
 
     func fetch(_ request: FetchRequest) async throws -> FetchResponse {
+        try data.checkOnline()
         let mailboxes = data.mailboxes()
         let all = data.allMessages.map(\.summary)
         var response = FetchResponse()
@@ -262,6 +306,7 @@ struct FakeMailService: MailService {
     }
 
     func queryEmailIds(_ queries: [EmailListQuery]) async throws -> [[String]] {
+        try data.checkOnline()
         let all = data.allMessages.map(\.summary)
         return queries.map { query in
             let ids = all.filter { $0.mailboxIds.contains(query.mailboxId) }
@@ -273,6 +318,7 @@ struct FakeMailService: MailService {
     }
 
     func update(emailId: String, _ change: EmailChange) async throws -> SetOutcome {
+        try data.checkOnline()
         let found = data.mutate(emailId) { summary in
             switch change {
             case .keywords(let add, let remove): summary.keywords = summary.keywords.union(add).subtracting(remove)
@@ -283,25 +329,33 @@ struct FakeMailService: MailService {
     }
 
     func destroy(emailId: String) async throws -> SetOutcome {
-        data.destroy(emailId) ? .done : .rejected(SetRejection(type: "notFound"))
+        try data.checkOnline()
+        return data.destroy(emailId) ? .done : .rejected(SetRejection(type: "notFound"))
     }
 
     func createDraft(_ draft: EmailDraft, messageId: String, destroying: [String]) async throws -> CreateOutcome {
-        .created(id: data.createDraft(draft, messageId: messageId, destroying: destroying))
+        try data.checkOnline()
+        return .created(id: data.createDraft(draft, messageId: messageId, destroying: destroying))
     }
 
     func submit(identityId: IdentityID, emailId: String) async throws -> CreateOutcome {
-        data.submit(emailId) ? .created(id: "sub-\(emailId)") : .rejected(SetRejection(type: "tooManyRecipients", description: "The fake server refused this message."))
+        try data.checkOnline()
+        return data.submit(emailId) ? .created(id: "sub-\(emailId)") : .rejected(SetRejection(type: "tooManyRecipients", description: "The fake server refused this message."))
     }
 
     func lookupSend(messageId: String, draftEmailId: String?) async throws -> SendLookup {
-        SendLookup(
+        try data.checkOnline()
+        return SendLookup(
             draftExists: draftEmailId.map { data.message($0) != nil }, messages: data.messages(withMessageID: messageId),
             submittedEmailIds: [])
     }
 
     func stateChanges(onFatalError: @escaping @Sendable (JMAPError) -> Void) -> AsyncStream<Void> {
-        AsyncStream { _ in }
+        data.connectionOpened()
+        let data = data
+        return AsyncStream { continuation in
+            continuation.onTermination = { _ in data.connectionClosed() }
+        }
     }
 }
 
@@ -313,14 +367,26 @@ struct FakeMailBackend: MailBackend {
     }
 
     func detail(emailId: String) async throws -> EmailDetail {
+        try data.checkOnline()
         guard let message = data.message(emailId) else { throw LoadFailure.notFound }
-        return EmailDetail(summary: message.summary, textBody: message.text, htmlBody: message.html)
+        return EmailDetail(summary: message.summary, textBody: message.text, htmlBody: message.html, attachments: message.attachments)
     }
 
-    func search(filter: EmailFilter, limit: Int) async throws -> [EmailSummary] { [] }
+    func search(filter: EmailFilter, limit: Int) async throws -> [EmailSummary] {
+        try data.checkOnline()
+        return []
+    }
+
+    /// A file of the size the attachment claims.
+    func downloadAttachment(blobId: BlobRef, name: String, type: String, to destination: URL) async throws {
+        try data.checkOnline()
+        let size = data.allMessages.flatMap(\.attachments).first { $0.blobId == blobId }?.size ?? 0
+        try Data(repeating: 0x41, count: size).write(to: destination)
+    }
 
     func upload(_ data: Data, type: String, name: String) async throws -> BlobRef {
-        BlobRef(kind: .upload, id: UUID().uuidString)
+        try self.data.checkOnline()
+        return BlobRef(kind: .upload, id: UUID().uuidString)
     }
 }
 #endif

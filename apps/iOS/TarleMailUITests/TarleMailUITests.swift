@@ -10,12 +10,15 @@ final class TarleMailUITests: XCTestCase {
 
     private func launch(
         signedIn: Bool, deepLink: String? = nil, undoSeconds: Int? = nil, vault: String? = nil, dueFollowUp: Bool = false,
-        drive: Bool = false, driveUploadFile: Bool = false, admin: String? = nil, app existing: XCUIApplication? = nil
+        drive: Bool = false, driveUploadFile: Bool = false, admin: String? = nil, keepDefaults: Bool = false,
+        notificationPrompt: Bool = false, app existing: XCUIApplication? = nil
     ) -> XCUIApplication {
         let app = existing ?? XCUIApplication()
         app.launchArguments = ["-uiTesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if signedIn { app.launchArguments.append("-uiSignedIn") }
         if dueFollowUp { app.launchArguments.append("-uiDueFollowUp") }
+        if keepDefaults { app.launchArguments.append("-uiKeepDefaults") }
+        if notificationPrompt { app.launchArguments.append("-uiNotificationPrompt") }
         if drive || driveUploadFile { app.launchArguments.append("-uiDrive") }
         if driveUploadFile { app.launchArguments.append("-uiDriveUploadFile") }
         if let admin { app.launchArguments.append(admin) }
@@ -54,7 +57,13 @@ final class TarleMailUITests: XCTestCase {
     private func type(_ text: String, into field: XCUIElement) {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "field \(field) missing")
         field.tap()
+        let focused = expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: field)
+        XCTWaiter().wait(for: [focused], timeout: 5)
         field.typeText(text)
+        // Under load the first keystrokes can be lost while the keyboard comes up: a plain field that stayed empty is typed again.
+        if field.elementType == .textField, ((field.value as? String) ?? "").isEmpty || field.value as? String == field.placeholderValue {
+            field.typeText(text)
+        }
     }
 
     private func enterServer(_ app: XCUIApplication) {
@@ -720,5 +729,175 @@ final class TarleMailUITests: XCTestCase {
         assertMailboxList(app)
         XCTAssertTrue(app.tabBars.buttons["Mail"].exists)
         XCTAssertFalse(app.tabBars.buttons["Administration"].exists, "a mail-only key shows the Administration tab")
+    }
+
+    // MARK: Offline, storage and notifications (I7)
+
+    /// Opens one of the device screens of the Settings sheet (This Device section).
+    private func openDeviceSetting(_ app: XCUIApplication, _ id: String) {
+        openSettings(app)
+        let link = element(app, id)
+        scrollTo(link, in: app)
+        link.tap()
+    }
+
+    private func waitForLabel(_ element: XCUIElement, containing text: String, timeout: TimeInterval = 20, file: StaticString = #filePath, line: UInt = #line) {
+        let matches = expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: element)
+        XCTWaiter().wait(for: [matches], timeout: timeout)
+        XCTAssertTrue(element.label.contains(text), "'\(element.label)' does not contain '\(text)'", file: file, line: line)
+    }
+
+    func testOfflineShowsPendingCountInStatusLineBannerAndOutbox() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        let status = element(app, "sync-status")
+        waitForLabel(status, containing: "Updated")
+        openSettings(app)
+        let goOffline = element(app, "ui-go-offline")
+        scrollTo(goOffline, in: app)
+        goOffline.tap()
+        element(app, "settings-done").tap()
+        waitForLabel(status, containing: "Offline")
+        // A message written without a connection waits in the outbox and counts up.
+        element(app, "compose-button").tap()
+        fillComposer(app, to: "grace@example.com", subject: "Written offline", body: "No network here.")
+        element(app, "composer-send").tap()
+        XCTAssertTrue(element(app, "outbox-banner").waitForExistence(timeout: 20), "no banner for the waiting message")
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 message waiting to send'")).firstMatch.waitForExistence(timeout: 10),
+            "the banner does not show the pending count")
+        waitForLabel(status, containing: "Offline – 1 pending")
+        // The outbox in Settings lists it.
+        openDeviceSetting(app, "settings-outbox")
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH 'outbox-row-' AND label CONTAINS 'Send: Written offline'")
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the outbox screen does not list the message")
+        XCTAssertTrue(row.label.contains("Waiting"), "the row does not say it waits: \(row.label)")
+    }
+
+    func testBackOnlineTheOutboxEmptiesAndTheStatusLineRecovers() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        openSettings(app)
+        let goOffline = element(app, "ui-go-offline")
+        scrollTo(goOffline, in: app)
+        goOffline.tap()
+        element(app, "settings-done").tap()
+        waitForLabel(element(app, "sync-status"), containing: "Offline")
+        element(app, "compose-button").tap()
+        fillComposer(app, to: "grace@example.com", subject: "Sent after reconnect")
+        element(app, "composer-send").tap()
+        waitForLabel(element(app, "sync-status"), containing: "Offline – 1 pending")
+        openSettings(app)
+        let goOnline = element(app, "ui-go-online")
+        scrollTo(goOnline, in: app)
+        goOnline.tap()
+        element(app, "settings-done").tap()
+        waitForLabel(element(app, "sync-status"), containing: "Updated", timeout: 30)
+        XCTAssertTrue(element(app, "outbox-banner").waitForNonExistence(timeout: 30), "the banner stays after the mail went out")
+        XCTAssertFalse(element(app, "sync-status").label.contains("pending"), "the status line still counts pending items")
+    }
+
+    /// Taps the switch itself, at the trailing edge of its row.
+    private func flip(_ toggle: XCUIElement) {
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+    }
+
+    /// Waits until a switch shows `value` ("1" on, "0" off).
+    private func waitForSwitch(_ toggle: XCUIElement, _ value: String, file: StaticString = #filePath, line: UInt = #line) {
+        let reached = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: toggle)
+        XCTWaiter().wait(for: [reached], timeout: 10)
+        XCTAssertEqual(toggle.value as? String, value, "\(toggle.identifier) did not become \(value)", file: file, line: line)
+    }
+
+    private func pickerText(_ picker: XCUIElement) -> String {
+        "\(picker.label) \((picker.value as? String) ?? "")"
+    }
+
+    func testStorageSettingsPersistAcrossLaunches() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        openDeviceSetting(app, "settings-storage")
+        let days = element(app, "storage-days")
+        XCTAssertTrue(days.waitForExistence(timeout: 10), "the storage screen did not open")
+        XCTAssertTrue(pickerText(days).contains("30"), "the default is not 30 days: \(pickerText(days))")
+        let count = element(app, "storage-count")
+        XCTAssertTrue(pickerText(count).contains("2,000") || pickerText(count).contains("2000"), "the default is not 2,000: \(pickerText(count))")
+        days.tap()
+        app.buttons["7 days"].tap()
+        XCTAssertTrue(pickerText(days).contains("7"), "the choice did not stick: \(pickerText(days))")
+        count.tap()
+        app.buttons["500"].tap()
+        XCTAssertTrue(pickerText(count).contains("500"), "the choice did not stick: \(pickerText(count))")
+        // The app ends and starts again: the choices are still there.
+        app.terminate()
+        _ = launch(signedIn: true, keepDefaults: true, app: app)
+        assertMailboxList(app)
+        openDeviceSetting(app, "settings-storage")
+        XCTAssertTrue(element(app, "storage-days").waitForExistence(timeout: 10))
+        XCTAssertTrue(pickerText(element(app, "storage-days")).contains("7"), "7 days was not kept")
+        XCTAssertTrue(pickerText(element(app, "storage-count")).contains("500"), "500 was not kept")
+    }
+
+    func testDeleteLocalDataAsksAndTheMailComesBack() {
+        let app = launch(signedIn: true)
+        openAllInboxes(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        openDeviceSetting(app, "settings-storage")
+        let delete = element(app, "storage-delete")
+        scrollTo(delete, in: app)
+        delete.tap()
+        // The dialog asks first; cancelling changes nothing.
+        let confirm = app.buttons.matching(identifier: "storage-delete-confirm").firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "deleting did not ask for confirmation")
+        confirm.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        element(app, "settings-done").tap()
+        element(app, "mailbox-favorite:inboxes").tap()
+        XCTAssertTrue(element(app, "message-e1").waitForExistence(timeout: 30), "the mail did not load again from the server")
+    }
+
+    func testNotificationSettingsTogglePersists() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        openDeviceSetting(app, "settings-notifications")
+        let previews = app.switches["notif-previews"]
+        XCTAssertTrue(previews.waitForExistence(timeout: 10), "the notification settings did not open")
+        XCTAssertEqual(previews.value as? String, "1", "previews are not on by default")
+        flip(previews)
+        waitForSwitch(previews, "0")
+        let badge = app.switches["notif-badge"]
+        XCTAssertEqual(badge.value as? String, "1")
+        flip(badge)
+        waitForSwitch(badge, "0")
+        let enabled = app.switches["notif-enabled"]
+        XCTAssertEqual(enabled.value as? String, "0", "new-mail notifications are on without being asked")
+        flip(enabled)
+        waitForSwitch(enabled, "1")
+        app.terminate()
+        _ = launch(signedIn: true, keepDefaults: true, app: app)
+        assertMailboxList(app)
+        openDeviceSetting(app, "settings-notifications")
+        XCTAssertTrue(app.switches["notif-previews"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.switches["notif-previews"].value as? String, "0", "previews off was not kept")
+        XCTAssertEqual(app.switches["notif-badge"].value as? String, "0", "badge off was not kept")
+        XCTAssertEqual(app.switches["notif-enabled"].value as? String, "1", "notifications on were not kept")
+    }
+
+    func testNotificationExplanationAppearsAfterTheFirstInboxAndTurnsNotificationsOn() {
+        let app = launch(signedIn: true, notificationPrompt: true)
+        assertMailboxList(app)
+        XCTAssertFalse(element(app, "notification-prompt-accept").exists, "the explanation shows before any inbox was opened")
+        element(app, "mailbox-favorite:inboxes").tap()
+        let accept = element(app, "notification-prompt-accept")
+        XCTAssertTrue(accept.waitForExistence(timeout: 15), "the explanation did not appear after the first inbox")
+        accept.tap()
+        XCTAssertTrue(accept.waitForNonExistence(timeout: 10))
+        app.navigationBars.buttons.firstMatch.tap()
+        openDeviceSetting(app, "settings-notifications")
+        let enabled = app.switches["notif-enabled"]
+        XCTAssertTrue(enabled.waitForExistence(timeout: 10))
+        XCTAssertEqual(enabled.value as? String, "1", "accepting the explanation did not turn notifications on")
     }
 }

@@ -52,9 +52,11 @@ enum UITestFixtures {
     }
 
     /// `dueFollowUp` starts the account with a reminder that came due (`-uiDueFollowUp`).
-    static func configuration(dueFollowUp: Bool = false, admin: FakeAdminVariant? = adminVariant) -> AppEnvironmentConfiguration {
+    static func configuration(
+        dueFollowUp: Bool = false, admin: FakeAdminVariant? = adminVariant, mail: FakeMailData = FakeMailData()
+    ) -> AppEnvironmentConfiguration {
         let container = FileManager.default.temporaryDirectory.appending(path: "tm-uitest-\(UUID().uuidString)", directoryHint: .isDirectory)
-        let mail = FakeMailData()
+        UITestNetwork.use(mail)
         let http = FakeHTTPClient(
             extras: FakeExtrasServer(mail: mail, dueFollowUp: dueFollowUp), admin: admin.map(FakeAdminServer.init))
         return AppEnvironmentConfiguration(

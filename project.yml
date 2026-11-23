@@ -88,6 +88,7 @@ targets:
           - "Info.plist"
           - "*.entitlements"
       - path: apps/iOS/Shared
+      - path: apps/iOS/PushShared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios
@@ -132,6 +133,33 @@ targets:
       - package: TarleMailKit
         product: TMDesign
       - target: TarleMail-iOS-ShareExtension
+      - target: TarleMail-iOS-NotificationService
+  TarleMail-iOS-NotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: apps/iOS/NotificationService
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: apps/iOS/PushShared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios.notification
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
+        PRODUCT_NAME: TarleMailNotificationService
+        INFOPLIST_FILE: apps/iOS/NotificationService/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tarle Mail
+        CODE_SIGN_ENTITLEMENTS: apps/iOS/NotificationService/NotificationService.entitlements
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - package: TarleMailKit
+        product: TMPush
   TarleMail-iOS-ShareExtension:
     type: app-extension
     platform: iOS
@@ -155,6 +183,19 @@ targets:
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         TARGETED_DEVICE_FAMILY: "1,2"
         APPLICATION_EXTENSION_API_ONLY: YES
+  TarleMail-iOS-Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: apps/iOS/TarleMailTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/TarleMail.app/TarleMail
+        BUNDLE_LOADER: $(TEST_HOST)
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: TarleMail-iOS
   TarleMail-iOS-UITests:
     type: bundle.ui-testing
     platform: iOS
@@ -194,5 +235,9 @@ schemes:
       config: Debug
     test:
       config: Debug
+      # The tests compare English texts; the simulator's own language must not change them.
+      language: en
+      region: US
       targets:
+        - TarleMail-iOS-Tests
         - TarleMail-iOS-UITests

@@ -4,6 +4,7 @@ import TMFeatures
 import TMNetworking
 import TMPush
 import UIKit
+import UserNotifications
 
 /// What the process was started with. The UI tests pass `-uiTesting` (fake server, fresh container),
 /// `-uiSignedIn` (skip the onboarding) and `-uiDeepLink <url>` (cold start through a deep link).
@@ -17,12 +18,18 @@ struct LaunchOptions {
     var vaultName: String?
     /// `-uiDueFollowUp`: the fake account starts with a reminder that came due.
     var hasDueFollowUp = false
+    /// `-uiKeepDefaults`: the settings of the previous launch stay, so a test can end the app and look at them again.
+    var keepsDefaults = false
+    /// `-uiNotificationPrompt`: the explanation before the notification dialog appears after the first inbox is opened.
+    var showsNotificationPrompt = false
 
     /// The test switches exist in debug builds only: a release build never swaps in the fake server.
     init(arguments: [String]) {
         #if DEBUG
         isUITesting = arguments.contains("-uiTesting")
         hasDueFollowUp = isUITesting && arguments.contains("-uiDueFollowUp")
+        keepsDefaults = isUITesting && arguments.contains("-uiKeepDefaults")
+        showsNotificationPrompt = isUITesting && arguments.contains("-uiNotificationPrompt")
         startsSignedIn = isUITesting && arguments.contains("-uiSignedIn")
         if isUITesting, let index = arguments.firstIndex(of: "-uiDeepLink"), arguments.indices.contains(index + 1) {
             deepLink = URL(string: arguments[index + 1])
@@ -49,7 +56,20 @@ final class AppContainer {
     let preferences: LocalPreferences
     let drive: DriveHub
     let admin = AdminHub()
+    let storagePreferences: StoragePreferences
+    let storage: StorageManager
+    let notificationPreferences: NotificationPreferences
+    let notificationCenter: any NotificationCenterClient
+    let notificationPrompt: NotificationPrompt
+    let notificationRoutes = NotificationRouteInbox()
+    let pushRegistrar: PushRegistrar
+    let activity: AppActivity
+    private let notifier: NewMailNotifier
+    private(set) var notificationDelegate: NotificationDelegate?
     private var isStarted = false
+
+    /// The process-wide container: the app delegate needs it before the first scene exists (background launches).
+    static let shared = AppContainer()
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
         let launch = LaunchOptions(arguments: arguments)
@@ -59,7 +79,7 @@ final class AppContainer {
         #if DEBUG
         if launch.isUITesting {
             configuration = UITestFixtures.configuration(dueFollowUp: launch.hasDueFollowUp)
-            UserDefaults.standard.removePersistentDomain(forName: "tm.uitesting")
+            if !launch.keepsDefaults { UserDefaults.standard.removePersistentDomain(forName: "tm.uitesting") }
             defaults = UserDefaults(suiteName: "tm.uitesting") ?? defaults
         }
         #endif
@@ -77,6 +97,64 @@ final class AppContainer {
         }
         if let seconds = launch.undoSendSeconds { undoDelay = .seconds(seconds) }
         compose = ComposeCoordinator(toasts: toasts, vault: vault, undoDelay: undoDelay)
+
+        // Offline, storage and notifications (plans/02 I7). A UI test gets a notification center that needs no system dialog.
+        var center: any NotificationCenterClient = SystemNotificationCenter()
+        var sharedDefaults = PushAppGroup.defaults
+        var mirror: UserDefaults? = PushAppGroup.identifier == nil ? nil : sharedDefaults
+        #if DEBUG
+        if launch.isUITesting {
+            center = UITestNotificationCenter()
+            sharedDefaults = defaults
+            mirror = nil
+        }
+        #endif
+        let storagePreferences = StoragePreferences(defaults: defaults)
+        let notificationPreferences = NotificationPreferences(defaults: defaults, mirror: mirror, center: center)
+        let storage = StorageManager(environment: environment, preferences: storagePreferences)
+        let registrar = PushRegistrar(environment: environment, preferences: notificationPreferences)
+        self.storagePreferences = storagePreferences
+        self.storage = storage
+        self.notificationPreferences = notificationPreferences
+        notificationCenter = center
+        pushRegistrar = registrar
+        notificationPrompt = NotificationPrompt(
+            preferences: notificationPreferences, registrar: registrar, isActive: !launch.isUITesting || launch.showsNotificationPrompt)
+        let activityBox = ActivityBox()
+        let notifier = NewMailNotifier(
+            environment: environment, preferences: notificationPreferences, center: center,
+            notified: NotifiedMessages(defaults: sharedDefaults), defaults: defaults,
+            isForeground: { activityBox.activity?.isForeground ?? false })
+        let activity = AppActivity(
+            environment: environment, notifier: notifier, storage: storage, notifications: notificationPreferences,
+            prefetcher: AttachmentPrefetcher(preferences: storagePreferences))
+        activityBox.activity = activity
+        self.activity = activity
+        self.notifier = notifier
+        activity.start = { [weak self] in await self?.start() }
+    }
+
+    /// Makes the system report taps and buttons of notifications to this container. The system keeps the delegate weakly.
+    func installNotificationDelegate() {
+        let delegate = NotificationDelegate { [weak self] action, info, text in
+            await self?.handleNotification(action: action, info: info, text: text)
+        }
+        notificationDelegate = delegate
+        UNUserNotificationCenter.current().delegate = delegate
+    }
+
+    /// A tap opens the conversation; a button queues its change. Both wait for the accounts to be open first.
+    func handleNotification(action: String, info: [String: String], text: String?) async {
+        if action == UNNotificationDefaultActionIdentifier {
+            notificationRoutes.link = info[NotificationRoute.Key.link].flatMap(URL.init(string:))
+            return
+        }
+        guard action != UNNotificationDismissActionIdentifier else { return }
+        await start()
+        let background = BackgroundWork("notification action")
+        _ = await NotificationActionHandler(environment: environment).perform(action: action, userInfo: info, text: text)
+        await notifier.updateBadge()
+        background.end()
     }
 
     /// Opens the stored accounts. Safe to call from every scene; only the first call works.
@@ -125,4 +203,10 @@ final class AppContainer {
         try? directory.setResourceValues(values)
         return directory
     }
+}
+
+/// Lets the notifier ask the activity for the foreground state although the activity is built after the notifier.
+@MainActor
+private final class ActivityBox {
+    var activity: AppActivity?
 }

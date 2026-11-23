@@ -26,6 +26,17 @@ struct DeepLink: Equatable {
 }
 
 extension MailSelection {
+    /// All Inboxes, or the inbox of one mailbox.
+    var isInbox: Bool {
+        switch self {
+        case .allInboxes: return true
+        case .mailbox(let id):
+            if case .role(_, .inbox)? = MailboxRef(encoded: id) { return true }
+            return false
+        default: return false
+        }
+    }
+
     /// Stable text form for state restoration and deep links.
     var routeKey: String {
         switch self {

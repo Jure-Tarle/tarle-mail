@@ -79,13 +79,7 @@ struct MailboxListView: View {
             OutboxBanner(session: model.session)
         }
         .safeAreaInset(edge: .bottom) {
-            Text(model.statusText)
-                .font(TMTypography.secondary)
-                .foregroundStyle(TMColor.secondaryLabel)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .background(.bar)
-                .accessibilityIdentifier("sync-status")
+            SyncStatusLine(session: model.session)
         }
     }
 
