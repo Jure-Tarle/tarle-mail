@@ -38,7 +38,8 @@ struct MainTabView: View {
                 }
                 if features.admin {
                     Tab("Administration", systemImage: "gearshape.2", value: AppTab.admin) {
-                        ComingSoonView(title: "Administration", systemImage: "gearshape.2")
+                        AdminTab(session: session)
+                            .id(session.id)
                     }
                 }
                 Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
@@ -74,19 +75,6 @@ struct MainTabView: View {
                 default: break
                 }
             }
-        }
-    }
-}
-
-/// Placeholder of a tab that a later package fills.
-private struct ComingSoonView: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-
-    var body: some View {
-        NavigationStack {
-            EmptyStateView(title: "Coming soon", systemImage: systemImage, message: "This area is not available in the app yet.")
-                .navigationTitle(title)
         }
     }
 }

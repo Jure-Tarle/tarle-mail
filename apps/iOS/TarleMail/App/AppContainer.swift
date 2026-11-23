@@ -48,6 +48,7 @@ final class AppContainer {
     let compose: ComposeCoordinator
     let preferences: LocalPreferences
     let drive: DriveHub
+    let admin = AdminHub()
     private var isStarted = false
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {

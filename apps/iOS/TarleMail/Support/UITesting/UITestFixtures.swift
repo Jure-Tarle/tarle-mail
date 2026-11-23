@@ -28,6 +28,13 @@ enum UITestFixtures {
     static let accountID = "acct-ada"
     /// `-uiDrive`: the account has Drive (scope and profile flag); without it the tab bar stays as the other tests expect.
     static var hasDrive: Bool { ProcessInfo.processInfo.arguments.contains("-uiDrive") }
+    /// `-uiAdmin`: the account is the primary administrator; `-uiDelegatedAdmin`: an admin with user and domain rights only
+    /// (plans/01 M9). The fake TOTP code of the unlock is `123456`.
+    static var adminVariant: FakeAdminVariant? {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-uiAdmin") { return .primary }
+        return arguments.contains("-uiDelegatedAdmin") ? .delegated : nil
+    }
     static var scopes: [String] { ["jmap", "mail:extras", "settings", "contacts"] + (hasDrive ? ["drive"] : []) }
 
     static var deviceCredential: AccountCredential {
@@ -47,10 +54,11 @@ enum UITestFixtures {
     }
 
     /// `dueFollowUp` starts the account with a reminder that came due (`-uiDueFollowUp`).
-    static func configuration(dueFollowUp: Bool = false) -> AppEnvironmentConfiguration {
+    static func configuration(dueFollowUp: Bool = false, admin: FakeAdminVariant? = adminVariant) -> AppEnvironmentConfiguration {
         let container = FileManager.default.temporaryDirectory.appending(path: "tm-uitest-\(UUID().uuidString)", directoryHint: .isDirectory)
         let mail = FakeMailData()
-        let http = FakeHTTPClient(extras: FakeExtrasServer(mail: mail, dueFollowUp: dueFollowUp))
+        let http = FakeHTTPClient(
+            extras: FakeExtrasServer(mail: mail, dueFollowUp: dueFollowUp), admin: admin.map(FakeAdminServer.init))
         return AppEnvironmentConfiguration(
             container: container, http: http, authTransport: FakeAuthTransport(), credentials: InMemoryCredentialStore(),
             undoSendDelay: .zero,
@@ -127,6 +135,8 @@ struct FakeAuthTransport: AuthTransport {
 struct FakeHTTPClient: HTTPClient {
     let extras: FakeExtrasServer
     let drive = FakeDrive()
+    /// Nil for an ordinary account: the administration routes then answer like the real server does to a plain user.
+    var admin: FakeAdminServer?
 
     /// A 1x1 PNG, what the image proxy answers.
     private static let pixel = Data(
@@ -140,12 +150,20 @@ struct FakeHTTPClient: HTTPClient {
         if request.url.path.hasPrefix("/api/v1/drive/") {
             return try Self.checked(isDeviceKey ? drive.respond(request) : FakeAuthTransport.json(403, ["error": "Forbidden"]))
         }
+        let path = request.url.path
+        if path.hasPrefix("/api/v1/admin/") || path == "/api/v1/me/admin-session" || path == "/api/v1/me/step-up" {
+            guard let admin, let response = admin.handle(request, isDeviceKey: isDeviceKey) else {
+                return try Self.checked(FakeAuthTransport.json(403, ["error": "admin_required"]))
+            }
+            return try Self.checked(response)
+        }
         if let response = extras.handle(request, isDeviceKey: isDeviceKey) {
             return try Self.checked(response)
         }
         switch (request.method, request.url.path) {
         case (.get, "/api/v1/me"):
-            return FakeAuthTransport.json(200, Self.profile(legacy: request.credential?.bearerKey == UITestFixtures.appPassword))
+            return FakeAuthTransport.json(
+                200, Self.profile(legacy: request.credential?.bearerKey == UITestFixtures.appPassword, admin: admin))
         case (.get, "/api/v1/remote-images"):
             return HTTPResponse(status: 200, headers: ["Content-Type": "image/png"], body: Self.pixel)
         case (.delete, "/api/auth/device"), (.delete, "/api/mobile/push"):
@@ -167,11 +185,12 @@ struct FakeHTTPClient: HTTPClient {
         }
     }
 
-    private static func profile(legacy: Bool) -> [String: Any] {
-        [
-            "id": UITestFixtures.accountID, "email": "ada@example.com", "name": "Ada Lovelace", "role": "user",
-            "isPrimaryAdmin": false, "canManageUsers": false, "canManageDomains": false, "driveEnabled": UITestFixtures.hasDrive,
-            "requireSecondFactor": false, "totpEnabled": false,
+    private static func profile(legacy: Bool, admin: FakeAdminServer?) -> [String: Any] {
+        let isAdmin = !legacy && admin != nil
+        return [
+            "id": UITestFixtures.accountID, "email": "ada@example.com", "name": "Ada Lovelace", "role": isAdmin ? "admin" : "user",
+            "isPrimaryAdmin": isAdmin && admin?.isPrimary == true, "canManageUsers": isAdmin, "canManageDomains": isAdmin,
+            "driveEnabled": UITestFixtures.hasDrive, "requireSecondFactor": false, "totpEnabled": isAdmin,
             "scopes": legacy ? ["jmap"] : UITestFixtures.scopes, "keyKind": legacy ? "legacy" : "device",
             "attachmentPolicy": ["maxMb": 20, "cloudThresholdBytes": 10_485_760],
             "mailboxes": [
