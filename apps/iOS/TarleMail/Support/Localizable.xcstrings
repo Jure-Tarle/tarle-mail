@@ -3745,7 +3745,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geben Sie Ihr Passwort und den 6-stelligen Code Ihrer Authenticator-App oder einen Wiederherstellungscode ein. Die Verwaltung bleibt 12 Stunden entsperrt."
+            "value": "Gib dein Passwort und den 6-stelligen Code deiner Authenticator-App oder einen Wiederherstellungscode ein. Die Verwaltung bleibt 12 Stunden entsperrt."
           }
         }
       }

@@ -3018,7 +3018,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beim Löschen der lokalen Daten bleiben Ihre Anmeldung und die Aktionen im Postausgang erhalten. Die E-Mails werden erneut vom Server geladen."
+            "value": "Beim Löschen der lokalen Daten bleiben deine Anmeldung und die Aktionen im Postausgang erhalten. Die E-Mails werden erneut vom Server geladen."
           }
         }
       }
