@@ -10,6 +10,8 @@ struct MainTabView: View {
     @Environment(AppRouter.self) private var router
     @Environment(ComposeCoordinator.self) private var composer
     @Environment(ToastCenter.self) private var toasts
+    @Environment(DriveHub.self) private var drive
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -24,7 +26,8 @@ struct MainTabView: View {
                 }
                 if features.drive {
                     Tab("Drive", systemImage: "externaldrive", value: AppTab.drive) {
-                        ComingSoonView(title: "Drive", systemImage: "externaldrive")
+                        DriveTab(session: session)
+                            .id(session.id)
                     }
                 }
                 if features.contacts {
@@ -56,6 +59,11 @@ struct MainTabView: View {
                 composer.windowRequest = nil
                 openWindow(id: "compose", value: request)
             }
+            .task(id: features.drive ? session.id : nil) {
+                // The upload queue of the account comes back and runs at launch, whichever tab is open.
+                if features.drive { _ = drive.transfers(for: session) }
+            }
+            .onChange(of: scenePhase) { _, phase in drive.scenePhaseChanged(phase) }
             .overlay { ToastOverlay(center: toasts) }
             .onShake(isActive: toasts.current?.action != nil) { toasts.performAction() }
             .onChange(of: features) { _, features in

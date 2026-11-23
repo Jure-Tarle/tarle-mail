@@ -10,12 +10,14 @@ final class TarleMailUITests: XCTestCase {
 
     private func launch(
         signedIn: Bool, deepLink: String? = nil, undoSeconds: Int? = nil, vault: String? = nil, dueFollowUp: Bool = false,
-        app existing: XCUIApplication? = nil
+        drive: Bool = false, driveUploadFile: Bool = false, app existing: XCUIApplication? = nil
     ) -> XCUIApplication {
         let app = existing ?? XCUIApplication()
         app.launchArguments = ["-uiTesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if signedIn { app.launchArguments.append("-uiSignedIn") }
         if dueFollowUp { app.launchArguments.append("-uiDueFollowUp") }
+        if drive || driveUploadFile { app.launchArguments.append("-uiDrive") }
+        if driveUploadFile { app.launchArguments.append("-uiDriveUploadFile") }
         if let deepLink { app.launchArguments += ["-uiDeepLink", deepLink] }
         if let undoSeconds { app.launchArguments += ["-uiUndoDelay", String(undoSeconds)] }
         app.launchArguments += ["-uiVault", vault ?? UUID().uuidString]
@@ -470,5 +472,128 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(dismiss.waitForExistence(timeout: 5), "the reminder menu has no Dismiss")
         dismiss.tap()
         XCTAssertTrue(followUp.waitForNonExistence(timeout: 15), "the dismissed follow-up is still listed")
+    }
+
+    // MARK: Drive (I8)
+
+    /// Opens the Drive tab and one of its places (the iPhone shows the list of places first).
+    private func openDrive(_ app: XCUIApplication, place: String = "my") {
+        let tab = app.tabBars.buttons["Drive"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 30), "the Drive tab is missing")
+        tab.tap()
+        let link = element(app, "drive-place-\(place)")
+        XCTAssertTrue(link.waitForExistence(timeout: 15), "the Drive places did not appear")
+        link.tap()
+    }
+
+    /// A row of the Drive list by the start of its label (name, then details).
+    private func driveRow(_ app: XCUIApplication, _ name: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
+    private func openContextMenu(of row: XCUIElement, choose title: String, in app: XCUIApplication) {
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "row \(row) missing")
+        row.press(forDuration: 1.2)
+        let item = app.buttons[title]
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "the menu has no \(title)")
+        item.tap()
+    }
+
+    func testDriveTabBrowsesFolders() {
+        let app = launch(signedIn: true, drive: true)
+        openDrive(app)
+        XCTAssertTrue(driveRow(app, "Projects").waitForExistence(timeout: 15), "My Files does not list Projects")
+        XCTAssertTrue(driveRow(app, "Report.pdf").exists)
+        driveRow(app, "Projects").tap()
+        XCTAssertTrue(driveRow(app, "plan.txt").waitForExistence(timeout: 15), "the folder did not open")
+        XCTAssertFalse(driveRow(app, "Report.pdf").exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(driveRow(app, "Report.pdf").waitForExistence(timeout: 10), "going back did not show My Files")
+        // Another place: what others share, read only.
+        app.navigationBars.buttons.firstMatch.tap()
+        element(app, "drive-place-shared").tap()
+        XCTAssertTrue(driveRow(app, "Team Docs").waitForExistence(timeout: 15), "Shared with Me does not list Team Docs")
+    }
+
+    func testDriveCreatesAFolder() {
+        let app = launch(signedIn: true, drive: true)
+        openDrive(app)
+        let add = element(app, "drive-add")
+        XCTAssertTrue(add.waitForExistence(timeout: 15))
+        add.tap()
+        element(app, "drive-new-folder").tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "no name prompt")
+        field.tap()
+        field.typeText("Receipts")
+        app.alerts.buttons["Create"].tap()
+        XCTAssertTrue(driveRow(app, "Receipts").waitForExistence(timeout: 15), "the new folder is not listed")
+    }
+
+    func testDriveRenamesAFile() {
+        let app = launch(signedIn: true, drive: true)
+        openDrive(app)
+        openContextMenu(of: driveRow(app, "notes.txt"), choose: "Rename", in: app)
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "no rename prompt")
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "notes.txt".count))
+        field.typeText("ideas.txt")
+        let confirm = app.alerts.buttons["Rename"]
+        confirm.tap()
+        // The first tap can be swallowed while the keyboard settles.
+        if !app.alerts.firstMatch.waitForNonExistence(timeout: 3), confirm.exists { confirm.tap() }
+        XCTAssertTrue(driveRow(app, "ideas.txt").waitForExistence(timeout: 15), "the file was not renamed")
+        XCTAssertFalse(driveRow(app, "notes.txt").exists)
+    }
+
+    func testDriveUploadsAFileThroughTheQueue() {
+        let app = launch(signedIn: true, driveUploadFile: true)
+        openDrive(app)
+        let add = element(app, "drive-add")
+        XCTAssertTrue(add.waitForExistence(timeout: 15))
+        add.tap()
+        element(app, "drive-upload-files").tap()
+        XCTAssertTrue(element(app, "drive-transfers-sheet").waitForExistence(timeout: 10), "the queue did not open")
+        XCTAssertTrue(element(app, "drive-upload-uploaded-by-ui-test.txt").waitForExistence(timeout: 10), "the upload is not in the queue")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(driveRow(app, "uploaded-by-ui-test.txt").waitForExistence(timeout: 20), "the uploaded file did not appear in My Files")
+    }
+
+    func testDrivePublicLinkShowsTheNoExpiryWarning() {
+        let app = launch(signedIn: true, drive: true)
+        openDrive(app)
+        openContextMenu(of: driveRow(app, "Report.pdf"), choose: "Share…", in: app)
+        let toggle = element(app, "sharing-link-toggle")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "the sharing sheet did not load")
+        XCTAssertFalse(element(app, "sharing-never-expires").exists, "the warning shows before the link is on")
+        // The label spans the row; the switch sits at its trailing edge.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertTrue(element(app, "sharing-never-expires").waitForExistence(timeout: 10), "no warning that the link never expires")
+        XCTAssertTrue(element(app, "sharing-link-url").exists)
+    }
+
+    func testDriveAsksBeforeDeletingForGoodAndNamesTheItem() {
+        let app = launch(signedIn: true, drive: true)
+        openDrive(app, place: "trash")
+        openContextMenu(of: driveRow(app, "old-draft.txt"), choose: "Delete Permanently…", in: app)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "no confirmation")
+        XCTAssertTrue(alert.label.contains("old-draft.txt"), "the confirmation does not name the item: \(alert.label)")
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(driveRow(app, "old-draft.txt").exists, "cancel removed the item")
+    }
+
+    func testDriveTabIsHiddenForALegacyKey() {
+        // The server offers Drive (`-uiDrive`), but an app password carries no Drive scope.
+        let app = launch(signedIn: false, drive: true)
+        enterServer(app)
+        XCTAssertTrue(app.buttons["onboarding-use-app-password"].waitForExistence(timeout: 10))
+        app.buttons["onboarding-use-app-password"].tap()
+        type("tm-app-password-ok", into: app.secureTextFields["onboarding-app-password"])
+        app.buttons["onboarding-app-password-signin"].tap()
+        assertMailboxList(app)
+        XCTAssertTrue(app.tabBars.buttons["Mail"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Drive"].exists, "a mail-only key shows the Drive tab")
     }
 }

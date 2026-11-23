@@ -16,19 +16,34 @@ import TMSync
 /// - `mfa@example.com` / any password: asks for a code, which is `123456`;
 /// - `passkey@example.com`: 403, the account has passkeys only;
 /// - `limited@example.com`: 429 with `Retry-After: 3`;
-/// - app password `tm-app-password-ok`: signs in with a mail-only key.
+/// - app password `tm-app-password-ok`: signs in with a mail-only key (no Drive tab).
+///
+/// `-uiDrive`: the account may use Drive (the Drive tab shows). `-uiDriveUploadFile`: "Upload from Files" of Drive sends a small fixture file instead of opening the document picker,
+/// which a UI test cannot drive.
 enum UITestFixtures {
     static let serverURL = URL(string: "https://mail.example.com")!
     static let sessionURL = URL(string: "https://mail.example.com/jmap/session")!
     static let deviceKey = "tm_fake_device_key"
     static let appPassword = "tm-app-password-ok"
     static let accountID = "acct-ada"
-    static let scopes = ["jmap", "mail:extras", "settings", "contacts"]
+    /// `-uiDrive`: the account has Drive (scope and profile flag); without it the tab bar stays as the other tests expect.
+    static var hasDrive: Bool { ProcessInfo.processInfo.arguments.contains("-uiDrive") }
+    static var scopes: [String] { ["jmap", "mail:extras", "settings", "contacts"] + (hasDrive ? ["drive"] : []) }
 
     static var deviceCredential: AccountCredential {
         AccountCredential(
             key: deviceKey, keyId: "key-1", keyKind: .device, email: "ada@example.com", scopes: Set(scopes),
             sessionURL: sessionURL)
+    }
+
+    /// The small file that "Upload from Files" sends under `-uiDriveUploadFile`; nil without the switch.
+    static func driveUploadFixture() -> URL? {
+        guard ProcessInfo.processInfo.arguments.contains("-uiDriveUploadFile") else { return nil }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "tm-uitest-upload-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let url = folder.appending(path: "uploaded-by-ui-test.txt")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? Data("uploaded".utf8).write(to: url)
+        return url
     }
 
     /// `dueFollowUp` starts the account with a reminder that came due (`-uiDueFollowUp`).
@@ -111,6 +126,7 @@ struct FakeAuthTransport: AuthTransport {
 
 struct FakeHTTPClient: HTTPClient {
     let extras: FakeExtrasServer
+    let drive = FakeDrive()
 
     /// A 1x1 PNG, what the image proxy answers.
     private static let pixel = Data(
@@ -120,15 +136,12 @@ struct FakeHTTPClient: HTTPClient {
         guard request.credential?.bearerKey == UITestFixtures.deviceKey || request.credential?.bearerKey == UITestFixtures.appPassword else {
             throw HTTPError.unauthorized(body: Data())
         }
-        if let response = extras.handle(request, isDeviceKey: request.credential?.bearerKey == UITestFixtures.deviceKey) {
-            // The real client throws for every non-2xx answer.
-            switch response.status {
-            case 200..<300: return response
-            case 401: throw HTTPError.unauthorized(body: response.body)
-            case 403: throw HTTPError.forbidden(body: response.body)
-            case 404: throw HTTPError.notFound(body: response.body)
-            default: throw HTTPError.client(status: response.status, body: response.body)
-            }
+        let isDeviceKey = request.credential?.bearerKey == UITestFixtures.deviceKey
+        if request.url.path.hasPrefix("/api/v1/drive/") {
+            return try Self.checked(isDeviceKey ? drive.respond(request) : FakeAuthTransport.json(403, ["error": "Forbidden"]))
+        }
+        if let response = extras.handle(request, isDeviceKey: isDeviceKey) {
+            return try Self.checked(response)
         }
         switch (request.method, request.url.path) {
         case (.get, "/api/v1/me"):
@@ -142,10 +155,22 @@ struct FakeHTTPClient: HTTPClient {
         }
     }
 
+    /// The real client throws for every non-2xx answer.
+    private static func checked(_ response: HTTPResponse) throws -> HTTPResponse {
+        switch response.status {
+        case 200..<300: return response
+        case 401: throw HTTPError.unauthorized(body: response.body)
+        case 403: throw HTTPError.forbidden(body: response.body)
+        case 404: throw HTTPError.notFound(body: response.body)
+        case 413: throw HTTPError.payloadTooLarge
+        default: throw HTTPError.client(status: response.status, body: response.body)
+        }
+    }
+
     private static func profile(legacy: Bool) -> [String: Any] {
         [
             "id": UITestFixtures.accountID, "email": "ada@example.com", "name": "Ada Lovelace", "role": "user",
-            "isPrimaryAdmin": false, "canManageUsers": false, "canManageDomains": false, "driveEnabled": false,
+            "isPrimaryAdmin": false, "canManageUsers": false, "canManageDomains": false, "driveEnabled": UITestFixtures.hasDrive,
             "requireSecondFactor": false, "totpEnabled": false,
             "scopes": legacy ? ["jmap"] : UITestFixtures.scopes, "keyKind": legacy ? "legacy" : "device",
             "attachmentPolicy": ["maxMb": 20, "cloudThresholdBytes": 10_485_760],
