@@ -12,6 +12,7 @@ struct TarleMailApp: App {
                 .environment(container.toasts)
                 .environment(container.compose)
                 .environment(container.preferences)
+                .environment(container.drive)
         }
         // The composer on the iPad: one window per message, opened with the request as its value (plans/02 I5.1).
         WindowGroup("New Message", id: "compose", for: ComposeRequest.self) { $request in

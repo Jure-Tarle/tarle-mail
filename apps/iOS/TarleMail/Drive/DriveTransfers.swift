@@ -1,0 +1,251 @@
+import Foundation
+import Network
+import Observation
+import SwiftUI
+import TMFeatures
+import TMModel
+import TMServerAPI
+
+/// The uploads and downloads of one account: one queue for every scene.
+///
+/// Files the user picks are copied into the app container before they are queued (`staging`), so the queue can send
+/// them after the picker's access is gone, and after a restart. The queue is written to the account directory and
+/// started when the transfers are created, which the app does at launch for an account with Drive.
+///
+/// Uploads run in the process: ``DriveUploader`` sends the parts with the app's `URLSession`, not with a background
+/// session. While the app is alive they continue; when it goes to the background the app asks the system for time
+/// (`BackgroundWork`), which covers a short moment only. An upload the system stops shows as failed, and "Retry"
+/// sends only the parts the server does not hold yet.
+@MainActor
+@Observable
+final class DriveTransfers {
+    /// Above this many bytes a mobile connection is worth a question (plans/02 I8.3).
+    nonisolated static let cellularNoticeBytes: Int64 = 50 * 1024 * 1024
+
+    let session: AccountSession
+    let uploads: UploadQueueModel
+    let downloads: DownloadModel
+    /// True while the device's current connection is expensive: mobile data or a personal hotspot.
+    private(set) var isOnExpensiveNetwork = false
+
+    @ObservationIgnored private let staging: URL
+    @ObservationIgnored private let scratch: URL
+    /// Staging folders whose files are not queued yet; the clean-up leaves them.
+    @ObservationIgnored private var pending: Set<URL> = []
+    @ObservationIgnored private var background: BackgroundWork?
+    @ObservationIgnored private var completionTask: Task<Void, Never>?
+    @ObservationIgnored private let monitor = NWPathMonitor()
+
+    init(session: AccountSession, directory: URL, scratch: URL) {
+        self.session = session
+        self.scratch = scratch
+        staging = directory.appending(path: "DriveUploadFiles", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        uploads = UploadQueueModel(session: session, persistenceURL: directory.appending(path: "DriveUploads.json"))
+        downloads = DownloadModel(session: session)
+        pruneStaging()
+        uploads.start()
+        let completions = uploads.completions()
+        completionTask = Task { [weak self] in
+            for await _ in completions { self?.pruneStaging() }
+        }
+        trackActivity()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let expensive = path.isExpensive
+            Task { @MainActor in self?.isOnExpensiveNetwork = expensive }
+        }
+        monitor.start(queue: DispatchQueue(label: "com.tarle.mail.drive.path"))
+    }
+
+    deinit {
+        monitor.cancel()
+        completionTask?.cancel()
+    }
+
+    // MARK: Upload
+
+    /// Copies what the picker returned into the account's staging folder; the original is left alone, except a
+    /// file the app itself wrote for this purpose (``DriveStaging/incoming``), which is moved.
+    func stage(_ urls: [URL]) async throws -> [URL] {
+        let staging = staging
+        let staged = try await Task.detached { try Self.copy(urls, into: staging) }.value
+        pending.formUnion(staged.map { $0.deletingLastPathComponent() })
+        return staged
+    }
+
+    /// Queues staged files and folders.
+    func upload(_ staged: [URL], into parentID: String?) async {
+        await uploads.enqueue(staged, into: parentID)
+        pending.subtract(staged.map { $0.deletingLastPathComponent() })
+        pruneStaging()
+    }
+
+    /// The user decided against the upload: the staged copies go.
+    func discard(_ staged: [URL]) {
+        pending.subtract(staged.map { $0.deletingLastPathComponent() })
+        pruneStaging()
+    }
+
+    func cancelUpload(_ id: UUID) async {
+        await uploads.cancel(id)
+        pruneStaging()
+    }
+
+    func clearFinishedUploads() {
+        uploads.clearFinished()
+        pruneStaging()
+    }
+
+    /// Total size of staged files, for the notice on a mobile connection.
+    nonisolated static func size(of urls: [URL]) -> Int64 {
+        urls.reduce(Int64(0)) { total, url in
+            let keys: Set<URLResourceKey> = [.isDirectoryKey, .fileSizeKey]
+            guard let values = try? url.resourceValues(forKeys: keys) else { return total }
+            if values.isDirectory == true {
+                let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
+                let inside = (files?.allObjects as? [URL] ?? []).reduce(Int64(0)) {
+                    $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+                }
+                return total + inside
+            }
+            return total + Int64(values.fileSize ?? 0)
+        }
+    }
+
+    private nonisolated static func copy(_ urls: [URL], into staging: URL) throws -> [URL] {
+        var staged: [URL] = []
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let folder = staging.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(
+                at: folder, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+            let copy = folder.appending(path: safeName(url.lastPathComponent))
+            do {
+                try FileManager.default.copyItem(at: url, to: copy)
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                throw error
+            }
+            if url.path.hasPrefix(DriveStaging.incoming.path) { try? FileManager.default.removeItem(at: url) }
+            staged.append(copy)
+        }
+        return staged
+    }
+
+    /// Removes staging folders no queue item points into.
+    private func pruneStaging() {
+        let used = uploads.items.map(\.fileURL.path)
+        let folders = (try? FileManager.default.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil)) ?? []
+        for folder in folders where !pending.contains(folder) {
+            if !used.contains(where: { $0.hasPrefix(folder.path + "/") }) {
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
+    }
+
+    // MARK: Background time
+
+    /// Asks the system for time when the app leaves the foreground with uploads under way.
+    func scenePhaseChanged(_ phase: ScenePhase) {
+        switch phase {
+        case .background:
+            if uploads.activeCount > 0, background == nil { background = BackgroundWork("Drive upload") }
+        case .active:
+            endBackground()
+        default:
+            break
+        }
+    }
+
+    private func endBackground() {
+        background?.end()
+        background = nil
+    }
+
+    /// Gives the time back as soon as nothing is left to send.
+    private func trackActivity() {
+        withObservationTracking {
+            _ = uploads.activeCount
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.uploads.activeCount == 0 { self.endBackground() }
+                self.trackActivity()
+            }
+        }
+    }
+
+    // MARK: Download
+
+    /// Downloads `entry` into the cache and answers the file, for Quick Look, "Save to Files" and the share sheet.
+    /// The transfer shows in the transfer list while it runs and leaves it afterwards.
+    func fetch(_ entry: DriveEntry) async throws -> URL {
+        let folder = scratch.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
+        let destination = folder.appending(path: Self.safeName(entry.name))
+        let id = downloads.download(entry, to: destination)
+        defer { downloads.cancel(id) }
+        while true {
+            guard let transfer = downloads.transfers.first(where: { $0.id == id }) else { throw CancellationError() }
+            switch transfer.state {
+            case .done: return destination
+            case .failed(let failure): throw failure
+            case .downloading, .paused: break
+            }
+            try await Task.sleep(for: .milliseconds(80))
+        }
+    }
+
+    /// A file name without path separators, so a server name cannot leave the folder it is saved in.
+    nonisolated static func safeName(_ name: String) -> String {
+        let cleaned = name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_")
+        return cleaned.isEmpty || cleaned == "." || cleaned == ".." ? "file" : cleaned
+    }
+}
+
+/// Where the app writes a picked photo or a camera shot before ``DriveTransfers/stage(_:)`` takes it over.
+enum DriveStaging {
+    static let incoming = URL.temporaryDirectory.appending(path: "TarleMailDriveIncoming", directoryHint: .isDirectory)
+
+    /// A fresh file name inside ``incoming``.
+    static func newFile(named name: String) throws -> URL {
+        let folder = incoming.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: true,
+            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        return folder.appending(path: DriveTransfers.safeName(name))
+    }
+}
+
+/// The transfers of every account of the app.
+@MainActor
+@Observable
+final class DriveHub {
+    @ObservationIgnored private let environment: AppEnvironment
+    @ObservationIgnored private let scratch: URL
+    @ObservationIgnored private var accounts: [AccountID: DriveTransfers] = [:]
+
+    init(environment: AppEnvironment, scratch: URL = URL.cachesDirectory.appending(path: "TarleMailDrive", directoryHint: .isDirectory)) {
+        self.environment = environment
+        self.scratch = scratch
+        // What was downloaded for preview in an earlier run is not needed any more.
+        try? FileManager.default.removeItem(at: scratch)
+        try? FileManager.default.removeItem(at: DriveStaging.incoming)
+    }
+
+    func transfers(for session: AccountSession) -> DriveTransfers {
+        if let existing = accounts[session.id], existing.session === session { return existing }
+        let transfers = DriveTransfers(
+            session: session, directory: environment.configuration.directory(for: session.id), scratch: scratch)
+        accounts[session.id] = transfers
+        return transfers
+    }
+
+    func scenePhaseChanged(_ phase: ScenePhase) {
+        for transfers in accounts.values { transfers.scenePhaseChanged(phase) }
+    }
+}

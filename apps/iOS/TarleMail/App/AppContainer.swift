@@ -47,6 +47,7 @@ final class AppContainer {
     let toasts: ToastCenter
     let compose: ComposeCoordinator
     let preferences: LocalPreferences
+    let drive: DriveHub
     private var isStarted = false
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
@@ -62,6 +63,7 @@ final class AppContainer {
         }
         #endif
         environment = AppEnvironment(configuration: configuration)
+        drive = DriveHub(environment: environment)
         accountsModel = AccountsModel(environment: environment, deviceName: UIDevice.current.name)
         lock = AppLock(defaults: defaults)
         preferences = LocalPreferences(defaults: defaults)

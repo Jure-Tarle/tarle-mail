@@ -23,6 +23,39 @@
         }
       }
     },
+    "%@ of %@ used": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ von %2$@ belegt"
+          }
+        }
+      }
+    },
+    "%@ used": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ belegt"
+          }
+        }
+      }
+    },
+    "%lld Selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ausgewählt"
+          }
+        }
+      }
+    },
     "%lld archived": {
       "extractionState": "manual",
       "localizations": {
@@ -63,6 +96,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld markiert"
+          }
+        }
+      }
+    },
+    "%lld items": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Objekte"
           }
         }
       }
@@ -228,6 +272,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Eine Kopie jeder empfangenen Nachricht geht an diese Adresse. Leer lassen, um die Weiterleitung zu beenden."
+          }
+        }
+      }
+    },
+    "A folder cannot be moved into itself.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Ordner kann nicht in sich selbst verschoben werden."
           }
         }
       }
@@ -408,6 +463,17 @@
         }
       }
     },
+    "Add people by email": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personen per E-Mail hinzufügen"
+          }
+        }
+      }
+    },
     "Added": {
       "extractionState": "manual",
       "localizations": {
@@ -529,6 +595,17 @@
         }
       }
     },
+    "All Types": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Typen"
+          }
+        }
+      }
+    },
     "All messages marked as read": {
       "extractionState": "manual",
       "localizations": {
@@ -595,6 +672,17 @@
         }
       }
     },
+    "Anyone with the link can open this": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder mit dem Link kann dies öffnen"
+          }
+        }
+      }
+    },
     "App Passwords": {
       "extractionState": "manual",
       "localizations": {
@@ -624,6 +712,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Archivieren"
+          }
+        }
+      }
+    },
+    "Ascending": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufsteigend"
           }
         }
       }
@@ -815,6 +914,28 @@
         }
       }
     },
+    "Can edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Darf bearbeiten"
+          }
+        }
+      }
+    },
+    "Can view": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Darf ansehen"
+          }
+        }
+      }
+    },
     "Cancel": {
       "extractionState": "manual",
       "localizations": {
@@ -822,6 +943,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abbrechen"
+          }
+        }
+      }
+    },
+    "Cancel Download": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download abbrechen"
+          }
+        }
+      }
+    },
+    "Cancel Upload": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload abbrechen"
           }
         }
       }
@@ -881,6 +1024,17 @@
         }
       }
     },
+    "Choose a file to preview it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle eine Datei, um sie anzusehen."
+          }
+        }
+      }
+    },
     "Choose a mailbox.": {
       "extractionState": "manual",
       "localizations": {
@@ -899,6 +1053,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wähle eine Nachricht zum Lesen."
+          }
+        }
+      }
+    },
+    "Choose one item to share.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle ein Objekt zum Teilen."
+          }
+        }
+      }
+    },
+    "Choose where to look for files.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle, wo nach Dateien gesucht werden soll."
+          }
+        }
+      }
+    },
+    "Clear Finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgeschlossene entfernen"
           }
         }
       }
@@ -969,6 +1156,17 @@
         }
       }
     },
+    "Confirm before deleting for good.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestätige das endgültige Löschen."
+          }
+        }
+      }
+    },
     "Contact blocked": {
       "extractionState": "manual",
       "localizations": {
@@ -1035,6 +1233,17 @@
         }
       }
     },
+    "Copy Link": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link kopieren"
+          }
+        }
+      }
+    },
     "Could not load older messages. %@ Try Again": {
       "extractionState": "manual",
       "localizations": {
@@ -1068,6 +1277,17 @@
         }
       }
     },
+    "Create": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anlegen"
+          }
+        }
+      }
+    },
     "Create an app password in the web app": {
       "extractionState": "manual",
       "localizations": {
@@ -1075,6 +1295,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "App-Passwort in der Web-App erstellen"
+          }
+        }
+      }
+    },
+    "Date Modified": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Änderungsdatum"
           }
         }
       }
@@ -1152,6 +1383,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Endgültig löschen"
+          }
+        }
+      }
+    },
+    "Delete Permanently…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endgültig löschen …"
           }
         }
       }
@@ -1244,6 +1486,17 @@
         }
       }
     },
+    "Delete “%@” permanently?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ endgültig löschen?"
+          }
+        }
+      }
+    },
     "Delivery": {
       "extractionState": "manual",
       "localizations": {
@@ -1251,6 +1504,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zustellung"
+          }
+        }
+      }
+    },
+    "Descending": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absteigend"
           }
         }
       }
@@ -1321,6 +1585,17 @@
         }
       }
     },
+    "Documents": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumente"
+          }
+        }
+      }
+    },
     "Domain match": {
       "extractionState": "manual",
       "localizations": {
@@ -1343,6 +1618,28 @@
         }
       }
     },
+    "Downloaded": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geladen"
+          }
+        }
+      }
+    },
+    "Downloads": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloads"
+          }
+        }
+      }
+    },
     "Drafts": {
       "extractionState": "manual",
       "localizations": {
@@ -1361,6 +1658,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drive"
+          }
+        }
+      }
+    },
+    "Drive is not available": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drive ist nicht verfügbar"
+          }
+        }
+      }
+    },
+    "Drive is switched off for this account, or this sign-in has no access to it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drive ist für dieses Konto ausgeschaltet, oder diese Anmeldung hat keinen Zugriff darauf."
           }
         }
       }
@@ -1464,6 +1783,17 @@
         }
       }
     },
+    "Email Attachments": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Anhänge"
+          }
+        }
+      }
+    },
     "Email address": {
       "extractionState": "manual",
       "localizations": {
@@ -1471,6 +1801,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "E-Mail-Adresse"
+          }
+        }
+      }
+    },
+    "Email attachments are managed in their message.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Anhänge werden in ihrer Nachricht verwaltet."
           }
         }
       }
@@ -1493,6 +1834,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verschlüsselung"
+          }
+        }
+      }
+    },
+    "Enter a complete email address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib eine vollständige E-Mail-Adresse ein."
+          }
+        }
+      }
+    },
+    "Enter a name.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib einen Namen ein."
           }
         }
       }
@@ -1548,6 +1911,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Favoriten"
+          }
+        }
+      }
+    },
+    "Files and folders other people share with you show up here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien und Ordner, die andere mit dir teilen, erscheinen hier."
+          }
+        }
+      }
+    },
+    "Files that came with your messages are collected here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien aus deinen Nachrichten werden hier gesammelt."
           }
         }
       }
@@ -1636,6 +2021,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ordner"
+          }
+        }
+      }
+    },
+    "Folders cannot be downloaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner können nicht geladen werden."
           }
         }
       }
@@ -1779,6 +2175,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allgemein"
+          }
+        }
+      }
+    },
+    "Grid": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raster"
           }
         }
       }
@@ -2003,6 +2410,17 @@
         }
       }
     },
+    "Items you move to the trash wait here until you delete them for good.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objekte im Papierkorb bleiben hier, bis du sie endgültig löschst."
+          }
+        }
+      }
+    },
     "Its messages move to Trash.": {
       "extractionState": "manual",
       "localizations": {
@@ -2054,6 +2472,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schlüssel"
+          }
+        }
+      }
+    },
+    "Large upload on mobile data": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Großer Upload über Mobilfunk"
           }
         }
       }
@@ -2135,6 +2564,17 @@
         }
       }
     },
+    "Layout": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Darstellung"
+          }
+        }
+      }
+    },
     "Link": {
       "extractionState": "manual",
       "localizations": {
@@ -2142,6 +2582,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Link"
+          }
+        }
+      }
+    },
+    "List": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste"
           }
         }
       }
@@ -2175,6 +2626,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kontakte werden geladen …"
+          }
+        }
+      }
+    },
+    "Loading files…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien werden geladen …"
+          }
+        }
+      }
+    },
+    "Loading folders…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner werden geladen …"
           }
         }
       }
@@ -2219,6 +2692,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notizen werden geladen …"
+          }
+        }
+      }
+    },
+    "Loading sharing…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freigaben werden geladen …"
           }
         }
       }
@@ -2531,6 +3015,17 @@
         }
       }
     },
+    "Move to…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschieben nach …"
+          }
+        }
+      }
+    },
     "Moves mail that looks like spam to the Spam folder.": {
       "extractionState": "manual",
       "localizations": {
@@ -2538,6 +3033,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verschiebt Nachrichten, die nach Spam aussehen, in den Spam-Ordner."
+          }
+        }
+      }
+    },
+    "Move…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschieben …"
+          }
+        }
+      }
+    },
+    "My Files": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Dateien"
           }
         }
       }
@@ -2762,6 +3279,39 @@
         }
       }
     },
+    "No email attachments": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine E-Mail-Anhänge"
+          }
+        }
+      }
+    },
+    "No file selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Datei ausgewählt"
+          }
+        }
+      }
+    },
+    "No files yet": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Dateien"
+          }
+        }
+      }
+    },
     "No mailbox selected": {
       "extractionState": "manual",
       "localizations": {
@@ -2813,6 +3363,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Noch keine Notizen zu dieser Konversation. Notizen sehen alle, die das Postfach öffnen können."
+          }
+        }
+      }
+    },
+    "No place selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Bereich ausgewählt"
           }
         }
       }
@@ -2872,6 +3433,17 @@
         }
       }
     },
+    "No transfers": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Übertragungen"
+          }
+        }
+      }
+    },
     "None": {
       "extractionState": "manual",
       "localizations": {
@@ -2883,6 +3455,17 @@
         }
       }
     },
+    "Not available for items in the trash.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Objekte im Papierkorb nicht verfügbar."
+          }
+        }
+      }
+    },
     "Not checked": {
       "extractionState": "manual",
       "localizations": {
@@ -2890,6 +3473,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nicht geprüft"
+          }
+        }
+      }
+    },
+    "Not shared with anyone yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch mit niemandem geteilt."
           }
         }
       }
@@ -2938,6 +3532,17 @@
         }
       }
     },
+    "Nothing shared with you": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts mit dir geteilt"
+          }
+        }
+      }
+    },
     "Nothing to show.": {
       "extractionState": "manual",
       "localizations": {
@@ -2945,6 +3550,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nichts anzuzeigen."
+          }
+        }
+      }
+    },
+    "Nothing was changed. The server did not accept the items.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wurde nichts geändert. Der Server hat die Objekte nicht akzeptiert."
           }
         }
       }
@@ -3015,6 +3631,17 @@
         }
       }
     },
+    "Only items in the trash can be restored or deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Objekte im Papierkorb können wiederhergestellt oder gelöscht werden."
+          }
+        }
+      }
+    },
     "Only mail scanners and privacy proxies opened it, not a person.": {
       "extractionState": "manual",
       "localizations": {
@@ -3033,6 +3660,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Es werden nur gespeicherte Nachrichten angezeigt. %@"
+          }
+        }
+      }
+    },
+    "Only the owner can do this.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das kann nur der Eigentümer."
+          }
+        }
+      }
+    },
+    "Only the owner can share": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur der Eigentümer kann teilen"
           }
         }
       }
@@ -3136,6 +3785,39 @@
         }
       }
     },
+    "Order": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reihenfolge"
+          }
+        }
+      }
+    },
+    "Others": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonstige"
+          }
+        }
+      }
+    },
+    "Owner": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigentümer"
+          }
+        }
+      }
+    },
     "Passkeys": {
       "extractionState": "manual",
       "localizations": {
@@ -3169,6 +3851,50 @@
         }
       }
     },
+    "Pause": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausieren"
+          }
+        }
+      }
+    },
+    "Pause All": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle pausieren"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausiert"
+          }
+        }
+      }
+    },
+    "People": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personen"
+          }
+        }
+      }
+    },
     "People you write to and hear from are saved here.": {
       "extractionState": "manual",
       "localizations": {
@@ -3191,6 +3917,17 @@
         }
       }
     },
+    "Photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos"
+          }
+        }
+      }
+    },
     "Pick Date and Time…": {
       "extractionState": "manual",
       "localizations": {
@@ -3209,6 +3946,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nur Text"
+          }
+        }
+      }
+    },
+    "Preparing file…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datei wird vorbereitet …"
           }
         }
       }
@@ -3253,6 +4001,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zurück"
+          }
+        }
+      }
+    },
+    "Public Link": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentlicher Link"
+          }
+        }
+      }
+    },
+    "Public link": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentlicher Link"
           }
         }
       }
@@ -3543,6 +4313,39 @@
         }
       }
     },
+    "Restore": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederherstellen"
+          }
+        }
+      }
+    },
+    "Resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fortsetzen"
+          }
+        }
+      }
+    },
+    "Resume All": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle fortsetzen"
+          }
+        }
+      }
+    },
     "Retry": {
       "extractionState": "manual",
       "localizations": {
@@ -3708,6 +4511,17 @@
         }
       }
     },
+    "Save to Files": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Dateien sichern"
+          }
+        }
+      }
+    },
     "Scan Document": {
       "extractionState": "manual",
       "localizations": {
@@ -3770,6 +4584,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kontakte suchen"
+          }
+        }
+      }
+    },
+    "Search Files": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien durchsuchen"
           }
         }
       }
@@ -3873,6 +4698,28 @@
         }
       }
     },
+    "Select All": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle auswählen"
+          }
+        }
+      }
+    },
+    "Select Items": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objekte auswählen"
+          }
+        }
+      }
+    },
     "Select Messages": {
       "extractionState": "manual",
       "localizations": {
@@ -3880,6 +4727,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nachrichten auswählen"
+          }
+        }
+      }
+    },
+    "Select None": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine auswählen"
+          }
+        }
+      }
+    },
+    "Select an item first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle zuerst ein Objekt."
           }
         }
       }
@@ -3924,6 +4793,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Später senden …"
+          }
+        }
+      }
+    },
+    "Send a Copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopie senden"
           }
         }
       }
@@ -4104,6 +4984,61 @@
         }
       }
     },
+    "Share": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilen"
+          }
+        }
+      }
+    },
+    "Share File": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datei teilen"
+          }
+        }
+      }
+    },
+    "Share Link": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link teilen"
+          }
+        }
+      }
+    },
+    "Share “%@”": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ teilen"
+          }
+        }
+      }
+    },
+    "Shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geteilt"
+          }
+        }
+      }
+    },
     "Shared mailbox": {
       "extractionState": "manual",
       "localizations": {
@@ -4115,6 +5050,39 @@
         }
       }
     },
+    "Shared with Me": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit mir geteilt"
+          }
+        }
+      }
+    },
+    "Share…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilen …"
+          }
+        }
+      }
+    },
+    "Show": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anzeigen"
+          }
+        }
+      }
+    },
     "Showing messages saved on this device.": {
       "extractionState": "manual",
       "localizations": {
@@ -4122,6 +5090,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Auf diesem Gerät gespeicherte Nachrichten werden angezeigt."
+          }
+        }
+      }
+    },
+    "Showing the last list. Pull down to try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die zuletzt geladene Liste. Nach unten ziehen, um es erneut zu versuchen."
           }
         }
       }
@@ -4155,6 +5134,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erneut anmelden"
+          }
+        }
+      }
+    },
+    "Sign in again to continue.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melde dich erneut an, um fortzufahren."
           }
         }
       }
@@ -4247,6 +5237,17 @@
         }
       }
     },
+    "Size": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größe"
+          }
+        }
+      }
+    },
     "Snooze": {
       "extractionState": "manual",
       "localizations": {
@@ -4324,6 +5325,17 @@
         }
       }
     },
+    "Sort By": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortieren nach"
+          }
+        }
+      }
+    },
     "Spam": {
       "extractionState": "manual",
       "localizations": {
@@ -4353,6 +5365,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Neu beginnen"
+          }
+        }
+      }
+    },
+    "Stop sharing with %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilen mit %@ beenden"
           }
         }
       }
@@ -4544,6 +5567,28 @@
         }
       }
     },
+    "The file could not be saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei konnte nicht gesichert werden"
+          }
+        }
+      }
+    },
+    "The file is no longer available on this device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei ist auf diesem Gerät nicht mehr verfügbar."
+          }
+        }
+      }
+    },
     "The message was already sent.": {
       "extractionState": "manual",
       "localizations": {
@@ -4709,6 +5754,17 @@
         }
       }
     },
+    "There is no connection.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es besteht keine Verbindung."
+          }
+        }
+      }
+    },
     "These are set up in the Tarle Mail web app. They open in Safari.": {
       "extractionState": "manual",
       "localizations": {
@@ -4841,6 +5897,17 @@
         }
       }
     },
+    "This cannot be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das kann nicht rückgängig gemacht werden."
+          }
+        }
+      }
+    },
     "This device's key is revoked on the server. Mail saved on this device is removed.": {
       "extractionState": "manual",
       "localizations": {
@@ -4859,6 +5926,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese Datei ist größer, als das Konto erlaubt. Entferne sie oder teile sie anders."
+          }
+        }
+      }
+    },
+    "This folder is empty.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Ordner ist leer."
           }
         }
       }
@@ -4885,6 +5963,17 @@
         }
       }
     },
+    "This item belongs to someone else, or it is an email attachment.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Objekt gehört jemand anderem oder ist ein E-Mail-Anhang."
+          }
+        }
+      }
+    },
     "This kind of key cannot be used with the app.": {
       "extractionState": "manual",
       "localizations": {
@@ -4903,6 +5992,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieser Link lässt sich nicht als Nachricht öffnen."
+          }
+        }
+      }
+    },
+    "This link never expires. Anyone who has it can open the item until you turn the link off.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Link läuft nie ab. Jeder, der ihn hat, kann das Objekt öffnen, bis du den Link ausschaltest."
           }
         }
       }
@@ -5072,6 +6172,17 @@
         }
       }
     },
+    "Transfers": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übertragungen"
+          }
+        }
+      }
+    },
     "Trash": {
       "extractionState": "manual",
       "localizations": {
@@ -5079,6 +6190,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Papierkorb"
+          }
+        }
+      }
+    },
+    "Trash is empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papierkorb ist leer"
           }
         }
       }
@@ -5341,6 +6463,83 @@
         }
       }
     },
+    "Upload": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hochladen"
+          }
+        }
+      }
+    },
+    "Upload files, photos or a folder to start.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lade Dateien, Fotos oder einen Ordner hoch, um zu beginnen."
+          }
+        }
+      }
+    },
+    "Upload from Files": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Dateien hochladen"
+          }
+        }
+      }
+    },
+    "Upload from Photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Fotos hochladen"
+          }
+        }
+      }
+    },
+    "Uploaded": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hochgeladen"
+          }
+        }
+      }
+    },
+    "Uploads": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uploads"
+          }
+        }
+      }
+    },
+    "Uploads and downloads show here while they run.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uploads und Downloads erscheinen hier, solange sie laufen."
+          }
+        }
+      }
+    },
     "Use an app password instead": {
       "extractionState": "manual",
       "localizations": {
@@ -5385,6 +6584,28 @@
         }
       }
     },
+    "Videos": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos"
+          }
+        }
+      }
+    },
+    "View Options": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Darstellungsoptionen"
+          }
+        }
+      }
+    },
     "Waiting for a Reply": {
       "extractionState": "manual",
       "localizations": {
@@ -5392,6 +6613,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Warten auf Antwort"
+          }
+        }
+      }
+    },
+    "Waiting…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartet …"
           }
         }
       }
@@ -5440,6 +6672,17 @@
         }
       }
     },
+    "You are not allowed to do this with the selected items.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist mit den ausgewählten Objekten nicht erlaubt."
+          }
+        }
+      }
+    },
     "You are offline": {
       "extractionState": "manual",
       "localizations": {
@@ -5458,6 +6701,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du bist offline."
+          }
+        }
+      }
+    },
+    "You are on a mobile connection and the upload is %@. It may use a lot of your data plan.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist mit dem Mobilfunknetz verbunden, und der Upload ist %@ groß. Er kann viel Datenvolumen verbrauchen."
+          }
+        }
+      }
+    },
+    "You are on a mobile connection. Large uploads can use a lot of your data plan.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist mit dem Mobilfunknetz verbunden. Große Uploads können viel Datenvolumen verbrauchen."
+          }
+        }
+      }
+    },
+    "You can only view this item.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst dieses Objekt nur ansehen."
           }
         }
       }
@@ -5528,6 +6804,28 @@
         }
       }
     },
+    "Your access to the mailbox does not allow this.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Zugriff auf das Postfach erlaubt das nicht."
+          }
+        }
+      }
+    },
+    "Your account has no access to Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto hat keinen Zugriff auf Drive."
+          }
+        }
+      }
+    },
     "Your account has no access to notes.": {
       "extractionState": "manual",
       "localizations": {
@@ -5561,6 +6859,17 @@
         }
       }
     },
+    "Your account may not upload here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto darf hier nicht hochladen."
+          }
+        }
+      }
+    },
     "Your sign-in is no longer valid. Open Settings from the account button and sign in again.": {
       "extractionState": "manual",
       "localizations": {
@@ -5579,6 +6888,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deine Anmeldung ist nicht mehr gültig. Melde dich erneut an."
+          }
+        }
+      }
+    },
+    "Your storage is full. Empty the trash or free up space, then retry.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Speicher ist voll. Leere den Papierkorb oder schaffe Platz und versuche es erneut."
           }
         }
       }
