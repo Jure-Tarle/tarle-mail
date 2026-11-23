@@ -175,6 +175,61 @@ struct UploadQueueModelTests {
         #expect(second.items[0].state == .paused)
     }
 
+    private func storedJSON(_ url: URL) throws -> [[String: Any]] {
+        try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+    }
+
+    @Test func filesInsideTheBaseDirectoryArePersistedRelative() async throws {
+        let env = try await make()
+        env.http.hangPartUploads(true)
+        let queue = UploadQueueModel(session: env.session, persistenceURL: env.queueFile, baseDirectory: env.directory)
+        let outside = try temporaryDirectory().appending(path: "o.txt")
+        try Data("abcdef".utf8).write(to: outside)
+        await queue.enqueue([try env.file("a.txt"), outside], into: nil)
+        queue.pauseAll()
+        let stored = try storedJSON(env.queueFile)
+        #expect(stored[0]["relativePath"] as? String == "a.txt" && stored[0]["fileURL"] == nil)
+        #expect(stored[1]["relativePath"] == nil && stored[1]["fileURL"] != nil)
+
+        // The container moves: the same queue file, the files under another base.
+        let moved = try temporaryDirectory()
+        try FileManager.default.copyItem(at: env.directory.appending(path: "a.txt"), to: moved.appending(path: "a.txt"))
+        let after = UploadQueueModel(session: env.session, persistenceURL: env.queueFile, baseDirectory: moved)
+        #expect(after.items[0].fileURL.standardizedFileURL == moved.appending(path: "a.txt").standardizedFileURL)
+        #expect(after.items[1].fileURL.standardizedFileURL == outside.standardizedFileURL)
+    }
+
+    @Test func anOlderQueueWithAbsolutePathsIsMigrated() async throws {
+        let env = try await make()
+        let base = try temporaryDirectory()
+        let folder = base.appending(path: "DriveUploadFiles/x", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("abcdef".utf8).write(to: folder.appending(path: "a.txt"))
+        // The old container path no longer exists; the trailing part still does under the new base.
+        let legacy = """
+            [{"id":"\(UUID().uuidString)","fileURL":"file:///var/old/Container/Library/DriveUploadFiles/x/a.txt",\
+            "name":"a.txt","size":6,"parentID":null,"state":{"paused":{}},"sentBytes":0}]
+            """
+        try Data(legacy.utf8).write(to: env.queueFile)
+        let queue = UploadQueueModel(session: env.session, persistenceURL: env.queueFile, baseDirectory: base)
+        #expect(queue.items.count == 1)
+        #expect(queue.items[0].fileURL.standardizedFileURL == folder.appending(path: "a.txt").standardizedFileURL)
+        let stored = try storedJSON(env.queueFile)
+        #expect(stored[0]["relativePath"] as? String == "DriveUploadFiles/x/a.txt" && stored[0]["fileURL"] == nil)
+    }
+
+    @Test func anOlderQueueIsReadAsItWasWithoutABaseDirectory() async throws {
+        let env = try await make()
+        let file = try env.file("a.txt")
+        let legacy = """
+            [{"id":"\(UUID().uuidString)","fileURL":"\(file.absoluteString)",\
+            "name":"a.txt","size":6,"parentID":"d1","state":{"queued":{}},"sentBytes":0}]
+            """
+        try Data(legacy.utf8).write(to: env.queueFile)
+        let queue = UploadQueueModel(session: env.session, persistenceURL: env.queueFile)
+        #expect(queue.items.map(\.fileURL) == [file] && queue.items[0].parentID == "d1")
+    }
+
     @Test func finishedItemsAreNotKept() async throws {
         let env = try await make()
         let queue = UploadQueueModel(session: env.session, persistenceURL: env.queueFile)

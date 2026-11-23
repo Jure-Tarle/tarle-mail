@@ -169,6 +169,15 @@ public actor OutboxProcessor {
         return draft
     }
 
+    /// Takes a draft save back while it waits in the queue, so a discarded composer leaves no server draft. Returns
+    /// false when it is not a waiting draft save (it already started or finished).
+    public func cancelPendingSave(id: UUID) async throws -> Bool {
+        guard let entry = try await store.outbox(states: [.pending]).first(where: { $0.id == id }),
+              case .saveDraft = entry.item.payload
+        else { return false }
+        return try await store.cancelPendingOutbox(id: id) != nil
+    }
+
     /// Queues a failed item again.
     public func retry(id: UUID) async throws {
         try await store.requeueOutbox(id: id, lastError: nil)

@@ -17,15 +17,14 @@ public struct SnoozeOption: Identifiable, Equatable, Sendable {
     }
 
     /// Later today (18:00, only while it is at least two hours away), tomorrow 08:00, Saturday 09:00 (not on a
-    /// weekend) and Monday 08:00 (when that is not tomorrow).
+    /// weekend) and the following Monday 08:00 (when that is not tomorrow).
     public static func suggestions(now: Date = .now, calendar: Calendar = .current) -> [SnoozeOption] {
         var result: [SnoozeOption] = []
         if let evening = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: now), evening.timeIntervalSince(now) >= 2 * 3600 {
             result.append(SnoozeOption(kind: .laterToday, date: evening))
         }
-        if let start = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)),
-            let morning = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: start)
-        {
+        let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+        if let tomorrowStart, let morning = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrowStart) {
             result.append(SnoozeOption(kind: .tomorrow, date: morning))
         }
         let weekday = calendar.component(.weekday, from: now)
@@ -34,7 +33,10 @@ public struct SnoozeOption: Identifiable, Equatable, Sendable {
         {
             result.append(SnoozeOption(kind: .weekend, date: saturday))
         }
-        if let monday = calendar.nextDate(after: now, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime),
+        // Searching from the start of tomorrow keeps a Monday before 08:00 from answering with today.
+        if let tomorrowStart,
+            let monday = calendar.nextDate(
+                after: tomorrowStart, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime),
             let tomorrowOption = result.first(where: { $0.kind == .tomorrow }), !calendar.isDate(monday, inSameDayAs: tomorrowOption.date)
         {
             result.append(SnoozeOption(kind: .nextWeek, date: monday))
