@@ -67,10 +67,14 @@ final class RequestDelegate: NSObject, URLSessionDataDelegate, Sendable {
                 next.setValue(auth, forHTTPHeaderField: "Authorization")
             }
         } else {
-            next.setValue(nil, forHTTPHeaderField: "Authorization")
+            // URLSession keeps custom headers on redirects, so every credential header must be removed here.
+            for header in Self.credentialHeaders { next.setValue(nil, forHTTPHeaderField: header) }
         }
         return next
     }
+
+    /// Headers that carry credentials and must never reach another origin.
+    static let credentialHeaders = ["Authorization", "X-Tarle-Admin-Token"]
 
     static func sameOrigin(_ a: URL, _ b: URL) -> Bool {
         func origin(_ url: URL) -> (String?, String?, Int?) {

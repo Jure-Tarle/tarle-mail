@@ -49,12 +49,15 @@ final class SystemNotificationCenter: NotificationCenterClient {
         try? await center.setBadgeCount(count)
     }
 
-    /// Archive, Mark as Read and Reply with a text field; registered once at launch.
+    /// Archive, Mark as Read and Reply with a text field; registered once at launch. Every action changes the
+    /// account, so it asks for the passcode or Face ID first and cannot be used from a locked device.
     func registerCategories() {
-        let archive = UNNotificationAction(identifier: NotificationRoute.Action.archive, title: String(localized: "Archive"), options: [])
-        let read = UNNotificationAction(identifier: NotificationRoute.Action.markRead, title: String(localized: "Mark as Read"), options: [])
+        let archive = UNNotificationAction(
+            identifier: NotificationRoute.Action.archive, title: String(localized: "Archive"), options: [.authenticationRequired])
+        let read = UNNotificationAction(
+            identifier: NotificationRoute.Action.markRead, title: String(localized: "Mark as Read"), options: [.authenticationRequired])
         let reply = UNTextInputNotificationAction(
-            identifier: NotificationRoute.Action.reply, title: String(localized: "Reply"), options: [],
+            identifier: NotificationRoute.Action.reply, title: String(localized: "Reply"), options: [.authenticationRequired],
             textInputButtonTitle: String(localized: "Send"), textInputPlaceholder: String(localized: "Your reply"))
         let category = UNNotificationCategory(
             identifier: NotificationRoute.category, actions: [reply, read, archive], intentIdentifiers: [], options: [])

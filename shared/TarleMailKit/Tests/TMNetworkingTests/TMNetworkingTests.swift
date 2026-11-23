@@ -30,6 +30,20 @@ struct HTTPClientTests {
         #expect(requests[1].value(forHTTPHeaderField: "Authorization") == nil)
     }
 
+    @Test func crossHostRedirectDropsTheAdminToken() async throws {
+        StubURLProtocol.install { request in
+            request.url?.host() == "a.example"
+                ? .redirect(location: "https://b.example/final")
+                : .response(status: 200)
+        }
+        _ = try await StubURLProtocol.makeClient().send(
+            HTTPRequest(url: url("https://a.example/start"), headers: ["X-Tarle-Admin-Token": "admintok"], credential: credential))
+        let requests = StubURLProtocol.requests
+        #expect(requests[0].value(forHTTPHeaderField: "X-Tarle-Admin-Token") == "admintok")
+        #expect(requests[1].url?.host() == "b.example")
+        #expect(requests[1].value(forHTTPHeaderField: "X-Tarle-Admin-Token") == nil)
+    }
+
     @Test func differentPortDropsAuthorization() async throws {
         StubURLProtocol.install { request in
             request.url?.port == nil
