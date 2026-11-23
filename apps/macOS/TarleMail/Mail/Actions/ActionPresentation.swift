@@ -138,5 +138,13 @@ struct MessageActionMenu: View {
         Divider()
         MailActionButton(model: model, action: model?.flagAction(ids: ids) ?? .setFlagged(true), ids: ids, identifier: "action.flag")
         MailActionButton(model: model, action: model?.readAction(ids: ids) ?? .setRead(true), ids: ids, identifier: "action.read")
+        if let model, model.session?.features.extras == true {
+            Divider()
+            let title: LocalizedStringKey = model.isSnoozedList ? "Unsnooze" : "Snooze"
+            Menu(title, systemImage: "moon.zzz") {
+                SnoozeMenuItems(model: model, ids: ids)
+            }
+            .accessibilityIdentifier("action.snooze")
+        }
     }
 }

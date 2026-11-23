@@ -14,6 +14,7 @@ enum MailColumn: Hashable {
 enum SidebarItem: Hashable {
     case mail(MailSelection)
     case drive(DriveView)
+    case contacts
 }
 
 /// What the search looks at: the open folder or every mailbox (plans/01 M4.3).
@@ -37,6 +38,18 @@ final class MailWindowModel {
     /// The Drive place shown instead of the mail columns, and what the window shows of Drive.
     private(set) var drivePlace: DriveView?
     private(set) var drive: DriveWorkspace?
+    /// The address book shown instead of the mail columns (plans/01 M6.6).
+    private(set) var contacts: ContactsWorkspace?
+    /// The reminders that came due without a reply, for the section on top of All Inboxes (plans/01 M6.2).
+    private(set) var followUps: DueFollowUpsModel?
+    /// What the last Tarle Mail extra did (snooze, reminder, unsubscribe): a banner at the bottom, with an optional Undo.
+    var notice: WindowNotice?
+    /// The date picker popover of the Snooze menu is open.
+    var isPickingSnoozeDate = false
+    /// The rows the date picker snoozes; nil means the selection.
+    var snoozeTargetIDs: Set<String>?
+    /// The notes inspector of the reader is open (plans/01 M6.4).
+    var isNotesShown = false
     /// Set by the menu; the window moves the keyboard focus and clears it.
     var focusRequest: MailColumn?
     var isSearchPresented = false
@@ -58,6 +71,7 @@ final class MailWindowModel {
 
     @ObservationIgnored private var listTask: Task<Void, Never>?
     @ObservationIgnored private var mailboxesTask: Task<Void, Never>?
+    @ObservationIgnored var noticeTask: Task<Void, Never>?
 
     init(environment: AppEnvironment, recents: any RecentSearchStore = InMemoryRecentSearchStore(), driveHub: DriveHub? = nil) {
         self.environment = environment
@@ -68,6 +82,7 @@ final class MailWindowModel {
     /// The title of the selected folder, for the window title.
     var title: String {
         if let drivePlace { return String(localized: drivePlace.title) }
+        if contacts != nil { return String(localized: "Contacts") }
         guard let selection, let mailboxes else { return String(localized: "Tarle Mail") }
         let entries = mailboxes.favorites + mailboxes.groups.flatMap { $0.roleFolders + $0.customFolders }
         return entries.first { $0.selection == selection }?.title ?? String(localized: "Tarle Mail")
@@ -81,7 +96,10 @@ final class MailWindowModel {
         self.session = session
         let mailboxes = MailboxListModel(session: session)
         self.mailboxes = mailboxes
-        reader = ReaderModel(session: session, linkPolicy: LinkPolicy(allowsCalls: false), imageScheme: ReaderModel.imageScheme)
+        reader = ReaderModel(
+            session: session, markReadPolicy: LocalPreference.markRead().policy, linkPolicy: LinkPolicy(allowsCalls: false),
+            imageScheme: ReaderModel.imageScheme)
+        followUps = DueFollowUpsModel(session: session)
         search = SearchModel(session: session, scope: .allMailboxes, recents: recents)
         outbox = OutboxModel(session: session)
         mailboxesTask = Task { await mailboxes.start() }
@@ -90,18 +108,24 @@ final class MailWindowModel {
 
     var sidebarSelection: SidebarItem? {
         if let drivePlace { return .drive(drivePlace) }
+        if contacts != nil { return .contacts }
         return selection.map(SidebarItem.mail)
     }
 
     func selectSidebar(_ item: SidebarItem?) {
         switch item {
         case .drive(let place)?:
+            leaveContacts()
             showDrive(place)
+        case .contacts?:
+            showContacts()
         case .mail(let selection)?:
             leaveDrive()
+            leaveContacts()
             select(selection)
         case nil:
             leaveDrive()
+            leaveContacts()
             select(nil)
         }
     }
@@ -130,6 +154,19 @@ final class MailWindowModel {
         drivePlace = nil
     }
 
+    /// Shows the address book in the content column. Does nothing for an account without the contacts scope.
+    func showContacts() {
+        guard let session, session.features.contacts else { return }
+        leaveDrive()
+        guard contacts == nil else { return }
+        contacts = ContactsWorkspace(session: session)
+    }
+
+    private func leaveContacts() {
+        contacts?.stop()
+        contacts = nil
+    }
+
     func select(_ selection: MailSelection?) {
         guard selection != self.selection || list == nil else { return }
         listTask?.cancel()
@@ -154,6 +191,11 @@ final class MailWindowModel {
 
     private func detach() {
         leaveDrive()
+        leaveContacts()
+        noticeTask?.cancel()
+        followUps = nil
+        notice = nil
+        isNotesShown = false
         listTask?.cancel()
         mailboxesTask?.cancel()
         list?.stop()
@@ -178,7 +220,7 @@ final class MailWindowModel {
 
     /// The message the reader shows: the one selected row of the list, or the selected search result.
     var openEmailID: String? {
-        if drivePlace != nil { return nil }
+        if drivePlace != nil || contacts != nil { return nil }
         if isSearching { return searchSelection }
         guard let list, list.selectedIDs.count == 1 else { return nil }
         return list.selectedIDs.first
@@ -219,7 +261,7 @@ final class MailWindowModel {
     // MARK: Actions (plans/01 M4.1)
 
     func availability(of action: MailAction, ids: Set<String>? = nil) -> ActionAvailability {
-        guard let list, !isSearching, drivePlace == nil else {
+        guard let list, !isSearching, drivePlace == nil, contacts == nil else {
             return .disabled(isSearching ? .notAvailableHere : .nothingSelected)
         }
         return list.availability(of: action, ids: ids)
@@ -234,7 +276,7 @@ final class MailWindowModel {
         .setFlagged(rows(of: ids).contains { !$0.isFlagged })
     }
 
-    private func rows(of ids: Set<String>?) -> [MessageRow] {
+    func rows(of ids: Set<String>?) -> [MessageRow] {
         guard let list else { return [] }
         let wanted = ids ?? list.selectedIDs
         return list.rows.filter { wanted.contains($0.id) }

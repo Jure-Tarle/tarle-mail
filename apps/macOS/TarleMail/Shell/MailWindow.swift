@@ -15,6 +15,9 @@ struct MailWindow: View {
     @Environment(\.openSettings) private var openSettings
     /// The Drive place of the last session, shown again once the profile says the account has Drive.
     @State private var pendingDrive: DriveView?
+    /// The address book was open in the last session; it comes back once the profile says the account has contacts.
+    @State private var pendingContacts = false
+    @AppStorage(LocalPreference.markReadKey) private var markRead = MarkReadSetting.afterOneSecond
 
     private let environment: AppEnvironment
 
@@ -31,10 +34,12 @@ struct MailWindow: View {
         searchableColumns
             .toolbar { MailToolbar(model: model, context: context) }
             .focusedSceneValue(model)
+            .overlay(alignment: .bottom) { WindowNoticeBanner(model: model) }
             .accessibilityIdentifier("mail.window")
             .modifier(MailDialogs(model: model, context: context))
             .task(id: environment.activeSession?.id) {
                 pendingDrive = DriveView(storageKey: storedSelection)
+                pendingContacts = storedSelection == ContactsWorkspace.storageKey
                 model.attach(to: environment.activeSession, restoring: MailSelection(storageKey: storedSelection))
             }
             .onChange(of: model.session?.features.drive, initial: true) { _, available in
@@ -44,13 +49,20 @@ struct MailWindow: View {
                 pendingDrive = nil
                 model.showDrive(place)
             }
+            .onChange(of: model.session?.features.contacts, initial: true) { _, available in
+                guard available == true, pendingContacts else { return }
+                pendingContacts = false
+                model.showContacts()
+            }
+            .onChange(of: markRead, initial: true) { _, setting in model.reader?.markReadPolicy = setting.policy }
             .onChange(of: undoManager, initial: true) { _, manager in model.undoManager = manager }
             .onChange(of: model.sidebarSelection) { _, item in
-                // Until the stored Drive place is back, the mail folder that opened meanwhile must not replace it.
-                guard pendingDrive == nil else { return }
+                // Until the stored Drive place or the address book is back, the mail folder that opened meanwhile must not replace it.
+                guard pendingDrive == nil, !pendingContacts else { return }
                 switch item {
                 case .mail(let selection)?: storedSelection = selection.storageKey
                 case .drive(let place)?: storedSelection = place.storageKey
+                case .contacts?: storedSelection = ContactsWorkspace.storageKey
                 case nil: storedSelection = ""
                 }
             }
@@ -69,6 +81,9 @@ struct MailWindow: View {
             if let drive = model.drive {
                 DriveColumn(workspace: drive, focus: $focus)
                     .navigationSplitViewColumnWidth(min: 460, ideal: 640, max: 1000)
+            } else if let contacts = model.contacts {
+                ContactsColumn(workspace: contacts, focus: $focus)
+                    .navigationSplitViewColumnWidth(min: 420, ideal: 560, max: 900)
             } else {
                 MessageListColumn(model: model, focus: $focus)
                     .navigationSplitViewColumnWidth(min: 280, ideal: 360, max: 520)
@@ -76,6 +91,8 @@ struct MailWindow: View {
         } detail: {
             if let drive = model.drive {
                 DriveInspector(workspace: drive)
+            } else if let contacts = model.contacts {
+                ContactDetailView(workspace: contacts)
             } else {
                 ReaderColumn(model: model, focus: $focus)
             }
@@ -87,9 +104,9 @@ struct MailWindow: View {
     private var searchableColumns: some View {
         @Bindable var model = model
         return columns
-            .searchable(text: searchText, isPresented: $model.isSearchPresented, placement: .toolbar, prompt: model.drive == nil ? Text("Search mail") : Text("Search files"))
+            .searchable(text: searchText, isPresented: $model.isSearchPresented, placement: .toolbar, prompt: searchPrompt)
             .searchSuggestions {
-                if model.drive == nil, let search = model.search {
+                if model.drive == nil, model.contacts == nil, let search = model.search {
                     ForEach(search.recentSearches, id: \.self) { recent in
                         Label(recent, systemImage: "clock.arrow.circlepath")
                             .searchCompletion(recent)
@@ -97,24 +114,34 @@ struct MailWindow: View {
                 }
             }
             .searchScopes($model.searchScope) {
-                if model.drive == nil {
+                if model.drive == nil, model.contacts == nil {
                     Text("All Mailboxes").tag(SearchScopeChoice.allMailboxes)
                     Text("This Mailbox").tag(SearchScopeChoice.currentMailbox)
                 }
             }
             .onSubmit(of: .search) {
-                if model.drive == nil, let search = model.search { Task { await search.submit() } }
+                if model.drive == nil, model.contacts == nil, let search = model.search { Task { await search.submit() } }
             }
             .onChange(of: model.search?.queryText) { _, _ in
                 if let search = model.search { Task { await search.queryChanged() } }
             }
     }
 
+    private var searchPrompt: Text {
+        if model.drive != nil { Text("Search files") } else if model.contacts != nil { Text("Search contacts") } else { Text("Search mail") }
+    }
+
     private var searchText: Binding<String> {
         Binding(
-            get: { model.drive?.searchText ?? model.search?.queryText ?? "" },
+            get: { model.drive?.searchText ?? model.contacts?.searchText ?? model.search?.queryText ?? "" },
             set: { text in
-                if let drive = model.drive { drive.updateSearch(text) } else { model.search?.queryText = text }
+                if let drive = model.drive {
+                    drive.updateSearch(text)
+                } else if let contacts = model.contacts {
+                    contacts.updateSearch(text)
+                } else {
+                    model.search?.queryText = text
+                }
             })
     }
 
@@ -131,7 +158,7 @@ struct MailToolbar: ToolbarContent {
     let context: CommandContext
 
     var body: some ToolbarContent {
-        if model.drive == nil { mailItems }
+        if model.drive == nil, model.contacts == nil { mailItems }
         ToolbarItem(placement: .status) {
             SyncIndicator(session: model.session)
         }
@@ -151,10 +178,18 @@ struct MailToolbar: ToolbarContent {
             MailActionButton(model: model, action: .markSpam, identifier: "toolbar.spam")
             MoveMenu(model: model, identifier: "toolbar.move")
             MailActionButton(model: model, action: model.flagAction(), identifier: "toolbar.flag")
-            Button("Snooze", systemImage: "moon.zzz") {}
-                .disabled(true)
-                .help("Available in a later version.")
+            SnoozeToolbarButton(model: model)
+            notesButton
         }
+    }
+
+    private var notesButton: some View {
+        let enabled = model.isEnabled(.toggleNotes)
+        return Button("Notes", systemImage: "note.text") { model.run(.toggleNotes, in: context) }
+            .disabled(!enabled)
+            .help(enabled ? Text("Show or hide the notes of this conversation") : Text(verbatim: model.session?.features.extras == true
+                ? ActionPresentation.explanation(of: .nothingSelected) : String(localized: "This needs a sign-in with the extras permission.")))
+            .accessibilityIdentifier("toolbar.notes")
     }
 
     private func commandButton(_ title: LocalizedStringKey, _ symbol: String, _ command: MailCommand, id: String) -> some View {

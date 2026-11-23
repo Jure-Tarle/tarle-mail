@@ -36,9 +36,12 @@ enum UITesting {
     static let serverHost = "mail.example.test"
     static let signedInEmail = "ada@example.test"
 
+    /// With `-uiTestingDueFollowUp`, a reminder for the sent message `m5` is due, so All Inboxes shows its section.
+    static var hasDueFollowUp: Bool { ProcessInfo.processInfo.arguments.contains("-uiTestingDueFollowUp") }
+
     @MainActor
-    static func configuration(signedIn: Bool = startsSignedIn) -> AppEnvironmentConfiguration {
-        let server = FakeServer()
+    static func configuration(signedIn: Bool = startsSignedIn, dueFollowUp: Bool = hasDueFollowUp) -> AppEnvironmentConfiguration {
+        let server = FakeServer(dueFollowUp: dueFollowUp)
         let credentials = InMemoryCredentialStore()
         let registry = InMemoryAccountRegistry()
         if signedIn {
@@ -62,6 +65,11 @@ enum UITesting {
 
 final class FakeServer: Sendable {
     let drive = FakeDrive()
+    let extras: FakeExtrasServer
+
+    init(dueFollowUp: Bool = false) {
+        extras = FakeExtrasServer(dueFollowUp: dueFollowUp)
+    }
 
     func credential(email: String, keyKind: KeyKind) -> AccountCredential {
         AccountCredential(
@@ -78,6 +86,11 @@ final class FakeServer: Sendable {
         let host = request.url.host() ?? ""
         let path = request.url.path
         if path.hasPrefix("/api/v1/drive/") { return drive.respond(request) }
+        if path != "/api/v1/contacts/search",
+            let response = extras.handle(request, isDeviceKey: request.credential?.bearerKey.hasPrefix("ep_fake_") == true)
+        {
+            return response
+        }
         switch (request.method, path) {
         case (.get, "/.well-known/jmap"):
             switch host {
@@ -259,14 +272,14 @@ enum FakeMailbox {
         let now = Date.now
         func mail(
             _ id: String, _ subject: String, from: (String, String), minutesAgo: Double, unread: Bool = false, flagged: Bool = false,
-            attachment: Bool = false, box: String = "mb1~inbox", preview: String
+            attachment: Bool = false, box: String = "mb1~inbox", to: (String, String)? = nil, preview: String
         ) -> EmailSummary {
             var keywords: Set<Keyword> = []
             if !unread { keywords.insert(.seen) }
             if flagged { keywords.insert(.flagged) }
             return EmailSummary(
                 id: id, threadId: "t-\(id)", mailboxIds: [box], keywords: keywords,
-                from: [EmailAddress(name: from.0, email: from.1)], to: [EmailAddress(name: "Ada", email: owner)], subject: subject,
+                from: [EmailAddress(name: from.0, email: from.1)], to: [EmailAddress(name: to?.0 ?? "Ada", email: to?.1 ?? owner)], subject: subject,
                 receivedAt: now.addingTimeInterval(-minutesAgo * 60), preview: preview, hasAttachment: attachment, size: 2048)
         }
         return [
@@ -278,6 +291,8 @@ enum FakeMailbox {
                  preview: "Please find the invoice for November attached."),
             mail("m4", "Project plan", from: ("Grace Hopper", "grace@example.test"), minutesAgo: 2000, flagged: true,
                  preview: "The plan for the next quarter, with the milestones we discussed."),
+            mail("m5", "Sent hello", from: ("Ada", owner), minutesAgo: 3000, box: "mb1~sent", to: ("Grace Hopper", "grace@example.test"),
+                 preview: "Hello Grace, are you free to talk about the plan?"),
             mail("s1", "Support request 1", from: ("Customer", "customer@example.net"), minutesAgo: 90, unread: true,
                  box: "mb2~inbox", preview: "My order has not arrived yet."),
         ]

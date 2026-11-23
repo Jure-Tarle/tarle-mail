@@ -19,8 +19,8 @@ enum TestFailure: Error {
 
 /// An app model on the fake server, signed in through the real onboarding path, with the first sync done.
 @MainActor
-func signedInApp(email: String = "ada@example.test") async throws -> (app: AppModel, session: AccountSession) {
-    let app = AppModel(configuration: UITesting.configuration(signedIn: false))
+func signedInApp(email: String = "ada@example.test", dueFollowUp: Bool = false) async throws -> (app: AppModel, session: AccountSession) {
+    let app = AppModel(configuration: UITesting.configuration(signedIn: false, dueFollowUp: dueFollowUp))
     await app.accounts.submitServer("mail.example.test")
     await app.accounts.submitCredentials(email: email, password: "secret")
     guard let session = app.environment.activeSession else { throw TestFailure.notSignedIn }

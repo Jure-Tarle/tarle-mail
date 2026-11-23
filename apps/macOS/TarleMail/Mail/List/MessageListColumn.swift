@@ -26,7 +26,7 @@ private struct MessageListContent: View {
     let model: MailWindowModel
     @Bindable var list: MessageListModel
     var focus: FocusState<MailColumn?>.Binding
-    @AppStorage("list.previewLines") private var previewLines = 2
+    @AppStorage(LocalPreference.previewLinesKey) private var previewLines = 2
     @AppStorage(WebShortcuts.defaultsKey) private var webShortcuts = false
     @State private var awaitingSecondKey = false
 
@@ -38,7 +38,18 @@ private struct MessageListContent: View {
             content
         }
         .overlay(alignment: .bottom) { ActionErrorBanner(list: list) }
+        .task(id: followUpsKey) { await model.loadFollowUps() }
         .accessibilityIdentifier("messageList")
+    }
+
+    /// The due reminders sit on top of All Inboxes, for accounts with the extras.
+    private var showsFollowUps: Bool {
+        list.selection == .allInboxes && model.session?.features.extras == true
+    }
+
+    /// Reloads the reminders when the list shows them for the first time and whenever it syncs.
+    private var followUpsKey: String {
+        "\(showsFollowUps)-\(model.session?.syncStatus == .syncing)"
     }
 
     @ViewBuilder
@@ -76,6 +87,9 @@ private struct MessageListContent: View {
 
     private var rows: some View {
         List(selection: $list.selectedIDs) {
+            if showsFollowUps, let followUps = model.followUps {
+                DueFollowUpsSection(model: model, followUps: followUps)
+            }
             ForEach(list.rows) { row in
                 MessageRowView(email: row.email, showsRecipient: showsRecipient, previewLines: previewLines)
                     .draggable(DraggedMessages(ids: list.selectedIDs.contains(row.id) ? list.selectedIDs : [row.id]))

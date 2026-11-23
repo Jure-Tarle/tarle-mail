@@ -20,7 +20,7 @@ struct ReaderColumn: View {
 
 private struct ReaderContent: View {
     @Environment(AppModel.self) private var app
-    let model: MailWindowModel
+    @Bindable var model: MailWindowModel
     let reader: ReaderModel
     var focus: FocusState<MailColumn?>.Binding
 
@@ -32,7 +32,22 @@ private struct ReaderContent: View {
             .task(id: openID) {
                 if let openID { await reader.open(emailId: openID) } else { reader.close() }
             }
+            .inspector(isPresented: $model.isNotesShown) { notes }
             .accessibilityIdentifier("reader")
+    }
+
+    /// The notes of the open conversation (plans/01 M6.4); any message of the conversation addresses them.
+    @ViewBuilder
+    private var notes: some View {
+        Group {
+            if let session = model.session, session.features.extras, let openID {
+                NotesInspector(session: session, messageID: openID)
+                    .id(openID)
+            } else {
+                EmptyStateView(title: "No message selected", systemImage: "note.text", message: "Select a message to see the notes of its conversation.")
+            }
+        }
+        .inspectorColumnWidth(min: 240, ideal: 300, max: 440)
     }
 
     @ViewBuilder
@@ -50,7 +65,7 @@ private struct ReaderContent: View {
             failureView(failure)
         case .loaded:
             if let detail = reader.detail, let rendered = reader.rendered {
-                MessageView(reader: reader, detail: detail, rendered: rendered, focus: focus)
+                MessageView(model: model, reader: reader, detail: detail, rendered: rendered, focus: focus)
             } else {
                 LoadingStateView("Loading message…")
             }
@@ -83,6 +98,7 @@ private struct ReaderContent: View {
 }
 
 private struct MessageView: View {
+    let model: MailWindowModel
     let reader: ReaderModel
     let detail: EmailDetail
     let rendered: RenderedMail
@@ -94,7 +110,7 @@ private struct MessageView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                MessageHeader(detail: detail)
+                MessageHeader(model: model, reader: reader, detail: detail)
                 if reader.remoteDecision == .blocked {
                     RemoteContentBanner(reader: reader)
                 }
@@ -152,6 +168,8 @@ private struct MessageView: View {
 }
 
 private struct MessageHeader: View {
+    let model: MailWindowModel
+    let reader: ReaderModel
     let detail: EmailDetail
 
     var body: some View {
@@ -174,6 +192,11 @@ private struct MessageHeader: View {
                     .font(TMTypography.timestamp)
                     .foregroundStyle(TMColor.secondaryLabel)
             }
+            if reader.session.features.extras {
+                MessageExtrasBar(
+                    model: model, session: reader.session, messageID: detail.summary.id, sender: sender, isSent: isSent)
+                    .id(detail.summary.id)
+            }
             Divider()
         }
         .accessibilityElement(children: .contain)
@@ -181,6 +204,13 @@ private struct MessageHeader: View {
     }
 
     private var sender: EmailAddress? { detail.summary.from.first }
+
+    /// The message sits in a Sent folder: it is the user's own, so the header shows its opens.
+    private var isSent: Bool {
+        detail.summary.mailboxIds.contains { id in
+            if case .role(_, .sent)? = MailboxRef(encoded: id) { true } else { false }
+        }
+    }
 
     private var subject: String {
         let text = detail.summary.subject?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
