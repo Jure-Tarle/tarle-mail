@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 import TMNetworking
 import TMServerAPI
@@ -38,6 +39,31 @@ struct DriveBrowserModelTests {
         #expect(model.storageUsed == 2500 && model.storageLimit == 10_000 && model.storageFraction == 0.25)
         let query = queryItems(try #require(http.requests("GET", list).last))
         #expect(query["view"] == "my" && query["parent"] == "d1" && query["q"] == nil && query["types"] == nil)
+    }
+
+    @Test func aLoadThatChangesOnlyTheItemsIsObservable() async throws {
+        let (model, http) = try await make(items: sample)
+        await model.reload()
+        #expect(model.state == .loaded)
+        let revision = model.revision
+        let changed = Counter()
+        withObservationTracking({ _ = model.rows }, onChange: { changed.increment() })
+        http.json("GET", list, listingJSON(sample + [entryJSON("f3", "new.txt", size: 1, owner: "Bob", updated: "2026-11-04T10:00:00Z")]))
+        await model.reload()
+        #expect(model.state == .loaded && model.rows.count == 4)
+        #expect(changed.value == 1)
+        #expect(model.revision == revision + 1)
+    }
+
+    @Test func changesYieldAfterEveryLoad() async throws {
+        let (model, http) = try await make(items: sample)
+        var iterator = model.changes().makeAsyncIterator()
+        await model.reload()
+        #expect(await iterator.next() != nil)
+        http.json("GET", list, listingJSON([]))
+        await model.reload()
+        #expect(await iterator.next() != nil)
+        #expect(model.state == .empty)
     }
 
     @Test func noQuotaMeansNoFraction() async throws {

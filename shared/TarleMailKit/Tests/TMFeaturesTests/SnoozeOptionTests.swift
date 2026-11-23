@@ -60,6 +60,27 @@ struct SnoozeOptionTests {
         #expect(result[.tomorrow] == local(11, 30, 8))
     }
 
+    @Test func onMondayBeforeEightNextWeekIsTheFollowingMonday() {
+        // 2026-11-30 is a Monday.
+        for hour in [0, 7] {
+            let now = local(11, 30, hour)
+            let result = suggestions(now)
+            #expect(result[.tomorrow] == local(12, 1, 8))
+            #expect(result[.nextWeek] == local(12, 7, 8))
+            #expect(kinds(now).contains(.nextWeek))
+        }
+        #expect(suggestions(local(11, 30, 9))[.nextWeek] == local(12, 7, 8))
+    }
+
+    @Test func nextWeekAcrossTheFallBackIsStillMondayEight() {
+        // Monday 2026-10-19 early: the following Monday 2026-10-26 is after the change on Sunday 10-25.
+        let result = suggestions(local(10, 19, 6))
+        #expect(result[.nextWeek] == Date(timeIntervalSince1970: ISO.utc(2026, 10, 26, 7)))
+        // Monday 2026-03-23 early: the following Monday 2026-03-30 is after the spring change on 03-29.
+        let spring = suggestions(local(3, 23, 6))
+        #expect(spring[.nextWeek] == Date(timeIntervalSince1970: ISO.utc(2026, 3, 30, 6)))
+    }
+
     @Test func idsAreStablePerKind() {
         let ids = SnoozeOption.suggestions(now: local(11, 25, 10), calendar: berlin).map(\.id)
         #expect(ids == ["laterToday", "tomorrow", "weekend", "nextWeek"])

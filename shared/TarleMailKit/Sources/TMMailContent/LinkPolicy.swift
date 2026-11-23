@@ -7,6 +7,14 @@ public struct MailtoComponents: Equatable, Sendable {
     public var bcc: [String]
     public var subject: String?
     public var body: String?
+
+    public init(to: [String] = [], cc: [String] = [], bcc: [String] = [], subject: String? = nil, body: String? = nil) {
+        self.to = to
+        self.cc = cc
+        self.bcc = bcc
+        self.subject = subject
+        self.body = body
+    }
 }
 
 public enum LinkDecision: Equatable, Sendable {

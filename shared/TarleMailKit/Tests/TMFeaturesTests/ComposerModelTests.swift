@@ -123,11 +123,11 @@ struct ComposeBuilderTests {
 struct ComposerModelTests {
     private func composer(
         _ f: Fixture, _ mode: ComposeMode = .new, undoDelay: Duration = .zero, autosave: Duration = .seconds(5),
-        sleep: @escaping @Sendable (Duration) async throws -> Void = neverSleep
+        sleep: @escaping @Sendable (Duration) async throws -> Void = neverSleep, draftID: UUID? = nil
     ) async -> ComposerModel {
         let model = ComposerModel(
-            session: f.session, mode: mode, undoDelay: undoDelay, autosaveInterval: autosave, now: f.clock.closure, sleep: sleep,
-            dateText: { _ in "DATE" })
+            session: f.session, mode: mode, undoDelay: undoDelay, autosaveInterval: autosave, draftID: draftID,
+            now: f.clock.closure, sleep: sleep, dateText: { _ in "DATE" })
         await model.prepare()
         return model
     }
@@ -262,6 +262,30 @@ struct ComposerModelTests {
         #expect(draft.htmlBody == "<p>body</p>" && draft.inReplyTo == ["x@y"])
         // Resumed bodies already contain their signature.
         #expect(!model.htmlBody.contains("data-tm-signature"))
+    }
+
+    @Test func theDraftIdIsPublicAndCanBeChosenOrResumed() async throws {
+        let f = try await fixture()
+        let chosen = UUID()
+        let model = await composer(f, draftID: chosen)
+        #expect(model.draftID == chosen)
+        model.addRecipients("bob@example.com", to: .to)
+        #expect(model.makeDraft()?.id == chosen)
+
+        let saved = Draft(identityId: jureIdentity.id, subject: "Draft", messageId: "keep@example.com", updatedAt: f.clock.now)
+        #expect(await composer(f, .resume(saved)).draftID == saved.id)
+        #expect(await composer(f, .resume(saved), draftID: chosen).draftID == chosen)
+        #expect(await composer(f).draftID != chosen)
+    }
+
+    @Test func theServerDraftIdAppearsAfterTheSave() async throws {
+        let f = try await fixture()
+        let model = await composer(f)
+        #expect(model.serverDraftEmailID == nil)
+        model.addRecipients("bob@example.com", to: .to)
+        await model.autosaveIfNeeded()
+        await f.session.services.outbox.process()
+        #expect(try await eventually { model.serverDraftEmailID == "srv1" })
     }
 
     // MARK: Message-ID
@@ -458,6 +482,40 @@ struct ComposerModelTests {
         let first = try #require(f.service.drafts.first)
         #expect(first.destroying.isEmpty && first.messageId == model.makeDraft()?.messageId)
         #expect(first.draft.subject == "Plan")
+    }
+
+    @Test func cancelPendingSaveLeavesNoServerDraft() async throws {
+        let f = try await fixture()
+        let model = await composer(f)
+        // The worker is busy with a held update, so the save waits in the queue.
+        f.service.holdUpdates(true)
+        try await f.session.services.outbox.setKeywords(emailId: "e1", add: [.flagged])
+        #expect(try await eventually { try await f.store.outbox(states: [.inFlight]).count == 1 })
+        model.addRecipients("bob@example.com", to: .to)
+        await model.autosaveIfNeeded()
+        #expect(try await f.store.outbox(states: [.pending]).count == 1)
+        #expect(await model.cancelPendingSave() == 1)
+        #expect(try await f.store.outbox(states: [.pending]).isEmpty)
+        f.service.holdUpdates(false)
+        await f.session.services.outbox.process()
+        #expect(f.service.drafts.isEmpty)
+        // Nothing left to take back.
+        #expect(await model.cancelPendingSave() == 0)
+        // A later change is saved again.
+        model.subject = "Again"
+        await model.autosaveIfNeeded()
+        await f.session.services.outbox.process()
+        #expect(f.service.drafts.count == 1)
+    }
+
+    @Test func cancelPendingSaveKeepsASaveThatAlreadyWent() async throws {
+        let f = try await fixture()
+        let model = await composer(f)
+        model.addRecipients("bob@example.com", to: .to)
+        await model.autosaveIfNeeded()
+        await f.session.services.outbox.process()
+        #expect(await model.cancelPendingSave() == 0)
+        #expect(f.service.drafts.count == 1)
     }
 
     @Test func laterSavesReplaceTheServerDraft() async throws {

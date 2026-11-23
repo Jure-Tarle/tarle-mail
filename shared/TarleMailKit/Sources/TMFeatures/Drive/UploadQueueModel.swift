@@ -45,6 +45,11 @@ public struct UploadItem: Identifiable, Hashable, Codable, Sendable {
 /// The queue is written to `persistenceURL` (JSON) on every change of state, so after a restart the items are back:
 /// an upload that was running comes back queued and ``DriveUploader`` finds the open upload on the server by its
 /// fingerprint, sending only the missing parts. The queue does not run by itself after a restart: call ``start()``.
+///
+/// Files inside `baseDirectory` (the app container, for files the app copied) are stored as paths relative to it, so
+/// they are found again after the container moves (an iOS app update). Files elsewhere stay absolute. A queue written
+/// before this, with absolute paths, is read as before; a path that no longer exists is looked up under
+/// `baseDirectory` by its trailing path components, and the queue is written again in the new form.
 @MainActor
 @Observable
 public final class UploadQueueModel {
@@ -56,6 +61,7 @@ public final class UploadQueueModel {
     public private(set) var lastError: LoadFailure?
 
     @ObservationIgnored private let persistenceURL: URL?
+    @ObservationIgnored private let baseDirectory: URL?
     @ObservationIgnored private var runs: [UUID: Run] = [:]
     /// Uploaders whose upload is open on the server, so ``cancel(_:)`` can abort it.
     @ObservationIgnored private var uploaders: [UUID: DriveUploader] = [:]
@@ -66,10 +72,13 @@ public final class UploadQueueModel {
         var task: Task<Void, Never>?
     }
 
-    public init(session: AccountSession, persistenceURL: URL? = nil) {
+    public init(session: AccountSession, persistenceURL: URL? = nil, baseDirectory: URL? = nil) {
         self.session = session
         self.persistenceURL = persistenceURL
-        items = Self.restore(from: persistenceURL)
+        self.baseDirectory = baseDirectory
+        let restored = Self.restore(from: persistenceURL, base: baseDirectory)
+        items = restored.items
+        if restored.migrated { persist() }
     }
 
     // MARK: Derived state
@@ -279,24 +288,82 @@ public final class UploadQueueModel {
 
     // MARK: Persistence
 
+    /// An item as written to disk: the file as a path relative to the base directory when it lies inside, else absolute.
+    private struct StoredItem: Codable {
+        var id: UUID
+        var fileURL: URL?
+        var relativePath: String?
+        var name: String
+        var size: Int64
+        var parentID: String?
+        var state: UploadState
+        var sentBytes: Int64
+    }
+
     private func persist() {
         guard let persistenceURL else { return }
         // Best effort: the next change writes the queue again.
-        let open = items.filter { $0.state != .done }
+        let open = items.filter { $0.state != .done }.map(stored)
         if let data = try? JSONEncoder().encode(open) {
             try? data.write(to: persistenceURL, options: .atomic)
         }
     }
 
-    private static func restore(from url: URL?) -> [UploadItem] {
+    private func stored(_ item: UploadItem) -> StoredItem {
+        var stored = StoredItem(
+            id: item.id, fileURL: item.fileURL, relativePath: nil, name: item.name, size: item.size,
+            parentID: item.parentID, state: item.state, sentBytes: item.sentBytes)
+        if let baseDirectory, let relative = Self.relativePath(of: item.fileURL, in: baseDirectory) {
+            stored.fileURL = nil
+            stored.relativePath = relative
+        }
+        return stored
+    }
+
+    private static func relativePath(of file: URL, in base: URL) -> String? {
+        for (file, base) in [(file.standardizedFileURL, base.standardizedFileURL),
+                             (file.resolvingSymlinksInPath(), base.resolvingSymlinksInPath())] {
+            let prefix = base.path.hasSuffix("/") ? base.path : base.path + "/"
+            if file.path.hasPrefix(prefix), file.path.count > prefix.count { return String(file.path.dropFirst(prefix.count)) }
+        }
+        return nil
+    }
+
+    /// `migrated` is true when an entry had an absolute path that was replaced or can now be written relative.
+    private static func restore(from url: URL?, base: URL?) -> (items: [UploadItem], migrated: Bool) {
         guard let url, let data = try? Data(contentsOf: url),
-            let saved = try? JSONDecoder().decode([UploadItem].self, from: data)
-        else { return [] }
-        return saved.map { item in
-            var item = item
+            let saved = try? JSONDecoder().decode([StoredItem].self, from: data)
+        else { return ([], false) }
+        var migrated = false
+        let items = saved.compactMap { entry -> UploadItem? in
+            let file: URL
+            if let relative = entry.relativePath, let base {
+                file = base.appending(path: relative)
+            } else if let absolute = entry.fileURL {
+                file = relocated(absolute, in: base)
+                if let base, file != absolute || relativePath(of: file, in: base) != nil { migrated = true }
+            } else {
+                return nil
+            }
+            var item = UploadItem(
+                id: entry.id, fileURL: file, name: entry.name, size: entry.size, parentID: entry.parentID,
+                state: entry.state, sentBytes: entry.sentBytes)
             // What was running when the app ended starts again; the server knows which parts it has.
             if item.state == .uploading { item.state = .queued }
             return item
         }
+        return (items, migrated)
+    }
+
+    /// An absolute path from an older queue: kept when the file is still there, else looked up under `base` by its
+    /// longest trailing run of path components (the container part of the path is what changes).
+    private static func relocated(_ file: URL, in base: URL?) -> URL {
+        guard let base, !FileManager.default.fileExists(atPath: file.path) else { return file }
+        let components = file.standardizedFileURL.pathComponents.dropFirst()
+        for start in components.indices.dropFirst() {
+            let candidate = components[start...].reduce(base) { $0.appending(path: $1) }
+            if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
+        }
+        return file
     }
 }

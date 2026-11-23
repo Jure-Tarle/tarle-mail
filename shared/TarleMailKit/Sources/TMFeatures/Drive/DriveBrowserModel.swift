@@ -42,7 +42,11 @@ public final class DriveBrowserModel {
     public var selectedIDs: Set<String> = []
     public private(set) var lastError: DriveActionError?
 
-    @ObservationIgnored private var entries: [DriveEntry] = []
+    /// Counts the listings (and failures) applied so far; ``changes()`` yields each time it grows.
+    public private(set) var revision = 0
+
+    private var entries: [DriveEntry] = []
+    @ObservationIgnored private let changeSignal = ChangeSignal()
     @ObservationIgnored private let debounce: Duration
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var generation = 0
@@ -115,6 +119,7 @@ public final class DriveBrowserModel {
         guard await driveIsAvailable() else {
             guard current == generation else { return }
             entries = []
+            publishChange()
             return
         }
         do {
@@ -129,10 +134,23 @@ public final class DriveBrowserModel {
             storageLimit = listing.storageLimit
             selectedIDs.formIntersection(listing.items.map(\.id))
             state = listing.items.isEmpty ? .empty : .loaded
+            publishChange()
         } catch {
             guard current == generation else { return }
             apply(LoadFailure(error))
+            publishChange()
         }
+    }
+
+    private func publishChange() {
+        revision += 1
+        changeSignal.send()
+    }
+
+    /// Yields after every load that finished, also when it changed only the items (a new folder, a rename), so an app
+    /// needs no loop of its own. The ``rows`` themselves are observable too. Ends when the consumer stops iterating.
+    public func changes() -> AsyncStream<Void> {
+        changeSignal.stream()
     }
 
     /// False, with the state set, when the account cannot use Drive right now.

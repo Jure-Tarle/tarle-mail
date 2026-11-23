@@ -127,4 +127,56 @@ struct DownloadModelTests {
         model.clearFinished()
         #expect(model.transfers.isEmpty)
     }
+
+    @Test func fetchReturnsTheFileWhenTheTransferIsDone() async throws {
+        let (session, _, http) = try await driveSession()
+        serve(http, path: content)
+        let destination = try temporaryDirectory().appending(path: "hello.txt")
+        let model = DownloadModel(session: session)
+        let file = try await model.fetch(try entry(), to: destination)
+        #expect(file == destination)
+        #expect(try Data(contentsOf: file) == body)
+        #expect(model.transfers.map(\.state) == [.done])
+    }
+
+    @Test func fetchThrowsTheFailureAndKeepsTheTransferForResume() async throws {
+        let (session, _, http) = try await driveSession()
+        http.fail("GET", content, .transport(.notConnectedToInternet))
+        let destination = try temporaryDirectory().appending(path: "hello.txt")
+        let model = DownloadModel(session: session)
+        await #expect(throws: LoadFailure.offline) {
+            try await model.fetch(try entry(), to: destination)
+        }
+        #expect(model.transfers.map(\.state) == [.failed(.offline)])
+    }
+
+    @Test func fetchEndsWithCancellationWhenTheTransferIsCancelled() async throws {
+        let (session, _, http) = try await driveSession()
+        http.fail("GET", content, .transport(.notConnectedToInternet))
+        let destination = try temporaryDirectory().appending(path: "hello.txt")
+        let model = DownloadModel(session: session)
+        let item = try entry()
+        let call = Task { try await model.fetch(item, to: destination) }
+        await Task.yield()
+        let id = try #require(model.transfers.first).id
+        // A paused transfer keeps the call waiting; cancelling it ends the call.
+        model.pause(id)
+        await Task.yield()
+        model.cancel(id)
+        await #expect(throws: CancellationError.self) { try await call.value }
+        #expect(model.transfers.isEmpty)
+    }
+
+    @Test func cancellingTheCallingTaskRemovesTheTransfer() async throws {
+        let (session, _, http) = try await driveSession()
+        http.fail("GET", content, .transport(.notConnectedToInternet))
+        let destination = try temporaryDirectory().appending(path: "hello.txt")
+        let model = DownloadModel(session: session)
+        let item = try entry()
+        let call = Task { try await model.fetch(item, to: destination) }
+        call.cancel()
+        await #expect(throws: CancellationError.self) { try await call.value }
+        await model.waitUntilIdle()
+        #expect(model.transfers.isEmpty)
+    }
 }

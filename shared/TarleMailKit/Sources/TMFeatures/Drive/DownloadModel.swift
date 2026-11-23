@@ -39,6 +39,8 @@ public final class DownloadModel {
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
     /// Identifies the current run of a transfer, so a run that was paused and replaced cannot report any more.
     @ObservationIgnored private var tokens: [UUID: UUID] = [:]
+    /// Callers of ``fetch(_:to:resumeETag:)`` waiting for their transfer to end.
+    @ObservationIgnored private var waiters: [UUID: CheckedContinuation<Result<URL, any Error>, Never>] = [:]
 
     public init(session: AccountSession) {
         self.session = session
@@ -54,6 +56,28 @@ public final class DownloadModel {
         transfers.append(transfer)
         run(transfer.id, resumeETag: resumeETag)
         return transfer.id
+    }
+
+    /// Downloads `entry` into `destination` like ``download(_:to:resumeETag:)`` and returns the file when the transfer is
+    /// done. The transfer shows in ``transfers`` meanwhile and stays there, finished or failed (the partial file stays
+    /// for ``resume(_:)``). Throws the ``LoadFailure`` of a failed transfer, and `CancellationError` when the transfer
+    /// is cancelled with ``cancel(_:)`` or the calling task is; cancelling the task also removes the transfer. A paused
+    /// transfer keeps the call waiting.
+    public func fetch(_ entry: DriveEntry, to destination: URL, resumeETag: String? = nil) async throws -> URL {
+        let id = download(entry, to: destination, resumeETag: resumeETag)
+        let result: Result<URL, any Error> = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if index(of: id) == nil || Task.isCancelled {
+                    continuation.resume(returning: .failure(CancellationError()))
+                } else {
+                    waiters[id] = continuation
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancel(id) }
+        }
+        if Task.isCancelled { cancel(id) }
+        return try result.get()
     }
 
     /// Continues a paused or failed transfer after the bytes on disk; starts over if the file changed on the server.
@@ -81,6 +105,7 @@ public final class DownloadModel {
     public func cancel(_ id: UUID) {
         guard let index = index(of: id) else { return }
         let transfer = transfers.remove(at: index)
+        waiters.removeValue(forKey: id)?.resume(returning: .failure(CancellationError()))
         tasks[id]?.cancel()
         tasks[id] = nil
         tokens[id] = nil
@@ -152,8 +177,11 @@ public final class DownloadModel {
             transfers[index].receivedBytes = result.bytes
             transfers[index].totalBytes = result.bytes
             transfers[index].etag = result.etag ?? transfers[index].etag
+            waiters.removeValue(forKey: id)?.resume(returning: .success(transfers[index].destination))
         case .failure(let error):
-            transfers[index].state = .failed(Self.failure(of: error))
+            let failure = Self.failure(of: error)
+            transfers[index].state = .failed(failure)
+            waiters.removeValue(forKey: id)?.resume(returning: .failure(failure))
         }
     }
 

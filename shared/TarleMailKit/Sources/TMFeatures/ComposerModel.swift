@@ -107,7 +107,8 @@ public final class ComposerModel {
     private let debounce: Duration
     private let dateText: @Sendable (Date) -> String
 
-    private let draftID = UUID()
+    /// Identifies the draft in the outbox and on the server; stable across saves. A resumed draft keeps its own id.
+    public let draftID: UUID
     private var serverEmailId: String?
     private var messageID: String?
     private var messageIDLocked = false
@@ -129,12 +130,19 @@ public final class ComposerModel {
     public init(
         session: AccountSession, mode: ComposeMode = .new, undoDelay: Duration = .seconds(10),
         autosaveInterval: Duration = .seconds(5), contactDebounce: Duration = .milliseconds(250),
-        now: @escaping @Sendable () -> Date = { Date() },
+        draftID: UUID? = nil, now: @escaping @Sendable () -> Date = { Date() },
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         dateText: @escaping @Sendable (Date) -> String = { $0.formatted(date: .abbreviated, time: .shortened) }
     ) {
         self.session = session
         self.mode = mode
+        if let draftID {
+            self.draftID = draftID
+        } else if case .resume(let draft) = mode {
+            self.draftID = draft.id
+        } else {
+            self.draftID = UUID()
+        }
         self.undoDelay = undoDelay
         self.autosaveInterval = autosaveInterval
         debounce = contactDebounce
@@ -144,6 +152,9 @@ public final class ComposerModel {
     }
 
     // MARK: State
+
+    /// Id of the draft email on the server once a save went through; nil before.
+    public var serverDraftEmailID: String? { serverEmailId }
 
     public var selectedIdentity: Identity? {
         identities.first { $0.id == selectedIdentityID }
@@ -491,6 +502,20 @@ public final class ComposerModel {
         } catch {
             saveFailure = LoadFailure(error)
         }
+    }
+
+    /// Takes back the draft saves that are still queued, for a composer that is discarded: no new server draft appears.
+    /// A save that already reached the server stays (``serverDraftEmailID``). Call after ``close()``. Returns how many
+    /// saves it took back.
+    @discardableResult
+    public func cancelPendingSave() async -> Int {
+        var cancelled = 0
+        for id in saveOutboxIDs where (try? await session.services.outbox.cancelPendingSave(id: id)) == true {
+            cancelled += 1
+        }
+        saveOutboxIDs = []
+        if cancelled > 0 { savedFingerprint = nil }
+        return cancelled
     }
 
     /// The draft as it would be saved or sent now; nil without a sender.

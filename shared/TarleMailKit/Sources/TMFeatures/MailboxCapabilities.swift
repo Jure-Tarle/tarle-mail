@@ -12,7 +12,7 @@ extension MailboxRef {
     }
 
     /// Owner of a JMAP mailbox id; the id itself when it does not parse.
-    static func owner(of encoded: String) -> String {
+    public static func owner(of encoded: String) -> String {
         MailboxRef(encoded: encoded)?.ownerMailboxId ?? encoded
     }
 }

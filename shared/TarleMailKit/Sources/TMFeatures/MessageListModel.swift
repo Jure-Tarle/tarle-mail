@@ -56,6 +56,16 @@ public struct MessageRow: Identifiable, Equatable, Sendable {
     public var isServerBacked: Bool
 
     public var id: String { email.id }
+
+    public init(
+        email: EmailSummary, mailboxId: String? = nil, capabilities: MailboxCapabilities, isServerBacked: Bool = false
+    ) {
+        self.email = email
+        self.mailboxId = mailboxId
+        self.capabilities = capabilities
+        self.isServerBacked = isServerBacked
+    }
+
     public var isUnread: Bool { email.isUnread }
     public var isFlagged: Bool { email.isFlagged }
 }

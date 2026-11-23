@@ -40,17 +40,11 @@ final class DriveTransfers {
         let folder = scratch.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let destination = folder.appending(path: Self.safeName(entry.name))
-        let id = downloads.download(entry, to: destination)
-        defer { downloads.cancel(id) }
-        while true {
-            guard let transfer = downloads.transfers.first(where: { $0.id == id }) else { throw CancellationError() }
-            switch transfer.state {
-            case .done: return destination
-            case .failed(let failure): throw failure
-            case .downloading, .paused: break
-            }
-            try await Task.sleep(for: .milliseconds(80))
+        defer {
+            // The destination is unique to this call, so it finds the transfer.
+            for transfer in downloads.transfers where transfer.destination == destination { downloads.cancel(transfer.id) }
         }
+        return try await downloads.fetch(entry, to: destination)
     }
 
     /// A file name without path separators, so a server name cannot leave the scratch folder.
