@@ -4,7 +4,7 @@ import TMFeatures
 /// The tabs of the settings window (plans/01 section 2 and M6.7). What the key of the active account cannot reach is
 /// not offered: an app password (`legacy`) keeps Accounts, General, Reading and Keyboard, whose settings stay on this Mac.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case accounts, general, reading, compose, signatures, autoReply, rules, forwarding, spamAndTrash, devices, security, keyboard
+    case accounts, general, notifications, reading, compose, signatures, autoReply, rules, forwarding, spamAndTrash, devices, security, keyboard, storage
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .accounts: "Accounts"
         case .general: "General"
+        case .notifications: "Notifications"
         case .reading: "Reading"
         case .compose: "Compose"
         case .signatures: "Signatures"
@@ -22,6 +23,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .devices: "Devices"
         case .security: "Security"
         case .keyboard: "Keyboard"
+        case .storage: "Storage"
         }
     }
 
@@ -29,6 +31,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .accounts: "person.crop.circle"
         case .general: "gearshape"
+        case .notifications: "bell"
         case .reading: "envelope.open"
         case .compose: "square.and.pencil"
         case .signatures: "signature"
@@ -39,6 +42,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .devices: "laptopcomputer.and.iphone"
         case .security: "lock.shield"
         case .keyboard: "keyboard"
+        case .storage: "internaldrive"
         }
     }
 
@@ -47,7 +51,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         let features = features ?? .mailOnly
         return allCases.filter { tab in
             switch tab {
-            case .accounts, .general, .reading, .keyboard: true
+            case .accounts, .general, .notifications, .reading, .keyboard, .storage: true
             case .compose: features.settings || features.extras
             case .signatures, .autoReply, .rules, .forwarding, .spamAndTrash, .devices: features.settings
             case .security: !features.isMailOnly
@@ -79,7 +83,7 @@ struct SettingsView: View {
     /// With several accounts, the panes that belong to one say which.
     @ViewBuilder
     private func caption(_ tab: SettingsTab, session: AccountSession?) -> some View {
-        if let session, app.environment.sessions.count > 1, tab != .accounts, tab != .keyboard {
+        if let session, app.environment.sessions.count > 1, ![.accounts, .keyboard, .notifications, .storage].contains(tab) {
             Text("Settings for \(session.account.email)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -94,6 +98,8 @@ struct SettingsView: View {
         switch tab {
         case .accounts: AccountsSettingsView()
         case .keyboard: KeyboardSettingsView()
+        case .notifications: NotificationSettingsView()
+        case .storage: StorageSettingsView()
         case .general: GeneralSettingsView(session: session)
         case .reading: ReadingSettingsView(session: session)
         default:
@@ -115,7 +121,7 @@ struct SettingsView: View {
         case .spamAndTrash: SpamAndTrashSettingsPane(session: session)
         case .devices: DevicesSettingsPane(session: session)
         case .security: SecuritySettingsPane(session: session)
-        case .accounts, .general, .reading, .keyboard: EmptyView()
+        case .accounts, .general, .notifications, .reading, .keyboard, .storage: EmptyView()
         }
     }
 }

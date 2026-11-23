@@ -1,6 +1,7 @@
 import SwiftUI
 import TMDesign
 import TMFeatures
+import TMModel
 import TMServerAPI
 
 /// Sidebar, message list and reader (plans/01 section 2). The selected folder and the column layout survive a restart
@@ -13,6 +14,7 @@ struct MailWindow: View {
     @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    @Environment(AppModel.self) private var app
     /// The Drive place of the last session, shown again once the profile says the account has Drive.
     @State private var pendingDrive: DriveView?
     /// The address book was open in the last session; it comes back once the profile says the account has contacts.
@@ -56,6 +58,7 @@ struct MailWindow: View {
                 pendingContacts = false
                 model.showContacts()
             }
+            .onChange(of: OpenTrigger(request: app.pendingOpen, session: model.session?.id), initial: true) { openPendingMessage() }
             .onChange(of: markRead, initial: true) { _, setting in model.reader?.markReadPolicy = setting.policy }
             .onChange(of: undoManager, initial: true) { _, manager in model.undoManager = manager }
             .onChange(of: model.sidebarSelection) { _, item in
@@ -75,6 +78,19 @@ struct MailWindow: View {
                 focus = request
                 model.focusRequest = nil
             }
+    }
+
+    /// Shows the message a notification asked for once this window has the account it belongs to.
+    private func openPendingMessage() {
+        guard let request = app.pendingOpen, request.accountID == model.session?.id else { return }
+        app.pendingOpen = nil
+        let model = model
+        Task { await model.open(emailID: request.emailID) }
+    }
+
+    private struct OpenTrigger: Hashable {
+        var request: MailOpenRequest?
+        var session: AccountID?
     }
 
     private var columns: some View {

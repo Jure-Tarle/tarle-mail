@@ -111,6 +111,17 @@
         }
       }
     },
+    "%lld messages per folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Nachrichten pro Ordner"
+          }
+        }
+      }
+    },
     "%lld messages selected": {
       "extractionState": "manual",
       "localizations": {
@@ -136,6 +147,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld messages, %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Nachrichten, %@"
           }
         }
       }
@@ -353,6 +375,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Eine Notiz darf höchstens %lld Zeichen haben."
+          }
+        }
+      }
+    },
+    "A notification offers Archive, Mark as Read and Reply. A click opens the conversation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Mitteilung bietet Archivieren, Als gelesen markieren und Antworten. Ein Klick öffnet die Unterhaltung."
           }
         }
       }
@@ -2334,6 +2367,28 @@
         }
       }
     },
+    "Delete Local Data": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale Daten löschen"
+          }
+        }
+      }
+    },
+    "Delete Local Data…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale Daten löschen …"
+          }
+        }
+      }
+    },
     "Delete Mailbox": {
       "extractionState": "manual",
       "localizations": {
@@ -2451,6 +2506,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Das Backup vom %@ löschen?"
+          }
+        }
+      }
+    },
+    "Delete the local data of “%@”?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale Daten von „%@“ löschen?"
           }
         }
       }
@@ -2583,6 +2649,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nachricht wird gelöscht"
+          }
+        }
+      }
+    },
+    "Deleting local data keeps your sign-in and the actions waiting in the outbox. Mail loads again from the server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Löschen der lokalen Daten bleiben Ihre Anmeldung und die Aktionen im Postausgang erhalten. Die E-Mails werden erneut vom Server geladen."
           }
         }
       }
@@ -4248,6 +4325,17 @@
         }
       }
     },
+    "Keep at most": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höchstens behalten"
+          }
+        }
+      }
+    },
     "Keep in the mailbox": {
       "extractionState": "manual",
       "localizations": {
@@ -4255,6 +4343,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Im Postfach lassen"
+          }
+        }
+      }
+    },
+    "Keep messages for": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten behalten für"
           }
         }
       }
@@ -4409,6 +4508,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Limits"
+          }
+        }
+      }
+    },
+    "Limits for each folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grenzen je Ordner"
           }
         }
       }
@@ -4596,6 +4706,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wird geladen …"
+          }
+        }
+      }
+    },
+    "Local data": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale Daten"
           }
         }
       }
@@ -5480,6 +5601,17 @@
         }
       }
     },
+    "New mail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue E-Mails"
+          }
+        }
+      }
+    },
     "New mail shows up here.": {
       "extractionState": "manual",
       "localizations": {
@@ -5597,6 +5729,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kein Zugriff"
+          }
+        }
+      }
+    },
+    "No access to this mailbox": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Zugriff auf dieses Postfach"
           }
         }
       }
@@ -6338,6 +6481,28 @@
         }
       }
     },
+    "Notifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen"
+          }
+        }
+      }
+    },
+    "Notifications are off for Tarle Mail in System Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen sind für Tarle Mail in den Systemeinstellungen ausgeschaltet."
+          }
+        }
+      }
+    },
     "Notifications on": {
       "extractionState": "manual",
       "localizations": {
@@ -6400,6 +6565,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "Offline"
+          }
+        }
+      }
+    },
+    "Offline – %lld actions pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Offline – %lld action pending"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Offline – %lld actions pending"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Offline – %lld Aktion ausstehend"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Offline – %lld Aktionen ausstehend"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Older and surplus messages leave this Mac only. They stay on the server and load again when you scroll or search.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ältere und überzählige Nachrichten verlassen nur diesen Mac. Sie bleiben auf dem Server und werden beim Scrollen oder Suchen wieder geladen."
           }
         }
       }
@@ -6591,6 +6808,17 @@
         }
       }
     },
+    "Open System Settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systemeinstellungen öffnen"
+          }
+        }
+      }
+    },
     "Open all messages of a conversation": {
       "extractionState": "manual",
       "localizations": {
@@ -6631,6 +6859,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Web-Verwaltung öffnen"
+          }
+        }
+      }
+    },
+    "Open the message to reply from the window.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnen Sie die Nachricht, um im Fenster zu antworten."
           }
         }
       }
@@ -7827,6 +8066,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allen antworten"
+          }
+        }
+      }
+    },
+    "Reply not sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwort nicht gesendet"
           }
         }
       }
@@ -9074,6 +9324,17 @@
         }
       }
     },
+    "Show sender and subject": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absender und Betreff anzeigen"
+          }
+        }
+      }
+    },
     "Show the password": {
       "extractionState": "manual",
       "localizations": {
@@ -9081,6 +9342,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Passwort einblenden"
+          }
+        }
+      }
+    },
+    "Show unread count on the Dock icon": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungelesene Nachrichten am Dock-Symbol anzeigen"
           }
         }
       }
@@ -9921,6 +10193,17 @@
         }
       }
     },
+    "The cached messages are removed from this Mac and load again from the server. You stay signed in.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die zwischengespeicherten Nachrichten werden von diesem Mac entfernt und erneut vom Server geladen. Sie bleiben angemeldet."
+          }
+        }
+      }
+    },
     "The change could not be saved": {
       "extractionState": "manual",
       "localizations": {
@@ -10071,6 +10354,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Tasten funktionieren, solange die Nachrichtenliste den Tastaturfokus hat. Die Menükürzel funktionieren immer."
+          }
+        }
+      }
+    },
+    "The local data could not be deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die lokalen Daten konnten nicht gelöscht werden."
           }
         }
       }
@@ -11499,6 +11793,39 @@
         }
       }
     },
+    "Updated %lld h ago": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisiert vor %lld Std."
+          }
+        }
+      }
+    },
+    "Updated %lld min ago": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisiert vor %lld Min."
+          }
+        }
+      }
+    },
+    "Updated just now": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerade aktualisiert"
+          }
+        }
+      }
+    },
     "Updating a message": {
       "extractionState": "manual",
       "localizations": {
@@ -11730,6 +12057,17 @@
         }
       }
     },
+    "Waiting for a connection": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartet auf eine Verbindung"
+          }
+        }
+      }
+    },
     "Waiting to sync": {
       "extractionState": "manual",
       "localizations": {
@@ -11847,6 +12185,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mit einem App-Passwort ist nur Mail verfügbar."
+          }
+        }
+      }
+    },
+    "Without the preview a notification only says that a message arrived.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Vorschau meldet eine Mitteilung nur, dass eine Nachricht eingegangen ist."
           }
         }
       }
@@ -12177,6 +12526,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein Passwort"
+          }
+        }
+      }
+    },
+    "Your reply": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihre Antwort"
           }
         }
       }

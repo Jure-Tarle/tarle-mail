@@ -116,8 +116,13 @@ private struct OutboxPopover: View {
 }
 
 private struct OutboxRow: View {
+    @Environment(AppModel.self) private var app
     let entry: OutboxEntry
     let model: OutboxModel
+
+    private var isOffline: Bool {
+        model.session.syncStatus == .offline || app.background?.liveUpdates.isReachable == false
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -125,7 +130,8 @@ private struct OutboxRow: View {
                 Text(verbatim: OutboxModel.describe(entry))
                     .lineLimit(2)
                 switch entry.item.state {
-                case .pending: Text("Waiting").foregroundStyle(TMColor.secondaryLabel)
+                case .pending:
+                    (isOffline ? Text("Waiting for a connection") : Text("Waiting")).foregroundStyle(TMColor.secondaryLabel)
                 case .inFlight: Text("Sending…").foregroundStyle(TMColor.secondaryLabel)
                 case .failed:
                     Text(verbatim: entry.lastError ?? String(localized: "It failed."))

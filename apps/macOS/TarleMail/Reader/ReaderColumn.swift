@@ -30,7 +30,11 @@ private struct ReaderContent: View {
     var body: some View {
         content
             .task(id: openID) {
-                if let openID { await reader.open(emailId: openID) } else { reader.close() }
+                if let openID {
+                    await Performance.interval("MessageSwitch") { await reader.open(emailId: openID) }
+                } else {
+                    reader.close()
+                }
             }
             .inspector(isPresented: $model.isNotesShown) { notes }
             .accessibilityIdentifier("reader")

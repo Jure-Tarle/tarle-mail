@@ -222,6 +222,31 @@ final class MailWindowModel {
         listTask = Task { await list.start() }
     }
 
+    /// Shows the conversation of a notification: the folder the message is in, with the message selected. Returns
+    /// false when the message is not in the cache or its row does not show up in the first page of the folder.
+    @discardableResult
+    func open(emailID: String) async -> Bool {
+        guard let session, let email = try? await session.services.store.email(id: emailID) else { return false }
+        let folder = email.mailboxIds.sorted().first { id in
+            if case .role(_, .inbox)? = MailboxRef(encoded: id) { true } else { false }
+        } ?? email.mailboxIds.sorted().first
+        guard let folder else { return false }
+        leaveDrive()
+        leaveContacts()
+        leaveAdmin()
+        isSearchPresented = false
+        select(.mailbox(folder))
+        for _ in 0..<50 {
+            if let list, list.rows.contains(where: { $0.id == emailID }) {
+                list.selectedIDs = [emailID]
+                focusRequest = .list
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return false
+    }
+
     /// "Get all new mail": a sync pass of the account.
     func fetchAll() {
         guard let mailboxes else { return }
