@@ -331,7 +331,9 @@ let lostResponse = JMAPError.http(.transport(.timedOut))
         try await relaunched.outbox.start()
         await relaunched.outbox.process()
         #expect(server.submissions.isEmpty, "the rest of the delay still applies")
-        #expect(relaunched.sleep.recorded.contains { $0 > .seconds(5) && $0 <= .seconds(6) })
+        // The wake timer starts in its own task (OutboxProcessor.scheduleWake), so its sleep is recorded
+        // shortly after process() returns; wait for it instead of reading it at once.
+        #expect(try await eventually { relaunched.sleep.recorded.contains { $0 > .seconds(5) && $0 <= .seconds(6) } })
 
         clock.advance(7)
         await relaunched.outbox.process()
