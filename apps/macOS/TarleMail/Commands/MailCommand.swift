@@ -14,6 +14,8 @@ enum MailCommand: Hashable {
     case go(MailSelection)
     case fetchAll
     case openSettings
+    /// Shows or hides the notes of the open conversation (plans/01 M6.4).
+    case toggleNotes
 }
 
 /// What a command needs from the scene: opening windows is an environment action of the views.
@@ -30,8 +32,9 @@ extension MailWindowModel {
         case .action(let action): availability(of: action).isEnabled
         case .toggleRead: availability(of: readAction()).isEnabled
         case .toggleFlag: availability(of: flagAction()).isEnabled
-        case .nextMessage, .previousMessage: list?.rows.isEmpty == false && !isSearching && drivePlace == nil
+        case .nextMessage, .previousMessage: list?.rows.isEmpty == false && !isSearching && drivePlace == nil && contacts == nil
         case .search, .openSettings: true
+        case .toggleNotes: session?.features.extras == true && openEmailID != nil
         case .go, .fetchAll: session != nil
         }
     }
@@ -66,6 +69,8 @@ extension MailWindowModel {
             fetchAll()
         case .openSettings:
             context.openSettings()
+        case .toggleNotes:
+            isNotesShown.toggle()
         }
     }
 

@@ -292,7 +292,11 @@ private struct AreasSection: View {
                     .selectionDisabled()
                     .accessibilityIdentifier("sidebar.mailOnlyNote")
             } else {
-                if features.contacts { area("Contacts", "person.2") }
+                if features.contacts {
+                    Label("Contacts", systemImage: "person.2")
+                        .tag(SidebarItem.contacts)
+                        .accessibilityIdentifier("sidebar.contacts")
+                }
                 if features.admin { area("Administration", "gearshape.2") }
             }
         }

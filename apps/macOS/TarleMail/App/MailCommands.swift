@@ -27,6 +27,15 @@ struct MailCommands: Commands {
         window?.perform(action)
     }
 
+    private var snoozeTitle: LocalizedStringKey { window?.isSnoozedList == true ? "Unsnooze" : "Snooze" }
+
+    private var notesTitle: LocalizedStringKey { window?.isNotesShown == true ? "Hide Notes" : "Show Notes" }
+
+    private var snoozeEnabled: Bool {
+        guard let window else { return false }
+        return window.isSnoozedList ? window.unsnoozeAvailability().isEnabled : window.snoozeAvailability().isEnabled
+    }
+
     private func available(_ action: MailAction) -> Bool {
         window?.availability(of: action).isEnabled == true
     }
@@ -63,6 +72,9 @@ struct MailCommands: Commands {
                 }
             }
             .disabled(true)
+            Button(notesTitle) { run(.toggleNotes) }
+                .keyboardShortcut("i", modifiers: [.command, .option])
+                .disabled(!enabled(.toggleNotes))
             Divider()
             Button("Focus Sidebar") { window?.focusRequest = .sidebar }
                 .keyboardShortcut("1", modifiers: [.command, .option])
@@ -124,8 +136,14 @@ struct MailCommands: Commands {
             Button((window?.readAction()).map(Self.readTitle) ?? "Mark as Read") { run(.toggleRead) }
                 .keyboardShortcut("u", modifiers: [.command, .shift])
                 .disabled(!enabled(.toggleRead))
-            Button("Snooze…") {}
-                .disabled(true)
+            Menu(snoozeTitle) {
+                if let window { SnoozeMenuItems(model: window) }
+            }
+            .disabled(!snoozeEnabled)
+            Menu("Remind If No Reply") {
+                if let window { FollowUpMenuItems(model: window) }
+            }
+            .disabled(window?.followUpAvailability().isEnabled != true)
             Divider()
             Button("View Original") {}
                 .keyboardShortcut("u", modifiers: [.command, .option])

@@ -2,6 +2,7 @@ import SwiftUI
 import TMDesign
 import TMFeatures
 import TMModel
+import TMServerAPI
 import UniformTypeIdentifiers
 
 /// One message being written (plans/01 M5.1 to M5.4): sender, recipients, subject, the rich text editor with its
@@ -18,6 +19,11 @@ struct ComposerView: View {
     @State private var showsCopies = false
     @State private var isImporting = false
     @State private var isScheduling = false
+    /// "Remind if no reply": days after the send, nil for no reminder.
+    @State private var followUpDays: Int?
+    @State private var reminderStatus: String?
+    /// Settings › Compose: a new message goes out as plain text, so there is no formatting bar.
+    @State private var isPlain = LocalPreference.composeFormat() == .plain
     @State private var loadedText: AttributedString?
     @State private var pushedHTML = ""
     @State private var initialKey: String?
@@ -26,8 +32,10 @@ struct ComposerView: View {
         VStack(spacing: 0) {
             header
             Divider()
-            FormattingBar(editor: editor)
-            Divider()
+            if !isPlain {
+                FormattingBar(editor: editor)
+                Divider()
+            }
             TextEditor(text: $editor.text, selection: $editor.selection)
                 .font(.body)
                 .scrollContentBackground(.hidden)
@@ -36,6 +44,15 @@ struct ComposerView: View {
                 .accessibilityIdentifier("composer.body")
             ComposerAttachmentsView(model: model, intake: intake)
             SendStatusBar(model: model)
+            if let reminderStatus {
+                Label(reminderStatus, systemImage: "bell")
+                    .font(.footnote)
+                    .foregroundStyle(TMColor.secondaryLabel)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("composer.reminderStatus")
+            }
         }
         .frame(minWidth: 560, minHeight: 440)
         .navigationTitle(model.subject.isEmpty ? String(localized: "New Message") : model.subject)
@@ -56,7 +73,7 @@ struct ComposerView: View {
         .onChange(of: editor.text) { _, text in
             guard text != loadedText else { return }
             editor.fontContext = fontContext
-            let html = editor.html
+            let html = isPlain ? "" : editor.html
             pushedHTML = html
             model.setBody(html: html, text: editor.plain)
         }
@@ -70,6 +87,7 @@ struct ComposerView: View {
             case .sent:
                 snapshots.remove(request.id)
                 Task {
+                    if let days = followUpDays { await armReminder(days: days) }
                     try? await Task.sleep(for: .seconds(1.2))
                     dismiss()
                 }
@@ -113,6 +131,24 @@ struct ComposerView: View {
         editor.load(html: html)
         loadedText = editor.text
         pushedHTML = html
+    }
+
+    /// The sent message now exists on the server: ask it for the reminder.
+    private func armReminder(days: Int) async {
+        guard let emailID = model.makeDraft()?.emailId,
+            (try? await model.session.services.api.mailExtras.armFollowUp(messageID: emailID, days: days)) != nil
+        else {
+            reminderStatus = String(localized: "The reminder could not be set.")
+            return
+        }
+        reminderStatus = String(localized: "Reminder set.")
+    }
+
+    /// A template goes in after what is written; the subject only when there is none yet.
+    private func insert(_ template: MessageTemplate) {
+        if model.subject.isEmpty, let subject = template.subject { model.subject = subject }
+        if !editor.text.characters.isEmpty, editor.text.characters.last != "\n" { editor.text.append(AttributedString("\n")) }
+        editor.text.append(template.insertedText)
     }
 
     private var snapshotKey: String {
@@ -194,11 +230,15 @@ struct ComposerView: View {
             Button("Attach", systemImage: "paperclip") { isImporting = true }
                 .help("Attach files")
                 .accessibilityIdentifier("composer.attach")
+            if model.session.features.extras {
+                TemplatesMenu(session: model.session) { insert($0) }
+                FollowUpMenu(days: $followUpDays)
+            }
             Button("Schedule", systemImage: "clock") { isScheduling = true }
                 .disabled(!model.canSend || !model.session.features.extras)
                 .help(scheduleHelp)
                 .popover(isPresented: $isScheduling) {
-                    ScheduleSendView(model: model) { isScheduling = false }
+                    ScheduleSendView(model: model, followUpDays: followUpDays) { isScheduling = false }
                 }
                 .accessibilityIdentifier("composer.schedule")
             Button("Send", systemImage: "paperplane") { Task { await model.send() } }
@@ -250,7 +290,7 @@ enum ComposerIssueText {
 
 // MARK: - Formatting bar
 
-private struct FormattingBar: View {
+struct FormattingBar: View {
     @Bindable var editor: ComposerEditorState
     @State private var isLinking = false
     @State private var linkText = ""
@@ -340,6 +380,7 @@ private struct FormattingBar: View {
 
 private struct ScheduleSendView: View {
     let model: ComposerModel
+    let followUpDays: Int?
     let done: () -> Void
     @State private var date = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: Date.now.addingTimeInterval(86_400)) ?? Date.now.addingTimeInterval(86_400)
 
@@ -349,13 +390,18 @@ private struct ScheduleSendView: View {
             DatePicker("Send on", selection: $date, in: Date.now.addingTimeInterval(60)...)
                 .datePickerStyle(.field)
                 .accessibilityIdentifier("composer.scheduleDate")
+            if let followUpDays {
+                Label("A reminder is set for \(followUpDays) days after it is sent.", systemImage: "bell")
+                    .font(.footnote)
+                    .foregroundStyle(TMColor.secondaryLabel)
+            }
             HStack {
                 Spacer()
                 Button("Cancel", action: done)
                     .keyboardShortcut(.cancelAction)
                 Button("Schedule") {
                     Task {
-                        await model.schedule(at: date)
+                        await model.schedule(at: date, followUpDays: followUpDays)
                         done()
                     }
                 }
