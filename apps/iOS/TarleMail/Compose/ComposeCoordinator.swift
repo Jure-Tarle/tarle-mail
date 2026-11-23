@@ -156,6 +156,8 @@ final class ComposeCoordinator {
                 _ = try? await session.account.services.outbox.delete(emailId: serverID)
             }
             model.close()
+            // A draft save still queued would put a server draft back after the discard.
+            if !keepDraft { await model.cancelPendingSave() }
         }
         vault.remove(session.id)
         if case .shared(let id) = session.request.kind, let directory = SharedHandoff.directory(createIfNeeded: false) {

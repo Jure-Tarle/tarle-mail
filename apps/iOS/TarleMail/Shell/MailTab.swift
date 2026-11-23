@@ -9,6 +9,9 @@ struct MailTab: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var mailboxes: MailboxListModel
+    /// False until the tab has been laid out once: a conversation that is on the path at launch (deep link, restored
+    /// state) is pushed after that, so the tab bar is hidden by a push and not by the first build of the stack.
+    @State private var isStackLive = false
 
     init(session: AccountSession) {
         self.session = session
@@ -25,8 +28,16 @@ struct MailTab: View {
 
     private var stack: some View {
         @Bindable var router = router
-        return NavigationStack(path: Binding(get: { router.phonePath }, set: { router.phonePath = $0 })) {
+        return NavigationStack(
+            path: Binding(
+                get: { isStackLive ? router.phonePath : [] },
+                set: { if isStackLive { router.phonePath = $0 } })
+        ) {
             MailboxListView(model: mailboxes, style: .push)
+                .task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    isStackLive = true
+                }
                 .navigationDestination(for: MailRoute.self) { route in
                     switch route {
                     case .list(let selection):

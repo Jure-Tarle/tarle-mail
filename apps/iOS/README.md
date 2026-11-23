@@ -12,8 +12,6 @@ I8 hängt am Scope `drive` und an `driveEnabled` im Profil (`AccountFeatures.dri
 
 I9 hängt an der Rolle `admin` und an einem Geräteschlüssel (`AccountFeatures.admin`); ein App-Passwort-Konto und ein Nicht-Admin sehen den Tab nicht. Der Admin-Token (12 Stunden) liegt nur im Speicher (`AdminContext`). Die Debug-Testumgebung beantwortet die Admin-Routen in `Support/UITesting/FakeAdminServer.swift` und `FakeAdminDomainsServer.swift` (Code `123456`, Passwort `wrong` wird abgelehnt, Passwort `limit` löst 429 aus); `-uiAdmin` meldet den Primär-Admin an, `-uiDelegatedAdmin` einen Admin ohne System-Bereich und ohne Rechte über Admins.
 
-Bekannt: Mit dem Drive-Tab (vier oder mehr Tabs) bleibt die Tab-Leiste über dem Antworten-Knopf stehen, wenn eine Konversation per Deep Link beim Start geöffnet wird (Zustand `toolbarVisibility(.hidden, for: .tabBar)` greift dann nicht, etwa jeder zweite Start). Ein Tippen in die Konversation ist nicht betroffen. Die UI-Tests starten deshalb ohne Drive-Tab, außer sie übergeben `-uiDrive`.
-
 ## Bauen und testen
 
 ```bash
