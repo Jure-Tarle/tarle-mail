@@ -10,7 +10,7 @@ final class TarleMailUITests: XCTestCase {
 
     private func launch(
         signedIn: Bool, deepLink: String? = nil, undoSeconds: Int? = nil, vault: String? = nil, dueFollowUp: Bool = false,
-        drive: Bool = false, driveUploadFile: Bool = false, app existing: XCUIApplication? = nil
+        drive: Bool = false, driveUploadFile: Bool = false, admin: String? = nil, app existing: XCUIApplication? = nil
     ) -> XCUIApplication {
         let app = existing ?? XCUIApplication()
         app.launchArguments = ["-uiTesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -18,6 +18,7 @@ final class TarleMailUITests: XCTestCase {
         if dueFollowUp { app.launchArguments.append("-uiDueFollowUp") }
         if drive || driveUploadFile { app.launchArguments.append("-uiDrive") }
         if driveUploadFile { app.launchArguments.append("-uiDriveUploadFile") }
+        if let admin { app.launchArguments.append(admin) }
         if let deepLink { app.launchArguments += ["-uiDeepLink", deepLink] }
         if let undoSeconds { app.launchArguments += ["-uiUndoDelay", String(undoSeconds)] }
         app.launchArguments += ["-uiVault", vault ?? UUID().uuidString]
@@ -595,5 +596,129 @@ final class TarleMailUITests: XCTestCase {
         assertMailboxList(app)
         XCTAssertTrue(app.tabBars.buttons["Mail"].exists)
         XCTAssertFalse(app.tabBars.buttons["Drive"].exists, "a mail-only key shows the Drive tab")
+    }
+
+    // MARK: Administration (I9)
+
+    /// Opens the Administration tab and unlocks it with the fake password and code.
+    private func unlockAdministration(_ app: XCUIApplication, code: String = "123456") {
+        let tab = app.tabBars.buttons["Administration"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 30), "the Administration tab is missing")
+        tab.tap()
+        let password = app.secureTextFields["admin.unlock.password"]
+        XCTAssertTrue(password.waitForExistence(timeout: 15), "the unlock sheet did not open")
+        password.tap()
+        password.typeText("correct-horse")
+        let codeField = app.textFields["admin.unlock.code"]
+        codeField.tap()
+        codeField.typeText(code)
+        app.buttons["admin.unlock.submit"].tap()
+    }
+
+    private func openAdminArea(_ app: XCUIApplication, _ area: String) {
+        let row = element(app, "admin.area.\(area)")
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the \(area) area is not listed")
+        row.tap()
+    }
+
+    func testAdminUnlockWithWrongThenRightCode() {
+        let app = launch(signedIn: true, admin: "-uiAdmin")
+        unlockAdministration(app, code: "000000")
+        XCTAssertTrue(element(app, "admin.unlock.problem").waitForExistence(timeout: 15), "the wrong code was not refused")
+        XCTAssertFalse(element(app, "admin.area.users").exists, "a wrong code unlocked the administration")
+        let codeField = app.textFields["admin.unlock.code"]
+        codeField.tap()
+        codeField.typeText("123456")
+        app.buttons["admin.unlock.submit"].tap()
+        XCTAssertTrue(element(app, "admin.area.users").waitForExistence(timeout: 20), "the right code did not unlock")
+        XCTAssertTrue(element(app, "admin.area.system").exists, "the primary admin has no system area")
+        XCTAssertTrue(element(app, "admin.expiry").exists, "the expiry countdown is missing")
+        // Locking asks for the password again.
+        element(app, "admin.lock").tap()
+        XCTAssertTrue(element(app, "admin.locked").waitForExistence(timeout: 10), "the administration did not lock")
+    }
+
+    func testAdminUsersSearchAndCreate() {
+        let app = launch(signedIn: true, admin: "-uiAdmin")
+        unlockAdministration(app)
+        openAdminArea(app, "users")
+        XCTAssertTrue(element(app, "user.grace@example.test").waitForExistence(timeout: 20), "the users did not load")
+        XCTAssertTrue(element(app, "user.linus@example.test").exists)
+        element(app, "users.new").tap()
+        let username = app.textFields["user.create.username"]
+        XCTAssertTrue(username.waitForExistence(timeout: 15), "the new-user sheet did not open")
+        username.tap()
+        username.typeText("newbie")
+        app.buttons["user.create.password.generate"].tap()
+        let create = app.buttons["user.create.submit"]
+        waitUntilEnabled(create)
+        create.tap()
+        XCTAssertTrue(element(app, "user.newbie@example.test").waitForExistence(timeout: 20), "the new account is not in the list")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "the users have no search field")
+        search.tap()
+        // The sheet that created the account is still closing; the first tap can be lost.
+        if !app.keyboards.firstMatch.waitForExistence(timeout: 5) { search.tap() }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the search did not take the keyboard")
+        search.typeText("grace")
+        XCTAssertTrue(element(app, "user.linus@example.test").waitForNonExistence(timeout: 15), "the search kept a non-match")
+        XCTAssertTrue(element(app, "user.newbie@example.test").waitForNonExistence(timeout: 15), "the search kept a non-match")
+        XCTAssertTrue(element(app, "user.grace@example.test").exists, "the search lost the match")
+    }
+
+    func testDelegatedAdminSeesDisabledDeleteWithReason() {
+        let app = launch(signedIn: true, admin: "-uiDelegatedAdmin")
+        unlockAdministration(app)
+        openAdminArea(app, "users")
+        let linus = element(app, "user.linus@example.test")
+        XCTAssertTrue(linus.waitForExistence(timeout: 20), "the users did not load")
+        linus.tap()
+        let delete = app.buttons["user.delete"]
+        scrollTo(delete, in: app)
+        XCTAssertFalse(delete.isEnabled, "a delegated admin can delete an admin")
+        XCTAssertTrue(element(app, "user.delete.reason").exists, "the disabled delete has no reason")
+        XCTAssertFalse(element(app, "admin.area.system").exists, "a delegated admin has a system area")
+    }
+
+    func testWebhookSecretIsShownOnce() {
+        let app = launch(signedIn: true, admin: "-uiAdmin")
+        unlockAdministration(app)
+        openAdminArea(app, "system")
+        let webhooks = element(app, "system.webhooks")
+        XCTAssertTrue(webhooks.waitForExistence(timeout: 20), "the system area did not open")
+        webhooks.tap()
+        let new = element(app, "system.webhook.new")
+        XCTAssertTrue(new.waitForExistence(timeout: 15), "the webhooks did not open")
+        new.tap()
+        let url = app.textFields["webhook.url"]
+        XCTAssertTrue(url.waitForExistence(timeout: 15), "the webhook editor did not open")
+        url.tap()
+        url.typeText("https://hooks.example.net/new")
+        app.buttons["webhook.save"].tap()
+        let secret = element(app, "webhook.secret.value")
+        XCTAssertTrue(secret.waitForExistence(timeout: 20), "the secret was not shown")
+        XCTAssertTrue(element(app, "webhook.secret.warning").exists, "the secret has no once-only warning")
+        app.buttons["webhook.secret.done"].tap()
+        XCTAssertTrue(secret.waitForNonExistence(timeout: 10), "the secret stayed on screen")
+        // The webhook is listed, and nothing shows the secret again.
+        XCTAssertTrue(app.staticTexts["https://hooks.example.net/new"].waitForExistence(timeout: 15), "the new webhook is not listed")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'whsec_'")).firstMatch.exists, "the secret shows again")
+    }
+
+    func testAdministrationTabIsHiddenForALegacyKeyAndOrdinaryAccounts() {
+        let plain = launch(signedIn: true)
+        assertMailboxList(plain)
+        XCTAssertFalse(plain.tabBars.buttons["Administration"].exists, "an ordinary account has an Administration tab")
+        plain.terminate()
+        // The server offers the administration, but an app password carries no device key.
+        let app = launch(signedIn: false, admin: "-uiAdmin")
+        enterServer(app)
+        XCTAssertTrue(app.buttons["onboarding-use-app-password"].waitForExistence(timeout: 10))
+        app.buttons["onboarding-use-app-password"].tap()
+        type("tm-app-password-ok", into: app.secureTextFields["onboarding-app-password"])
+        app.buttons["onboarding-app-password-signin"].tap()
+        assertMailboxList(app)
+        XCTAssertTrue(app.tabBars.buttons["Mail"].exists)
+        XCTAssertFalse(app.tabBars.buttons["Administration"].exists, "a mail-only key shows the Administration tab")
     }
 }
