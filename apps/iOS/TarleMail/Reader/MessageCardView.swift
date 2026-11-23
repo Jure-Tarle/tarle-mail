@@ -15,6 +15,7 @@ struct MessageCardView: View {
     @Environment(\.openURL) private var openURL
     @Environment(ComposeCoordinator.self) private var composer
     @Environment(LocalPreferences.self) private var preferences
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var reader: ReaderModel
     @State private var webHeight: CGFloat = 24
     @State private var showsDetails = false
@@ -101,13 +102,18 @@ struct MessageCardView: View {
     private var header: some View {
         Button(action: toggle) {
             HStack(alignment: .top, spacing: 12) {
-                AvatarView(name: sender?.name, email: sender?.email ?? "", size: 40)
+                // At accessibility sizes the avatar gives way, so the texts get the whole width and may wrap.
+                if !typeSize.isAccessibilitySize {
+                    AvatarView(name: sender?.name, email: sender?.email ?? "", size: 40)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline) {
+                    let line = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                    line {
                         Text(verbatim: senderName)
                             .font(TMTypography.sender)
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
                         Text(verbatim: email.receivedAt.rowTimestamp)
                             .font(TMTypography.timestamp)
                             .foregroundStyle(TMColor.secondaryLabel)
@@ -116,7 +122,7 @@ struct MessageCardView: View {
                         Text(verbatim: recipientsLine)
                             .font(TMTypography.secondary)
                             .foregroundStyle(TMColor.secondaryLabel)
-                            .lineLimit(1)
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     } else {
                         Text(verbatim: email.preview)
                             .font(TMTypography.preview)
@@ -178,6 +184,8 @@ struct MessageCardView: View {
             } label: {
                 Text(showsDetails ? "Hide Details" : "Details")
                     .font(TMTypography.secondary)
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             if showsDetails {
                 detailLine("From", [sender].compactMap { $0 })
@@ -232,7 +240,8 @@ struct MessageCardView: View {
                     .font(TMTypography.secondary)
                     .foregroundStyle(TMColor.secondaryLabel)
             }
-            HStack {
+            let choices = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            choices {
                 Button("Load Once") { Task { await reader.allowRemoteContentOnce() } }
                     .accessibilityIdentifier("remote-load-once")
                 if session.features.settings {

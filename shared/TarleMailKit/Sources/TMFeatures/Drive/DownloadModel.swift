@@ -192,8 +192,8 @@ public final class DownloadModel {
 
     private static func failure(of error: any Error) -> LoadFailure {
         switch error {
-        case DriveTransferError.fileChanged: .failed("The file changed on the server while it was downloaded.")
-        case DriveTransferError.badRange, DriveTransferError.unreadableFile: .failed("The file could not be saved.")
+        case DriveTransferError.fileChanged: .failed(String(localized: "The file changed on the server while it was downloaded."))
+        case DriveTransferError.badRange, DriveTransferError.unreadableFile: .failed(String(localized: "The file could not be saved."))
         default: LoadFailure(error)
         }
     }

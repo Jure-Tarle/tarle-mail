@@ -43,7 +43,7 @@ public enum AdminFailure: Error, Equatable, Sendable {
             case .unauthorized: self = .unauthorized
             case .forbidden: self = .forbidden
             case .notFound: self = .notFound
-            case .badRequest(let message): self = .rejected(message ?? "The server rejected the request.")
+            case .badRequest(let message): self = .rejected(message ?? String(localized: "The server rejected the request."))
             case .conflict(let message, _): self = .conflict(message)
             case .other: self = Self(LoadFailure(error))
             }

@@ -132,7 +132,7 @@ public final class SharingModel {
     private static func problem(for error: any Error) -> Problem {
         switch error {
         case APIError.notFound(let message), APIError.badRequest(let message):
-            .rejected(message ?? "The server rejected the request.")
+            .rejected(message ?? String(localized: "The server rejected the request."))
         default:
             .failed(LoadFailure(error))
         }

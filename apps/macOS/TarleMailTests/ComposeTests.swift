@@ -38,7 +38,8 @@ struct ComposeTests {
         #expect(composer.subject == "Fwd: Invoice 2026-11")
         #expect(composer.to.isEmpty)
         #expect(composer.attachments.map(\.name) == ["invoice-2026-11.pdf"])
-        #expect(composer.htmlBody.contains("Forwarded message"))
+        // The marker is localized: the test host follows the language of the Mac.
+        #expect(composer.htmlBody.contains(String(localized: "---------- Forwarded message ----------")))
     }
 
     @Test func mailtoLinkFillsTheFields() async throws {

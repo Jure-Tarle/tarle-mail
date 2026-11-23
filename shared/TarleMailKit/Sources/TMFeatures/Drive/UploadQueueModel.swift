@@ -293,7 +293,7 @@ public final class UploadQueueModel {
         case .offline: return .offline
         case .unauthorized: return .unauthorized
         case .forbidden: return .forbidden
-        case .notFound: return .rejected("The folder is not available.")
+        case .notFound: return .rejected(String(localized: "The folder is not available."))
         case .failed(let message): return .rejected(message)
         }
     }

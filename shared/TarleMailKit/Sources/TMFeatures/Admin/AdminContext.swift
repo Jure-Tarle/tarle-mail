@@ -109,7 +109,7 @@ public final class AdminContext {
         do {
             return .success(try await call())
         } catch is CancellationError {
-            return .failure(.failed("Cancelled."))
+            return .failure(.failed(String(localized: "Cancelled.")))
         } catch {
             let failure = AdminFailure(error)
             if failure == .relocked { relock() }

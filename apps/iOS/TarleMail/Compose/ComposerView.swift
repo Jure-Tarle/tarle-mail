@@ -45,6 +45,7 @@ private struct ComposerForm: View {
     @Environment(LocalPreferences.self) private var preferences
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.fontResolutionContext) private var fontContext
     @State private var text = AttributedString()
     @State private var selection = AttributedTextSelection()
@@ -82,7 +83,9 @@ private struct ComposerForm: View {
                 fromRow
                 Divider()
                 RecipientFieldView(title: "To", field: .to, model: model, identifier: "composer-to")
-                    .overlay(alignment: .topTrailing) { copiesButton }
+                    .overlay(alignment: .topTrailing) { if !typeSize.isAccessibilitySize { copiesButton } }
+                // At accessibility sizes the button would cover the addresses: it gets a row of its own.
+                if typeSize.isAccessibilitySize { copiesButton.frame(maxWidth: .infinity, alignment: .leading) }
                 if showsCopies {
                     Divider()
                     RecipientFieldView(title: "Cc", field: .cc, model: model, identifier: "composer-cc")
@@ -211,7 +214,8 @@ private struct ComposerForm: View {
 
     @ViewBuilder
     private var fromRow: some View {
-        HStack {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        layout {
             Text("From")
                 .font(TMTypography.body)
                 .foregroundStyle(TMColor.secondaryLabel)
@@ -232,24 +236,27 @@ private struct ComposerForm: View {
             } else if let identity = model.selectedIdentity {
                 Text(verbatim: identity.name.isEmpty ? identity.email : "\(identity.name) <\(identity.email)>")
                     .font(TMTypography.body)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                     .accessibilityIdentifier("composer-from")
             } else if let failure = model.identityFailure {
                 Text(verbatim: failure.userMessage).foregroundStyle(TMColor.danger)
             } else {
                 Text("No sender available").foregroundStyle(TMColor.danger)
             }
-            Spacer()
+            if !typeSize.isAccessibilitySize { Spacer() }
         }
         .padding(.vertical, 10)
     }
 
     private var copiesButton: some View {
-        Button(showsCopies ? "Hide Cc/Bcc" : "Cc/Bcc") {
+        Button {
             withAnimation(.snappy) { showsCopies.toggle() }
+        } label: {
+            Text(showsCopies ? "Hide Cc/Bcc" : "Cc/Bcc")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .font(TMTypography.secondary)
-        .padding(.top, 10)
         .accessibilityIdentifier("composer-show-cc")
     }
 

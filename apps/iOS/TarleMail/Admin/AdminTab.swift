@@ -118,6 +118,7 @@ private struct AdminHome: View {
                 ForEach(workspace.areas, id: \.self) { area in
                     NavigationLink(value: AdminRoute.area(area)) {
                         Label(area.title, systemImage: area.symbol)
+                            .titleOnlyAtAccessibilitySize()
                     }
                     .accessibilityIdentifier("admin.area.\(area.rawValue)")
                 }
@@ -218,7 +219,7 @@ struct AdminUnlockSheet: View {
                 }
             }
             .navigationTitle("Unlock Administration")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { workspace.isUnlockRequested = false }

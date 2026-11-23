@@ -22,14 +22,14 @@ public enum LoadFailure: Error, Equatable, Sendable {
         case let error as OutboxError:
             switch error {
             case .notPermitted: self = .forbidden
-            case .unknownIdentity: self = .failed("The sender identity is not available.")
+            case .unknownIdentity: self = .failed(String(localized: "The sender identity is not available."))
             }
         case let error as APIError:
             switch error {
             case .unauthorized: self = .unauthorized
             case .forbidden: self = .forbidden
             case .notFound: self = .notFound
-            case .badRequest(let message), .conflict(let message, _): self = .failed(message ?? "The server rejected the request.")
+            case .badRequest(let message), .conflict(let message, _): self = .failed(message ?? String(localized: "The server rejected the request."))
             case .other(let http): self = Self(http)
             }
         case HTTPError.notFound, JMAPError.http(.notFound):

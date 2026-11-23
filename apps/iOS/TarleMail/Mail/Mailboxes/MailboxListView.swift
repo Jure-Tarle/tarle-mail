@@ -125,6 +125,7 @@ private struct MailboxRowContent: View {
             } icon: {
                 Image(systemName: Self.symbol(for: entry))
             }
+            .titleOnlyAtAccessibilitySize()
             .padding(.leading, CGFloat(entry.depth) * 16)
             Spacer()
             if let count = entry.count, count.value > 0 {

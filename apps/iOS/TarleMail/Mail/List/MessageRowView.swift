@@ -8,6 +8,10 @@ struct MessageRowView: View {
     /// Sent and Drafts show who the message went to instead of who sent it.
     var showsRecipient = false
     @Environment(LocalPreferences.self) private var preferences
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At accessibility sizes the avatar and the time give way: every text gets the full width and may wrap.
+    private var isLarge: Bool { typeSize.isAccessibilitySize }
 
     private var isUnread: Bool { email.isUnread }
     private var isFlagged: Bool { email.isFlagged }
@@ -23,32 +27,25 @@ struct MessageRowView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            ZStack(alignment: .topLeading) {
-                AvatarView(name: person?.name, email: person?.email ?? "", size: 44)
-                if isUnread {
-                    Circle()
-                        .fill(TMColor.accent)
-                        .frame(width: 12, height: 12)
-                        .overlay(Circle().stroke(TMColor.background, lineWidth: 2))
-                        .offset(x: -4, y: -4)
+            if !isLarge {
+                ZStack(alignment: .topLeading) {
+                    AvatarView(name: person?.name, email: person?.email ?? "", size: 44)
+                    if isUnread {
+                        Circle()
+                            .fill(TMColor.accent)
+                            .frame(width: 12, height: 12)
+                            .overlay(Circle().stroke(TMColor.background, lineWidth: 2))
+                            .offset(x: -4, y: -4)
+                    }
                 }
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: personName)
-                        .font(TMTypography.sender)
-                        .fontWeight(isUnread ? .bold : .regular)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(verbatim: email.receivedAt.rowTimestamp)
-                        .font(TMTypography.timestamp)
-                        .foregroundStyle(TMColor.secondaryLabel)
-                }
+                header
                 Text(verbatim: subject)
                     .font(TMTypography.subject)
                     .fontWeight(isUnread ? .semibold : .regular)
-                    .lineLimit(1)
+                    .lineLimit(isLarge ? 3 : 1)
                 HStack(alignment: .top, spacing: 6) {
                     if preferences.previewLines > 0 {
                         Text(verbatim: email.preview)
@@ -71,6 +68,25 @@ struct MessageRowView: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+    }
+
+    private var header: some View {
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        return layout {
+            HStack(spacing: 6) {
+                if isLarge && isUnread {
+                    Circle().fill(TMColor.accent).frame(width: 12, height: 12)
+                }
+                Text(verbatim: personName)
+                    .font(TMTypography.sender)
+                    .fontWeight(isUnread ? .bold : .regular)
+                    .lineLimit(isLarge ? 3 : 1)
+            }
+            if !isLarge { Spacer(minLength: 4) }
+            Text(verbatim: email.receivedAt.rowTimestamp)
+                .font(TMTypography.timestamp)
+                .foregroundStyle(TMColor.secondaryLabel)
+        }
     }
 
     private var accessibilityText: String {

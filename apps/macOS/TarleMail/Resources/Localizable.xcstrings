@@ -60,9 +60,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Konten"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Konto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Konten"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld account"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld accounts"
+                }
+              }
+            }
           }
         }
       }
@@ -71,9 +101,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Kontakte ausgewählt"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Kontakt ausgewählt"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Kontakte ausgewählt"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld contact selected"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld contacts selected"
+                }
+              }
+            }
           }
         }
       }
@@ -82,9 +142,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Tage"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Tag"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Tage"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld days"
+                }
+              }
+            }
           }
         }
       }
@@ -93,9 +183,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Objekte"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Objekt"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Objekte"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items"
+                }
+              }
+            }
           }
         }
       }
@@ -104,9 +224,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Objekte ausgewählt"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Objekt ausgewählt"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Objekte ausgewählt"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item selected"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items selected"
+                }
+              }
+            }
           }
         }
       }
@@ -128,6 +278,12 @@
         "de": {
           "variations": {
             "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachricht ausgewählt"
+                }
+              },
               "other": {
                 "stringUnit": {
                   "state": "translated",
@@ -140,6 +296,12 @@
         "en": {
           "variations": {
             "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld message selected"
+                }
+              },
               "other": {
                 "stringUnit": {
                   "state": "translated",
@@ -155,9 +317,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Nachrichten, %@"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachricht, %@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachrichten, %@"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld message, %@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld messages, %@"
+                }
+              }
+            }
           }
         }
       }
@@ -251,9 +443,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Mal"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Mal"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Mal"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld time"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld times"
+                }
+              }
+            }
           }
         }
       }
@@ -302,6 +524,17 @@
         }
       }
     },
+    "---------- Forwarded message ----------": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "---------- Weitergeleitete Nachricht ----------"
+          }
+        }
+      }
+    },
     "A cap must be 0 or more.": {
       "extractionState": "manual",
       "localizations": {
@@ -342,6 +575,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ein Ordner kann nicht in sich selbst verschoben werden."
+          }
+        }
+      }
+    },
+    "A folder name cannot be empty or contain “/”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Ordnername darf nicht leer sein und keinen „/“ enthalten."
+          }
+        }
+      }
+    },
+    "A folder with this name already exists.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Ordner mit diesem Namen existiert bereits."
           }
         }
       }
@@ -1201,6 +1456,17 @@
         }
       }
     },
+    "Attachments are not available for this account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für dieses Konto sind keine Anhänge verfügbar."
+          }
+        }
+      }
+    },
     "Attachments cannot be downloaded in this environment.": {
       "extractionState": "manual",
       "localizations": {
@@ -1414,9 +1680,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Kontakte sperren?"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Kontakt sperren?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Kontakte sperren?"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Block %lld contact?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Block %lld contacts?"
+                }
+              }
+            }
           }
         }
       }
@@ -1531,6 +1827,17 @@
         }
       }
     },
+    "Cancelled.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgebrochen."
+          }
+        }
+      }
+    },
     "Catch-all": {
       "extractionState": "manual",
       "localizations": {
@@ -1571,6 +1878,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cc/Bcc"
+          }
+        }
+      }
+    },
+    "Cc: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cc: %@"
           }
         }
       }
@@ -2246,6 +2564,17 @@
         }
       }
     },
+    "Date: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum: %@"
+          }
+        }
+      }
+    },
     "Day": {
       "extractionState": "manual",
       "localizations": {
@@ -2305,9 +2634,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld Kontakte löschen?"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Kontakt löschen?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Kontakte löschen?"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %lld contact?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Delete %lld contacts?"
+                }
+              }
+            }
           }
         }
       }
@@ -2851,6 +3210,17 @@
         }
       }
     },
+    "Domain match": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domain stimmt überein"
+          }
+        }
+      }
+    },
     "Domains": {
       "extractionState": "manual",
       "localizations": {
@@ -3236,6 +3606,17 @@
         }
       }
     },
+    "Encryption": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschlüsselung"
+          }
+        }
+      }
+    },
     "Enter a complete email address.": {
       "extractionState": "manual",
       "localizations": {
@@ -3522,6 +3903,17 @@
         }
       }
     },
+    "First": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstes Öffnen"
+          }
+        }
+      }
+    },
     "Fix the checked problems in DNS.": {
       "extractionState": "manual",
       "localizations": {
@@ -3628,6 +4020,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ordner können nicht heruntergeladen werden."
+          }
+        }
+      }
+    },
+    "Folders cannot be managed for this account.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner können für dieses Konto nicht verwaltet werden."
           }
         }
       }
@@ -4435,6 +4838,17 @@
         }
       }
     },
+    "Last": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuletzt"
+          }
+        }
+      }
+    },
     "Last Activity": {
       "extractionState": "manual",
       "localizations": {
@@ -4838,6 +5252,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Postfächer & Freigaben"
+          }
+        }
+      }
+    },
+    "Mailed by": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesendet über"
           }
         }
       }
@@ -6632,6 +7057,17 @@
         }
       }
     },
+    "On %@, %@ wrote:": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Am %1$@ schrieb %2$@:"
+          }
+        }
+      }
+    },
     "One person": {
       "extractionState": "manual",
       "localizations": {
@@ -6775,6 +7211,28 @@
         }
       }
     },
+    "Only your own folders can be deleted.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur eigene Ordner können gelöscht werden."
+          }
+        }
+      }
+    },
+    "Only your own folders can be renamed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur eigene Ordner können umbenannt werden."
+          }
+        }
+      }
+    },
     "Open": {
       "extractionState": "manual",
       "localizations": {
@@ -6881,6 +7339,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seite des Absenders öffnen?"
+          }
+        }
+      }
+    },
+    "Opened": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geöffnet"
           }
         }
       }
@@ -8961,6 +9430,17 @@
         }
       }
     },
+    "Sender IP": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absender-IP"
+          }
+        }
+      }
+    },
     "Sender Info": {
       "extractionState": "manual",
       "localizations": {
@@ -9379,6 +9859,17 @@
         }
       }
     },
+    "Showing messages saved on this device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Gerät gespeicherte Nachrichten werden angezeigt."
+          }
+        }
+      }
+    },
     "Showing the files from the last time you were online.": {
       "extractionState": "manual",
       "localizations": {
@@ -9518,6 +10009,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Signaturen"
+          }
+        }
+      }
+    },
+    "Signed by": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signiert von"
           }
         }
       }
@@ -10281,6 +10783,17 @@
         }
       }
     },
+    "The file changed on the server while it was downloaded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei hat sich auf dem Server geändert, während sie geladen wurde."
+          }
+        }
+      }
+    },
     "The file could not be read as an SVG.": {
       "extractionState": "manual",
       "localizations": {
@@ -10288,6 +10801,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Datei konnte nicht als SVG gelesen werden."
+          }
+        }
+      }
+    },
+    "The file could not be saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei konnte nicht gesichert werden."
           }
         }
       }
@@ -10321,6 +10845,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Ordneraktion ist fehlgeschlagen."
+          }
+        }
+      }
+    },
+    "The folder cannot be used as a parent.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Ordner kann nicht als übergeordneter Ordner verwendet werden."
+          }
+        }
+      }
+    },
+    "The folder is not available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Ordner ist nicht verfügbar."
           }
         }
       }
@@ -10589,6 +11135,17 @@
         }
       }
     },
+    "The sender identity is not available.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Absenderidentität ist nicht verfügbar."
+          }
+        }
+      }
+    },
     "The sender is verified": {
       "extractionState": "manual",
       "localizations": {
@@ -10717,6 +11274,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Server bewahrt die Zustelldetails dieser Nachricht nicht mehr auf."
+          }
+        }
+      }
+    },
+    "The server rejected the request.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat die Anfrage abgelehnt."
           }
         }
       }
@@ -10992,6 +11560,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieses App-Passwort kann keine E-Mails lesen. Erstelle eines mit Mail-Zugriff."
+          }
+        }
+      }
+    },
+    "This attachment cannot be sent on a schedule.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Anhang kann nicht zeitversetzt gesendet werden."
           }
         }
       }
@@ -11341,9 +11920,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zu viele Versuche. Versuche es in %lld Sekunden erneut."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zu viele Versuche. Versuche es in %lld Sekunde erneut."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zu viele Versuche. Versuche es in %lld Sekunden erneut."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Too many attempts. Try again in %lld second."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Too many attempts. Try again in %lld seconds."
+                }
+              }
+            }
           }
         }
       }
@@ -11451,9 +12060,39 @@
       "extractionState": "manual",
       "localizations": {
         "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Versuche es in %lld Sekunden erneut."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Versuche es in %lld Sekunde erneut."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Versuche es in %lld Sekunden erneut."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Try again in %lld second."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Try again in %lld seconds."
+                }
+              }
+            }
           }
         }
       }
@@ -11509,6 +12148,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tippe zur Bestätigung „%@“ ein."
+          }
+        }
+      }
+    },
+    "URL": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL"
           }
         }
       }
@@ -12420,6 +13070,17 @@
         }
       }
     },
+    "Your account has no access to this mailbox.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto hat keinen Zugriff auf dieses Postfach."
+          }
+        }
+      }
+    },
     "Your account has no access to this part of the administration.": {
       "extractionState": "manual",
       "localizations": {
@@ -12552,6 +13213,17 @@
         }
       }
     },
+    "ada": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ada"
+          }
+        }
+      }
+    },
     "contains": {
       "extractionState": "manual",
       "localizations": {
@@ -12570,6 +13242,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "endet mit"
+          }
+        }
+      }
+    },
+    "example.com": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "example.com"
+          }
+        }
+      }
+    },
+    "https://example.com/hook": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "https://example.com/hook"
           }
         }
       }
@@ -12607,6 +13301,28 @@
         }
       }
     },
+    "name": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "name"
+          }
+        }
+      }
+    },
+    "name@example.com": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "name@example.com"
+          }
+        }
+      }
+    },
     "sender": {
       "extractionState": "manual",
       "localizations": {
@@ -12625,6 +13341,61 @@
           "stringUnit": {
             "state": "translated",
             "value": "beginnt mit"
+          }
+        }
+      }
+    },
+    "support": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "support"
+          }
+        }
+      }
+    },
+    "the address": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "die Adresse"
+          }
+        }
+      }
+    },
+    "the subject": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "der Betreff"
+          }
+        }
+      }
+    },
+    "the text": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "der Text"
+          }
+        }
+      }
+    },
+    "track.example.com": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "track.example.com"
           }
         }
       }
