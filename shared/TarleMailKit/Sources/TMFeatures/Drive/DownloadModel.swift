@@ -116,6 +116,11 @@ public final class DownloadModel {
         transfers.removeAll { $0.state == .done }
     }
 
+    /// Cancels every transfer and deletes the partial files. For sign-out.
+    public func cancelAll() {
+        for transfer in transfers { cancel(transfer.id) }
+    }
+
     /// Returns when no transfer is running.
     public func waitUntilIdle() async {
         while let task = tasks.values.first {

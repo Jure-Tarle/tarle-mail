@@ -12,6 +12,7 @@ final class UploadAccessStore {
     private let fileURL: URL?
     private var bookmarks: [String: Data] = [:]
     private var open: [String: URL] = [:]
+    private var isReleased = false
 
     init(fileURL: URL?) {
         self.fileURL = fileURL
@@ -60,7 +61,17 @@ final class UploadAccessStore {
         save()
     }
 
+    /// Lets go of every file and forgets the bookmarks, in memory and on disk. For sign-out.
+    func releaseAll() {
+        for url in open.values { url.stopAccessingSecurityScopedResource() }
+        open = [:]
+        bookmarks = [:]
+        if let fileURL { try? FileManager.default.removeItem(at: fileURL) }
+        isReleased = true
+    }
+
     private func save() {
+        guard !isReleased else { return }
         guard let fileURL else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         if let data = try? JSONEncoder().encode(bookmarks) { try? data.write(to: fileURL, options: .atomic) }

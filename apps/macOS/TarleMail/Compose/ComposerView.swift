@@ -12,6 +12,7 @@ struct ComposerView: View {
     let request: ComposeRequest
     let snapshots: ComposeSnapshotStore
 
+    @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.fontResolutionContext) private var fontContext
     @State private var editor = ComposerEditorState()
@@ -85,14 +86,14 @@ struct ComposerView: View {
         .onChange(of: model.sendState) { _, state in
             switch state {
             case .sent:
-                snapshots.remove(request.id)
+                snapshots.remove(request.id, account: request.accountID)
                 Task {
                     if let days = followUpDays { await armReminder(days: days) }
                     try? await Task.sleep(for: .seconds(1.2))
                     dismiss()
                 }
             case .scheduled:
-                snapshots.remove(request.id)
+                snapshots.remove(request.id, account: request.accountID)
             default:
                 break
             }
@@ -100,8 +101,11 @@ struct ComposerView: View {
         .task(id: snapshotKey) {
             guard let initialKey, snapshotKey != initialKey, model.sendState == .editing else { return }
             try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled, let draft = model.makeDraft() else { return }
-            snapshots.save(draft, for: request.id)
+            // A composer of an account that signed out meanwhile saves nothing.
+            guard !Task.isCancelled, app.environment.session(for: AccountID(rawValue: request.accountID)) != nil,
+                let draft = model.makeDraft()
+            else { return }
+            snapshots.save(draft, for: request.id, account: request.accountID)
         }
         .onDisappear {
             let model = model

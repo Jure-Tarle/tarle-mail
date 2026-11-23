@@ -90,6 +90,26 @@ struct UploadQueueModelTests {
         #expect(env.fake.requests("DELETE", part).count == 1)
     }
 
+    @Test func shutDownStopsTheRunsAndWritesNothingAgain() async throws {
+        let env = try await make()
+        env.http.hangPartUploads(true)
+        let queue = UploadQueueModel(session: env.session, persistenceURL: env.queueFile)
+        await queue.enqueue([try env.file("a"), try env.file("b"), try env.file("c")], into: nil)
+        #expect(try await eventually { env.http.hung > 0 })
+        #expect(FileManager.default.fileExists(atPath: env.queueFile.path))
+        try FileManager.default.removeItem(at: env.queueFile)
+        let started = env.fake.requests("POST", start).count
+
+        queue.shutDown()
+        await queue.enqueue([try env.file("d")], into: nil)
+        queue.resumeAll()
+
+        #expect(queue.items.allSatisfy { $0.state != .uploading })
+        #expect(!FileManager.default.fileExists(atPath: env.queueFile.path))
+        await queue.waitUntilIdle()
+        #expect(env.fake.requests("POST", start).count == started)
+    }
+
     @Test func aQueuedItemCanBeCancelledWithoutATrip() async throws {
         let env = try await make()
         env.http.hangPartUploads(true)

@@ -29,10 +29,11 @@ final class DriveTransfers {
     private(set) var isOnExpensiveNetwork = false
 
     @ObservationIgnored private let staging: URL
-    @ObservationIgnored private let scratch: URL
+    @ObservationIgnored let scratch: URL
     /// Staging folders whose files are not queued yet; the clean-up leaves them.
     @ObservationIgnored private var pending: Set<URL> = []
     @ObservationIgnored private var background: BackgroundWork?
+    @ObservationIgnored private var isShutDown = false
     @ObservationIgnored private var completionTask: Task<Void, Never>?
     @ObservationIgnored private let monitor = NWPathMonitor()
 
@@ -65,11 +66,25 @@ final class DriveTransfers {
         completionTask?.cancel()
     }
 
+    /// The account signed out: stops the uploads and downloads and writes nothing more. The queue file and the staged
+    /// copies go with the account directory.
+    func shutDown() {
+        isShutDown = true
+        uploads.shutDown()
+        downloads.cancelAll()
+        completionTask?.cancel()
+        monitor.cancel()
+        endBackground()
+        pending = []
+        try? FileManager.default.removeItem(at: scratch)
+    }
+
     // MARK: Upload
 
     /// Copies what the picker returned into the account's staging folder; the original is left alone, except a
     /// file the app itself wrote for this purpose (``DriveStaging/incoming``), which is moved.
     func stage(_ urls: [URL]) async throws -> [URL] {
+        guard !isShutDown else { throw CancellationError() }
         let staging = staging
         let staged = try await Task.detached { try Self.copy(urls, into: staging) }.value
         pending.formUnion(staged.map { $0.deletingLastPathComponent() })
@@ -242,12 +257,25 @@ final class DriveHub {
     func transfers(for session: AccountSession) -> DriveTransfers {
         if let existing = accounts[session.id], existing.session === session { return existing }
         let transfers = DriveTransfers(
-            session: session, directory: environment.configuration.directory(for: session.id), scratch: scratch)
+            session: session, directory: environment.configuration.directory(for: session.id),
+            scratch: Self.scratchFolder(of: session.id, in: scratch))
         accounts[session.id] = transfers
         return transfers
     }
 
+    /// Downloads for preview and sharing, one folder per account so sign-out can remove them.
+    private static func scratchFolder(of account: AccountID, in root: URL) -> URL {
+        let name = account.rawValue.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "account"
+        return root.appending(path: name.isEmpty ? "account" : name, directoryHint: .isDirectory)
+    }
+
     func scenePhaseChanged(_ phase: ScenePhase) {
         for transfers in accounts.values { transfers.scenePhaseChanged(phase) }
+    }
+
+    /// Stops the transfers of a signed-out account and forgets them.
+    func shutDown(account: AccountID) {
+        accounts.removeValue(forKey: account)?.shutDown()
+        try? FileManager.default.removeItem(at: Self.scratchFolder(of: account, in: scratch))
     }
 }

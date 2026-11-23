@@ -119,6 +119,10 @@ public final class AppEnvironment {
     public let configuration: AppEnvironmentConfiguration
     public private(set) var sessions: [AccountSession] = []
     public var activeAccountID: AccountID?
+    /// Runs on sign-out, after the key is gone and before the account's files are deleted. The app stops what writes
+    /// for the account (Drive transfers, open composers) and removes data it keeps outside the account directory
+    /// (attachment copies, drafts, bookmarks).
+    @ObservationIgnored public var onSignOut: (@MainActor (AccountID) async -> Void)?
     /// Set when restoring could not open an account (database or key problems); the others still load.
     public private(set) var restoreFailures: [AccountID: String] = [:]
 
@@ -193,7 +197,8 @@ public final class AppEnvironment {
     // MARK: Sign-out
 
     /// Device key: revoke on the server; app password: tell the caller to revoke it in the web app. Either way the
-    /// push registration, the key and the account's database are removed (plans/03 section 7, S4).
+    /// push registration, the key and everything stored for the account are removed: the app's ``onSignOut`` hook
+    /// first, then the database and the whole account directory (plans/01 M2.2, plans/03 section 7, S4).
     @discardableResult
     public func signOut(_ id: AccountID) async throws -> SignOutOutcome {
         guard let current = session(for: id) else { return .noCredential }
@@ -208,7 +213,10 @@ public final class AppEnvironment {
             await current.start()
             throw error
         }
+        await onSignOut?(id)
         try? current.services.store.destroy()
+        // Whatever else the account directory holds (queues, staged files) goes too; `destroy` leaves it when not empty.
+        try? FileManager.default.removeItem(at: configuration.directory(for: id))
         sessions.removeAll { $0.id == id }
         if activeAccountID == id { activeAccountID = sessions.first?.id }
         try persistRegistry()

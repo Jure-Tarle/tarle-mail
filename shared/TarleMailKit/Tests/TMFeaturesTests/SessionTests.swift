@@ -123,6 +123,13 @@ struct SessionTests {
 
 // MARK: AppEnvironment
 
+/// What the sign-out hook saw.
+@MainActor
+private final class HookLog {
+    private(set) var entries: [(AccountID, Bool)] = []
+    func append(_ entry: (AccountID, Bool)) { entries.append(entry) }
+}
+
 @MainActor
 struct AppEnvironmentTests {
     struct Setup {
@@ -194,9 +201,27 @@ struct AppEnvironmentTests {
         let session = try await s.environment.signIn(with: credential())
         let directory = s.container.appending(path: "accounts/u1")
         #expect(FileManager.default.fileExists(atPath: directory.path))
+        // Files a feature keeps next to the database: a queue file and a nested staging folder.
+        let staging = directory.appending(path: "DriveUploadFiles/abc", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: staging.appending(path: "big.bin"))
+        try Data("[]".utf8).write(to: directory.appending(path: "DriveUploads.json"))
+        // Another account's directory stays.
+        let other = s.container.appending(path: "accounts/u2")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data("y".utf8).write(to: other.appending(path: "keep.json"))
+        let hooked = HookLog()
+        s.environment.onSignOut = { id in
+            // The hook runs while the files are still there, so the app can stop what writes into them.
+            hooked.append((id, FileManager.default.fileExists(atPath: staging.path)))
+        }
 
         let outcome = try await s.environment.signOut(session.id)
 
+        #expect(hooked.entries.map(\.0) == [session.id] && hooked.entries.map(\.1) == [true])
+        #expect(!FileManager.default.fileExists(atPath: staging.path))
+        #expect(!FileManager.default.fileExists(atPath: directory.appending(path: "DriveUploads.json").path))
+        #expect(FileManager.default.fileExists(atPath: other.appending(path: "keep.json").path))
         #expect(outcome == .revokedOnServer)
         #expect(s.http.requests("DELETE", "/api/auth/device").count == 1)
         #expect(s.unregistered.value == 1)

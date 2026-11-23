@@ -521,7 +521,7 @@ private struct ComposerForm: View {
 
     /// Writes the draft to the device when it differs from what was written last.
     private func persist() {
-        guard model.sendState == .editing, hasContent, var draft = model.makeDraft() else { return }
+        guard coordinator.isOpen(session), model.sendState == .editing, hasContent, var draft = model.makeDraft() else { return }
         draft.updatedAt = .distantPast
         guard draft != lastPersisted else { return }
         lastPersisted = draft

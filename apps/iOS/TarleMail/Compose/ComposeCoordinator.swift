@@ -145,6 +145,19 @@ final class ComposeCoordinator {
         sessions[session.id] = nil
     }
 
+    /// The account signed out: its composers close without saving, and its drafts leave the device.
+    func discardAll(of account: AccountID) {
+        for session in sessions.values where session.request.account == account { release(session) }
+        if presented?.request.account == account { presented = nil }
+        if windowRequest?.account == account { windowRequest = nil }
+        vault.removeAll(of: account)
+    }
+
+    /// False once the composer was closed or discarded; a closed composer writes no draft.
+    func isOpen(_ session: ComposeSession) -> Bool {
+        sessions[session.id] != nil
+    }
+
     // MARK: Closing
 
     /// The user left the composer without sending: keep the draft (saved on the server through the outbox) or drop it.
