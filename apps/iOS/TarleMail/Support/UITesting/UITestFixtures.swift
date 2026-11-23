@@ -18,7 +18,7 @@ import TMSync
 /// - `limited@example.com`: 429 with `Retry-After: 3`;
 /// - app password `tm-app-password-ok`: signs in with a mail-only key (no Drive tab).
 ///
-/// `-uiDrive`: the account may use Drive (the Drive tab shows). `-uiDriveUploadFile`: "Upload from Files" of Drive sends a small fixture file instead of opening the document picker,
+/// The account may use Drive (the Drive tab shows; `-uiDrive` is accepted and changes nothing). `-uiDriveUploadFile`: "Upload from Files" of Drive sends a small fixture file instead of opening the document picker,
 /// which a UI test cannot drive.
 enum UITestFixtures {
     static let serverURL = URL(string: "https://mail.example.com")!
@@ -26,8 +26,6 @@ enum UITestFixtures {
     static let deviceKey = "tm_fake_device_key"
     static let appPassword = "tm-app-password-ok"
     static let accountID = "acct-ada"
-    /// `-uiDrive`: the account has Drive (scope and profile flag); without it the tab bar stays as the other tests expect.
-    static var hasDrive: Bool { ProcessInfo.processInfo.arguments.contains("-uiDrive") }
     /// `-uiAdmin`: the account is the primary administrator; `-uiDelegatedAdmin`: an admin with user and domain rights only
     /// (plans/01 M9). The fake TOTP code of the unlock is `123456`.
     static var adminVariant: FakeAdminVariant? {
@@ -35,7 +33,7 @@ enum UITestFixtures {
         if arguments.contains("-uiAdmin") { return .primary }
         return arguments.contains("-uiDelegatedAdmin") ? .delegated : nil
     }
-    static var scopes: [String] { ["jmap", "mail:extras", "settings", "contacts"] + (hasDrive ? ["drive"] : []) }
+    static var scopes: [String] { ["jmap", "mail:extras", "settings", "contacts", "drive"] }
 
     static var deviceCredential: AccountCredential {
         AccountCredential(
@@ -190,7 +188,7 @@ struct FakeHTTPClient: HTTPClient {
         return [
             "id": UITestFixtures.accountID, "email": "ada@example.com", "name": "Ada Lovelace", "role": isAdmin ? "admin" : "user",
             "isPrimaryAdmin": isAdmin && admin?.isPrimary == true, "canManageUsers": isAdmin, "canManageDomains": isAdmin,
-            "driveEnabled": UITestFixtures.hasDrive, "requireSecondFactor": false, "totpEnabled": isAdmin,
+            "driveEnabled": true, "requireSecondFactor": false, "totpEnabled": isAdmin,
             "scopes": legacy ? ["jmap"] : UITestFixtures.scopes, "keyKind": legacy ? "legacy" : "device",
             "attachmentPolicy": ["maxMb": 20, "cloudThresholdBytes": 10_485_760],
             "mailboxes": [

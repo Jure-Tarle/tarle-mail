@@ -42,7 +42,7 @@ struct DriveFolderView: View {
             .navigationTitle(model.isSelecting ? selectionTitle : (browser.path.last?.name ?? title))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "Search Files")
-            .onChange(of: searchText) { _, text in Task { await model.search(text) } }
+            .onChange(of: searchText) { _, text in Task { await browser.updateSearch(text) } }
             .toolbar { toolbar }
             .modifier(DriveScreenDialogs(model: model, promptText: $promptText))
             .overlay { if model.isPreparing { PreparingOverlay { model.cancelPreparing() } } }
@@ -69,9 +69,9 @@ struct DriveFolderView: View {
         case .forbidden:
             PermissionDeniedView(reason: "Your account has no access to Drive.")
         case .failed(let failure):
-            LoadFailureView(failure: failure) { Task { await model.reload() } }
-        case .offline where model.rows.isEmpty:
-            LoadFailureView(failure: .offline) { Task { await model.reload() } }
+            LoadFailureView(failure: failure) { Task { await browser.reload() } }
+        case .offline where browser.rows.isEmpty:
+            LoadFailureView(failure: .offline) { Task { await browser.reload() } }
         case .empty:
             emptyState
         case .loaded, .offline:
@@ -109,7 +109,7 @@ struct DriveFolderView: View {
             case .grid: grid
             }
         }
-        .refreshable { await model.reload() }
+        .refreshable { await browser.reload() }
         .safeAreaInset(edge: .top, spacing: 0) {
             if browser.state == .offline { OfflineBanner(detail: "Showing the last list. Pull down to try again.") }
         }
@@ -119,7 +119,7 @@ struct DriveFolderView: View {
     }
 
     private var list: some View {
-        List(model.rows) { row in
+        List(browser.rows) { row in
             Button { activate(row) } label: {
                 DriveRowView(row: row, showsOwner: browser.view != .my, selection: selectionState(row))
             }
@@ -136,7 +136,7 @@ struct DriveFolderView: View {
     private var grid: some View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 160), spacing: 12)], spacing: 16) {
-                ForEach(model.rows) { row in
+                ForEach(browser.rows) { row in
                     Button { activate(row) } label: {
                         DriveCellView(row: row, selection: selectionState(row), isHighlighted: row.id == highlightedID)
                     }
@@ -265,7 +265,7 @@ struct DriveFolderView: View {
         if model.isSelecting {
             ToolbarItem(placement: .topBarLeading) {
                 Button(allSelected ? "Select None" : "Select All") {
-                    browser.selectedIDs = allSelected ? [] : Set(model.rows.map(\.id))
+                    browser.selectedIDs = allSelected ? [] : Set(browser.rows.map(\.id))
                 }
                 .accessibilityIdentifier("drive-select-all")
             }
@@ -298,7 +298,7 @@ struct DriveFolderView: View {
     }
 
     private var allSelected: Bool {
-        !model.rows.isEmpty && browser.selectedIDs.count == model.rows.count
+        !browser.rows.isEmpty && browser.selectedIDs.count == browser.rows.count
     }
 
     private var addMenu: some View {
@@ -323,7 +323,7 @@ struct DriveFolderView: View {
         @Bindable var browser = model.browser
         return Menu {
             Button("Select", systemImage: "checkmark.circle") { model.isSelecting = true }
-                .disabled(model.rows.isEmpty)
+                .disabled(browser.rows.isEmpty)
                 .accessibilityIdentifier("drive-select")
             Picker("Layout", selection: $layout) {
                 Label("List", systemImage: "list.bullet").tag(DriveLayout.list)
@@ -340,7 +340,7 @@ struct DriveFolderView: View {
             }
             .pickerStyle(.inline)
             Picker(
-                "Show", selection: Binding(get: { browser.typeFilter }, set: { filter in Task { await model.setTypeFilter(filter) } })
+                "Show", selection: Binding(get: { browser.typeFilter }, set: { filter in Task { await browser.setTypeFilter(filter) } })
             ) {
                 ForEach(DriveTypeFilter.menuOrder, id: \.self) { Text($0.title).tag($0) }
             }

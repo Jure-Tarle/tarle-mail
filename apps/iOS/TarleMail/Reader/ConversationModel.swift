@@ -94,7 +94,7 @@ final class ConversationModel {
             let capabilities = await capabilities(of: email)
         else { return false }
         let outbox = session.services.outbox
-        let owner = Self.owner(of: mailboxId)
+        let owner = MailboxRef.owner(of: mailboxId)
         do {
             switch action {
             case .archive, .markSpam:
@@ -133,9 +133,5 @@ final class ConversationModel {
     private func capabilities(of email: EmailSummary) async -> MailboxCapabilities? {
         guard let mailboxId = email.mailboxIds.sorted().first else { return nil }
         return await session.services.capabilities(ofMailbox: mailboxId)
-    }
-
-    private static func owner(of mailboxId: String) -> String {
-        MailboxRef(encoded: mailboxId)?.ownerMailboxId ?? mailboxId
     }
 }

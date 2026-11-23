@@ -95,10 +95,3 @@ enum MailActionRunner {
             })
     }
 }
-
-extension MailboxRef {
-    /// The Tarle Mail mailbox an id belongs to.
-    static func owner(of encoded: String) -> String {
-        MailboxRef(encoded: encoded)?.ownerMailboxId ?? encoded
-    }
-}

@@ -69,12 +69,7 @@ final class DriveScreenModel {
     /// A failure outside the browser's own actions (preview, download, upload), for an alert.
     var notice: String?
 
-    /// Counts the loads that finished. The browser keeps its items out of observation, so a load that changes only
-    /// them (a new folder, a rename) would not redraw the list; ``rows`` reads this to be redrawn.
-    private(set) var revision = 0
-
     @ObservationIgnored private var prepareTask: Task<Void, Never>?
-    @ObservationIgnored private var followTask: Task<Void, Never>?
 
     init(browser: DriveBrowserModel, transfers: DriveTransfers) {
         self.browser = browser
@@ -83,70 +78,36 @@ final class DriveScreenModel {
 
     var view: DriveView { browser.view }
 
-    /// The rows of the listing; changes whenever a load finished.
-    var rows: [DriveRow] {
-        _ = revision
-        return browser.rows
-    }
-
     // MARK: Lifecycle
 
     /// Loads the listing, and again whenever an upload finishes.
     func start() async {
-        followTask?.cancel()
-        let completions = transfers.uploads.completions()
-        followTask = Task { [weak self] in
-            for await _ in completions { await self?.reload() }
-        }
-        await reload()
+        browser.follow(transfers.uploads)
+        await browser.reload()
     }
 
     func stop() {
-        followTask?.cancel()
-        followTask = nil
+        browser.stopFollowing()
         prepareTask?.cancel()
-    }
-
-    func reload() async {
-        await browser.reload()
-        revision += 1
-    }
-
-    func search(_ text: String) async {
-        await browser.updateSearch(text)
-        revision += 1
-    }
-
-    func setTypeFilter(_ filter: DriveTypeFilter) async {
-        await browser.setTypeFilter(filter)
-        revision += 1
-    }
-
-    /// Runs a browser action, then redraws the list. True when the action went through.
-    @discardableResult
-    private func perform(_ call: () async -> Bool) async -> Bool {
-        let done = await call()
-        revision += 1
-        return done
     }
 
     // MARK: Actions
 
     func createFolder(named name: String) {
         let browser = browser
-        Task { await perform { await browser.createFolder(named: name) } }
+        Task { await browser.createFolder(named: name) }
     }
 
     func rename(_ row: DriveRow, to name: String) {
         guard row.entry.name != name else { return }
         let browser = browser
-        Task { await perform { await browser.rename(id: row.id, to: name) } }
+        Task { await browser.rename(id: row.id, to: name) }
     }
 
     func move(_ ids: Set<String>, to folderID: String?) {
         let browser = browser
         Task {
-            if await perform({ await browser.move(ids: ids, to: folderID) }) { isSelecting = false }
+            if await browser.move(ids: ids, to: folderID) { isSelecting = false }
         }
     }
 
@@ -162,7 +123,7 @@ final class DriveScreenModel {
         let browser = browser
         guard checked(action, ids) else { return }
         Task {
-            let done = await perform { action == .trash ? await browser.trash(ids: ids) : await browser.restore(ids: ids) }
+            let done = action == .trash ? await browser.trash(ids: ids) : await browser.restore(ids: ids)
             if done { isSelecting = false }
         }
     }
@@ -178,7 +139,7 @@ final class DriveScreenModel {
     func deleteForGood(_ ids: Set<String>) {
         let browser = browser
         Task {
-            if await perform({ await browser.deletePermanently(ids: ids, confirmed: true) }) { isSelecting = false }
+            if await browser.deletePermanently(ids: ids, confirmed: true) { isSelecting = false }
         }
     }
 

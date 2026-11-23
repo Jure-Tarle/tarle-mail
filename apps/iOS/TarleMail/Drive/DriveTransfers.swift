@@ -42,7 +42,9 @@ final class DriveTransfers {
         staging = directory.appending(path: "DriveUploadFiles", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-        uploads = UploadQueueModel(session: session, persistenceURL: directory.appending(path: "DriveUploads.json"))
+        // Staged files are stored relative to the staging folder, so the queue survives a move of the app container.
+        uploads = UploadQueueModel(
+            session: session, persistenceURL: directory.appending(path: "DriveUploads.json"), baseDirectory: staging)
         downloads = DownloadModel(session: session)
         pruneStaging()
         uploads.start()

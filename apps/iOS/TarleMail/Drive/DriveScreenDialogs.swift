@@ -154,7 +154,7 @@ struct DriveScreenDialogs: ViewModifier {
                 if !shown {
                     model.sharing = nil
                     // The row's sharing mark may have changed.
-                    Task { await model.reload() }
+                    Task { await model.browser.reload() }
                 }
             })
     }

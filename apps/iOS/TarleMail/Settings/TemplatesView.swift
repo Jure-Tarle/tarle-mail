@@ -117,7 +117,7 @@ private struct TemplateEditorSheet: View {
         case .edit(let template):
             _title = State(initialValue: template.subject ?? "")
             let stored = template.htmlBody ?? ""
-            _html = State(initialValue: stored.isEmpty ? Self.html(fromPlain: template.textBody ?? "") : stored)
+            _html = State(initialValue: stored.isEmpty ? NotesModel.html(fromPlain: template.textBody ?? "") : stored)
         }
     }
 
@@ -162,10 +162,5 @@ private struct TemplateEditorSheet: View {
 
     private var isNew: Bool {
         if case .new = target { true } else { false }
-    }
-
-    private static func html(fromPlain text: String) -> String {
-        let escaped = text.replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;")
-        return "<p>" + escaped.replacing("\n", with: "<br>") + "</p>"
     }
 }
