@@ -4,7 +4,7 @@ Native macOS-27-App (SwiftUI). Plan: [plans/01-macos-app.md](../../plans/01-maco
 
 ## Stand (22.11.2026)
 
-Umgesetzt: M1 (App-Shell, Szenen, Menüs), M2 (Anmeldung mit Gerätelogin, TOTP, App-Passwort, Konten), M3 (Sidebar, Nachrichtenliste, Leser mit geschütztem WKWebView), M4 (Aktionen, Ordner, Suche, Tastatur, Befehlspalette ⌘K), M5 (Composer-Fenster, Anhänge, Autosave, Senden mit Rückgängig, geplanter Versand), M7 (Offline-Status, Live-Updates, lokale Mitteilungen, Leistungsmessung), M8 (Drive: Browser, Dateiaktionen, Upload/Download, Vorschau, Teilen). Offen: M6, M9, M11 (siehe Plan).
+Umgesetzt: M1 (App-Shell, Szenen, Menüs), M2 (Anmeldung mit Gerätelogin, TOTP, App-Passwort, Konten), M3 (Sidebar, Nachrichtenliste, Leser mit geschütztem WKWebView), M4 (Aktionen, Ordner, Suche, Tastatur, Befehlspalette ⌘K), M5 (Composer-Fenster, Anhänge, Autosave, Senden mit Rückgängig, geplanter Versand), M6 (Extras: Schlummern, Nachverfolgung, Vorlagen, Notizen, Abmelden, Absenderprüfung; Kontakte; Einstellungen), M7 (Offline-Status, Live-Updates, lokale Mitteilungen, Leistungsmessung), M8 (Drive: Browser, Dateiaktionen, Upload/Download, Vorschau, Teilen), M9 (Verwaltung). Offen: APNs-Push (braucht Developer-Mitgliedschaft und B10), M11 (siehe Plan).
 
 ## Bauen und testen
 
