@@ -12,15 +12,16 @@ protocol LiveUpdatesTarget: AnyObject {
 }
 
 extension AccountSession: LiveUpdatesTarget {
-    /// Stops the event source and the retries of the sync engine. A running pass finishes; the outbox keeps its own queue.
+    /// Holds back the event source, the retries and the passes of the sync engine; a running pass finishes first. The
+    /// outbox keeps its own queue.
     func pauseLiveUpdates() async {
-        await services.engine.stop()
+        await services.engine.pause()
     }
 
     /// Opens the event source again and runs a pass, which also fetches what changed while paused.
     func resumeLiveUpdates() async {
         guard isRunning else { return }
-        await services.engine.start()
+        await services.engine.resume()
     }
 }
 

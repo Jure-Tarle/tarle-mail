@@ -84,12 +84,13 @@ struct StorageTests {
         let (_, session) = try await signedInApp()
         let store = session.services.store
         await session.pauseLiveUpdates()
-        try await LocalData.wipeCache(of: store)
+        try await store.wipeCache()
         #expect(try await store.allEmailIds().isEmpty)
         #expect(try await store.allThreadIds().isEmpty)
         #expect(try await store.mailboxes().isEmpty)
-        for key in LocalData.syncStateKeys { #expect(try await store.syncState(for: key) == nil) }
+        // No sync state is left, so the pass after the resume loads everything again.
         await session.resumeLiveUpdates()
+        #expect(await eventually { (try await store.allEmailIds()).contains("m1") })
     }
 
     @Test func theDiskUsageAddsTheDatabaseFiles() throws {

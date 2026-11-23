@@ -58,18 +58,13 @@ final class StorageManager {
         return removed
     }
 
-    /// Removes every cached mail of the account and fetches it again: the sync states are cleared, so the next pass is a
-    /// full sync. Unsent messages stay in the outbox.
+    /// Removes every cached mail of the account and fetches it again: the engine empties the cache and runs a full sync.
+    /// Unsent messages stay in the outbox.
     func deleteLocalData(of session: AccountSession) async throws {
-        let store = session.services.store
-        for id in Self.prunableMailboxIDs(try await store.mailboxes()) {
-            try await store.prune(mailboxId: id, keepDays: 0, maxCount: 0, now: now())
-        }
-        for key in ["Mailbox", "Email", "Thread"] { try await store.setSyncState(nil, for: key) }
+        try await session.services.engine.resetCache()
         Self.removeAttachmentDownloads()
         cache.removeAll()
         measure(session)
-        await session.services.engine.requestSync()
         session.notifyChanged()
     }
 
