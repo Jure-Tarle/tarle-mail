@@ -47,6 +47,11 @@ struct AttachmentCache {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    /// Removes the cached attachments and the "looked at" list of one account. For sign-out.
+    func remove(account: AccountID) {
+        try? FileManager.default.removeItem(at: directory.appending(path: Self.component(account.rawValue), directoryHint: .isDirectory))
+    }
+
     private static func component(_ text: String) -> String {
         let escaped = text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "x"
         return escaped.isEmpty || escaped == "." || escaped == ".." ? "x" : escaped

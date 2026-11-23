@@ -72,14 +72,14 @@ struct ComposeTests {
         first.addRecipients("grace@example.test", to: .to)
         first.subject = "Plan"
         first.setBody(html: "<div>Draft text</div>", text: "Draft text")
-        store.save(try #require(first.makeDraft()), for: request.id)
+        store.save(try #require(first.makeDraft()), for: request.id, account: request.accountID)
 
         let restored = try await model(request, session: session, store: store)
         #expect(restored.subject == "Plan")
         #expect(restored.to.map(\.address.email) == ["grace@example.test"])
         #expect(restored.textBody == "Draft text")
-        store.remove(request.id)
-        #expect(store.load(request.id) == nil)
+        store.remove(request.id, account: request.accountID)
+        #expect(store.load(request.id, account: request.accountID) == nil)
     }
 
     @Test func onlyIdentitiesThatMaySendCanBePicked() async throws {

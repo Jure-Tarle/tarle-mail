@@ -66,6 +66,7 @@ public final class UploadQueueModel {
     /// Uploaders whose upload is open on the server, so ``cancel(_:)`` can abort it.
     @ObservationIgnored private var uploaders: [UUID: DriveUploader] = [:]
     @ObservationIgnored private let completionSignal = ChangeSignal()
+    @ObservationIgnored private var isShutDown = false
 
     private struct Run {
         var token = UUID()
@@ -199,6 +200,16 @@ public final class UploadQueueModel {
         persist()
     }
 
+    /// Ends the queue for good: stops every run, forgets the items and never writes the queue file or starts an upload
+    /// again. For sign-out, so nothing is written into the account directory after it is deleted. The queue file itself
+    /// goes with that directory.
+    public func shutDown() {
+        isShutDown = true
+        for id in Array(runs.keys) { stopRun(id) }
+        uploaders = [:]
+        items = []
+    }
+
     /// Returns when nothing is running or waiting to run.
     public func waitUntilIdle() async {
         while let task = runs.values.first?.task {
@@ -213,6 +224,7 @@ public final class UploadQueueModel {
     }
 
     private func pump() {
+        guard !isShutDown else { return }
         while runs.count < Self.maxConcurrent, let next = items.first(where: { $0.state == .queued && runs[$0.id] == nil }) {
             begin(next.id)
         }
@@ -301,7 +313,7 @@ public final class UploadQueueModel {
     }
 
     private func persist() {
-        guard let persistenceURL else { return }
+        guard let persistenceURL, !isShutDown else { return }
         // Best effort: the next change writes the queue again.
         let open = items.filter { $0.state != .done }.map(stored)
         if let data = try? JSONEncoder().encode(open) {

@@ -42,6 +42,13 @@ final class AppModel {
         snapshots = ComposeSnapshotStore(directory: configuration.container.appending(path: "Compose", directoryHint: .isDirectory))
         snapshots.prune()
         drive = DriveHub(environment: environment)
+        // Stop what writes for the account, then remove what the app keeps outside the account directory.
+        let drive = drive
+        let snapshots = snapshots
+        environment.onSignOut = { id in
+            drive.shutDown(account: id)
+            snapshots.removeAll(of: id.rawValue)
+        }
         accounts = AccountsModel(
             environment: environment, deviceName: Host.current().localizedName ?? ProcessInfo.processInfo.hostName)
     }

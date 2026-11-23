@@ -132,6 +132,8 @@ final class AppContainer {
         self.activity = activity
         self.notifier = notifier
         activity.start = { [weak self] in await self?.start() }
+        let cleanup = SignOutCleanup(drive: drive, compose: compose, attachments: AttachmentCache())
+        environment.onSignOut = { cleanup.run($0) }
     }
 
     /// Makes the system report taps and buttons of notifications to this container. The system keeps the delegate weakly.

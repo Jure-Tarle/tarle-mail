@@ -42,37 +42,51 @@ struct ComposeRequest: Codable, Hashable {
     }
 }
 
-/// The last saved state of every open composer, in files next to the account data. The model's own draft id is not
-/// settable, so the window restores its draft from here (`ComposeMode.resume`); the file goes when the message is sent.
+/// The last saved state of every open composer, in files next to the account data, one folder per account so signing
+/// out removes them with ``removeAll(of:)``. The model's own draft id is not settable, so the window restores its
+/// draft from here (`ComposeMode.resume`); the file goes when the message is sent.
 struct ComposeSnapshotStore: Sendable {
     let directory: URL
 
-    private func file(_ id: UUID) -> URL {
-        directory.appending(path: "\(id.uuidString).json")
+    private func folder(_ account: String) -> URL {
+        let name = account.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "account"
+        return directory.appending(path: name.isEmpty ? "account" : name, directoryHint: .isDirectory)
     }
 
-    func load(_ id: UUID) -> Draft? {
-        guard let data = try? Data(contentsOf: file(id)) else { return nil }
+    private func file(_ id: UUID, _ account: String) -> URL {
+        folder(account).appending(path: "\(id.uuidString).json")
+    }
+
+    func load(_ id: UUID, account: String) -> Draft? {
+        guard let data = try? Data(contentsOf: file(id, account)) else { return nil }
         return try? JSONDecoder().decode(Draft.self, from: data)
     }
 
-    func save(_ draft: Draft, for id: UUID) {
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    func save(_ draft: Draft, for id: UUID, account: String) {
+        try? FileManager.default.createDirectory(at: folder(account), withIntermediateDirectories: true)
         guard let data = try? JSONEncoder().encode(draft) else { return }
-        try? data.write(to: file(id), options: .atomic)
+        try? data.write(to: file(id, account), options: .atomic)
     }
 
-    func remove(_ id: UUID) {
-        try? FileManager.default.removeItem(at: file(id))
+    func remove(_ id: UUID, account: String) {
+        try? FileManager.default.removeItem(at: file(id, account))
+    }
+
+    /// Removes every snapshot of `account`, the folder with them. For sign-out.
+    func removeAll(of account: String) {
+        try? FileManager.default.removeItem(at: folder(account))
     }
 
     /// Drops snapshots nobody restored for a month (a window that was closed unsent keeps its draft on the server).
     func prune(olderThan age: TimeInterval = 30 * 24 * 3600, now: Date = .now) {
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for url in files {
-            let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-            if let modified, now.timeIntervalSince(modified) > age { try? FileManager.default.removeItem(at: url) }
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey]
+        let folders = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for folder in folders {
+            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))) ?? []
+            for url in files {
+                let modified = (try? url.resourceValues(forKeys: keys))?.contentModificationDate
+                if let modified, now.timeIntervalSince(modified) > age { try? FileManager.default.removeItem(at: url) }
+            }
         }
     }
 }
@@ -92,7 +106,7 @@ enum ComposerFactory {
     }
 
     private static func mode(for request: ComposeRequest, session: AccountSession, snapshots: ComposeSnapshotStore) async throws -> ComposeMode {
-        if let draft = snapshots.load(request.id) { return .resume(draft) }
+        if let draft = snapshots.load(request.id, account: request.accountID) { return .resume(draft) }
         switch request.kind {
         case .new:
             return .new
