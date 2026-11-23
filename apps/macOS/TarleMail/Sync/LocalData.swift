@@ -37,9 +37,6 @@ struct LocalDataLimits: Equatable {
 
 /// The cache work of the Storage tab: limits per folder and "Delete local data".
 enum LocalData {
-    /// The keys of the sync engine's JMAP states (`SyncEngine.Key`); without them the next pass is a full sync.
-    static let syncStateKeys = ["Mailbox", "Email", "Thread"]
-
     /// Removes the oldest mail beyond the limits from every folder of `store`. Returns how many messages left a folder.
     @discardableResult
     static func enforce(_ limits: LocalDataLimits, on store: AccountStore, now: Date = Date()) async throws -> Int {
@@ -49,16 +46,6 @@ enum LocalData {
                 mailboxId: mailbox.id, keepDays: limits.keepDays, maxCount: limits.maxCount, now: now)
         }
         return removed
-    }
-
-    /// Empties the mail cache and forgets the sync states, so the next pass loads everything again. The outbox stays:
-    /// its items exist nowhere else. The key and the account stay as they are.
-    static func wipeCache(of store: AccountStore) async throws {
-        try await store.deleteEmails(ids: try await store.allEmailIds())
-        try await store.deleteThreads(ids: try await store.allThreadIds())
-        try await store.deleteMailboxes(ids: try await store.mailboxes().map(\.id))
-        try await store.deleteIdentities(ids: try await store.identities().map(\.id))
-        for key in syncStateKeys { try await store.setSyncState(nil, for: key) }
     }
 
     /// Bytes the database of the account takes on disk (data, write-ahead log and shared memory).
@@ -139,16 +126,14 @@ final class StorageModel {
         isDeleting = true
         failure = nil
         defer { isDeleting = false }
-        await session.pauseLiveUpdates()
+        // Empties the cache and syncs everything again; the outbox, the key and the account stay as they are.
         do {
-            try await LocalData.wipeCache(of: session.services.store)
+            try await session.services.engine.resetCache()
         } catch {
             failure = String(localized: "The local data could not be deleted.")
-            await session.resumeLiveUpdates()
             return false
         }
         session.notifyChanged()
-        await session.resumeLiveUpdates()
         await reload()
         return true
     }

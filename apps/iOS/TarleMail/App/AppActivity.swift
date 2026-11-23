@@ -74,15 +74,15 @@ final class AppActivity {
     /// The event source and the retries stop, and a refresh task is asked for. The outbox keeps going: it needs the
     /// network only while it has something to send.
     func suspendLiveUpdates() async {
-        for session in environment.sessions { await session.services.engine.stop() }
         scheduleRefresh()
+        for session in environment.sessions { await session.services.engine.pause() }
         await notifier.updateBadge()
     }
 
-    /// Connects again and syncs. Safe on an engine that never stopped.
+    /// Connects again and syncs. Safe on an engine that was never paused.
     func resumeLiveUpdates() async {
         await notifications.refreshAuthorization()
-        for session in environment.sessions { await session.services.engine.start() }
+        for session in environment.sessions { await session.services.engine.resume() }
         await notifier.updateBadge()
     }
 
@@ -139,7 +139,7 @@ final class AppActivity {
             }
         }
         if !isForeground {
-            for session in environment.sessions { await session.services.engine.stop() }
+            for session in environment.sessions { await session.services.engine.pause() }
         }
         return succeeded
     }

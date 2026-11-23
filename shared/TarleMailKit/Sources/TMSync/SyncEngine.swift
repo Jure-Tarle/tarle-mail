@@ -28,7 +28,8 @@ public protocol CacheReconciler: Sendable {
 /// Passes run one at a time; a trigger during a pass schedules one more. Each pass reads everything first and then
 /// writes data and the new JMAP states in one transaction, so an interrupted pass leaves the previous consistent
 /// cache and is simply repeated. Triggers: ``start()``, the event source, ``requestSync()`` (push, manual refresh),
-/// network changes and retries with backoff. A 401 stops everything until ``resumeAfterSignIn()``.
+/// network changes and retries with backoff. ``pause()`` holds all of them back until ``resume()``. A 401 stops
+/// everything until ``resumeAfterSignIn()``.
 public actor SyncEngine: CacheReconciler {
     enum Key {
         static let mailbox = "Mailbox"
@@ -48,6 +49,8 @@ public actor SyncEngine: CacheReconciler {
     private var visibleMailboxId: String?
     private var needsTopPages = false
     private var halted = false
+    private var paused = false
+    private var idleWaiters: [CheckedContinuation<Void, Never>] = []
     private var dirty = false
     private var waiters: [CheckedContinuation<SyncStatus, Never>] = []
     private var worker: Task<Void, Never>?
@@ -97,7 +100,7 @@ public actor SyncEngine: CacheReconciler {
 
     /// Listens to the event source and the network monitor and runs the first pass.
     public func start() {
-        guard listeners.isEmpty, !halted else { return }
+        guard listeners.isEmpty, !halted, !paused else { return }
         let changes = service.stateChanges { [weak self] error in
             guard let self, SyncFailure(error) == .unauthorized else { return }
             Task { await self.halt() }
@@ -126,9 +129,42 @@ public actor SyncEngine: CacheReconciler {
         retryTask = nil
     }
 
+    /// Holds back live updates and every scheduled pass (event source, network, retries, ``requestSync()``) and returns
+    /// once a running pass has finished. ``sync()`` still runs a pass when asked for explicitly, for a background
+    /// refresh. The outbox has its own queue and is not affected. Undone by ``resume()``.
+    public func pause() async {
+        paused = true
+        stop()
+        dirty = false
+        while worker != nil {
+            await withCheckedContinuation { idleWaiters.append($0) }
+        }
+    }
+
+    /// Ends ``pause()``: connects the event source again and runs one pass, which also fetches what changed meanwhile.
+    /// Safe on an engine that was not paused.
+    public func resume() {
+        paused = false
+        start()
+    }
+
+    /// Empties the mail cache and loads everything again: pauses, wipes it with ``AccountStore/wipeCache()`` while no
+    /// pass or paging call writes, and resumes with a full sync, since no sync state is left. An engine that was
+    /// paused before stays paused and syncs fully once it is resumed. The outbox and the account stay as they are.
+    public func resetCache() async throws {
+        let wasPaused = paused
+        await pause()
+        await lock()
+        defer {
+            unlock()
+            if !wasPaused { resume() }
+        }
+        try await store.wipeCache()
+    }
+
     /// Runs a pass soon; several requests while one runs lead to one more pass. For push, event source and refresh.
     public func requestSync() {
-        guard !halted else { return }
+        guard !halted, !paused else { return }
         dirty = true
         ensureWorker()
     }
@@ -193,6 +229,9 @@ public actor SyncEngine: CacheReconciler {
         waiters = []
         for waiter in rest { waiter.resume(returning: status) }
         worker = nil
+        let idle = idleWaiters
+        idleWaiters = []
+        for waiter in idle { waiter.resume() }
     }
 
     private func performPass() async -> SyncStatus {
@@ -227,6 +266,7 @@ public actor SyncEngine: CacheReconciler {
 
     private func scheduleRetry(after retryAfter: Duration?) {
         failures += 1
+        guard !paused else { return }
         let delay = retryAfter ?? configuration.backoff.delay(attempt: failures)
         retryTask?.cancel()
         let sleep = self.sleep

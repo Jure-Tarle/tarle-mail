@@ -80,7 +80,7 @@ final class PerformanceTests: XCTestCase {
             for id in inbox.prefix(bodies) {
                 try await store.storeBody(EmailBody(emailId: id, text: nil, html: Self.html(for: id), cc: [], attachments: [], fetchedAt: now))
             }
-            for key in LocalData.syncStateKeys { try await store.setSyncState("s1", for: key) }
+            for key in ["Mailbox", "Email", "Thread"] { try await store.setSyncState("s1", for: key) }
         }
         return Cache(configuration: configuration, accountID: accountID, directory: directory, inbox: inbox)
     }
