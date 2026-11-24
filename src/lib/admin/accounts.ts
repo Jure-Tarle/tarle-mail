@@ -17,6 +17,8 @@ import { readJsonBody } from "@/lib/http/request";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { getAccountSeatError, countUsedAccountSeats } from "@/lib/licenses/seats";
 import { createAuditLog } from "@/lib/mailboxes/audit";
+import { resolveMailboxLimits } from "@/lib/mailboxes/storage-limits";
+import { getDefaultMailboxLimits, getMailboxStorageUsedByOwner, getStorageUsageByUser } from "@/lib/mailboxes/storage-usage";
 import { createUserAccountSchema, updateManagedAccountSchema } from "@/lib/validators";
 
 /**
@@ -34,9 +36,13 @@ const stepUpBinding = (proof: StepUpProof): StepUpBinding | null =>
 
 export async function listAccounts(env: CloudflareEnv) {
 	const rows = await listAccountsForAdmin(getDb(env));
-	const [{ accountSeatLimit }, seatsUsed] = await Promise.all([getLicenseEntitlements(env), countUsedAccountSeats(env)]);
+	const [{ accountSeatLimit }, seatsUsed, storageByUser] = await Promise.all([getLicenseEntitlements(env), countUsedAccountSeats(env), getStorageUsageByUser(env)]);
 	return NextResponse.json({
-		accounts: rows.map((row) => accountListItemFromUser(row)),
+		// No per-account limit exists; the figure is the mail and Drive bytes the account holds, as on the usage page.
+		accounts: rows.map((row) => {
+			const stored = storageByUser.get(row.id);
+			return { ...accountListItemFromUser(row), storageUsedBytes: (stored?.mailBytes ?? 0) + (stored?.driveBytes ?? 0) };
+		}),
 		seats: { limit: accountSeatLimit, used: seatsUsed },
 	});
 }
@@ -99,21 +105,37 @@ export async function getAccount(env: CloudflareEnv, actor: AdminActor, id: stri
 	});
 }
 
-/** The mailboxes of an account: the admin's own, or those of an account they may manage. */
+/**
+ * The mailboxes of an account: the admin's own, or those of an account they may manage. Besides the address the
+ * list carries `type`, `storageUsedBytes` and the effective `storageLimitBytes` and `dailySendLimit` (the mailbox's
+ * own value, else the admin default; `null` means unlimited).
+ */
 export async function listAccountMailboxes(env: CloudflareEnv, actor: AdminActor, id: string) {
 	const db = getDb(env);
 	const account = await selectAccountById(db, id);
 	if (!account || (account.id !== actor.id && !canManageUserAccount(actor, account))) {
 		return NextResponse.json({ error: "Account not found" }, { status: 404 });
 	}
-	const rows = await db.select({
-		id: mailboxes.id,
-		localPart: mailboxes.localPart,
-		displayName: mailboxes.displayName,
-		domainId: mailboxes.domainId,
-		hostname: domains.hostname,
-	}).from(mailboxes).innerJoin(domains, eq(mailboxes.domainId, domains.id)).where(eq(mailboxes.userId, id));
-	return NextResponse.json({ mailboxes: rows });
+	const [rows, usedByMailbox, defaults] = await Promise.all([
+		db.select({
+			id: mailboxes.id,
+			localPart: mailboxes.localPart,
+			displayName: mailboxes.displayName,
+			domainId: mailboxes.domainId,
+			hostname: domains.hostname,
+			type: mailboxes.type,
+			storageLimitBytes: mailboxes.storageLimitBytes,
+			dailySendLimit: mailboxes.dailySendLimit,
+		}).from(mailboxes).innerJoin(domains, eq(mailboxes.domainId, domains.id)).where(eq(mailboxes.userId, id)),
+		getMailboxStorageUsedByOwner(env, id),
+		getDefaultMailboxLimits(env),
+	]);
+	return NextResponse.json({
+		mailboxes: rows.map(({ storageLimitBytes, dailySendLimit, ...mailbox }) => {
+			const limits = resolveMailboxLimits({ storageLimitBytes, dailySendLimit }, defaults);
+			return { ...mailbox, storageUsedBytes: usedByMailbox.get(mailbox.id) ?? 0, storageLimitBytes: limits.storageBytes, dailySendLimit: limits.dailySend };
+		}),
+	});
 }
 
 export async function updateAccount(env: CloudflareEnv, actor: AdminActor, id: string, request: Request, proof: StepUpProof) {

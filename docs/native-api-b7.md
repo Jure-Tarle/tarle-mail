@@ -15,12 +15,12 @@ Routes under `/api/v1/admin/accounts/**` and `/api/v1/admin/mailboxes/**`. Every
 
 | Route | Same as web | Notes |
 | --- | --- | --- |
-| `GET /api/v1/admin/accounts` | `GET /api/accounts` | `{ accounts, seats: { limit, used } }` |
+| `GET /api/v1/admin/accounts` | `GET /api/accounts` | `{ accounts, seats: { limit, used } }`; each account also has `storageUsedBytes` (mail plus Drive bytes, as on the usage page; one aggregate query, `0` when empty). There is no per-account limit |
 | `POST /api/v1/admin/accounts` | `POST /api/accounts` | `{ username, domainId, password, role?, useAllDomains?, aliases? }`. `403` without `canManageUsers`, and for `role: "admin"` unless primary. `201 { account }`; `409` if the address is taken |
 | `GET /api/v1/admin/accounts/[id]` | `GET /api/accounts/[id]` | adds `editable`, `canChangeRole`, `canTransferPrimary`, `passwordSet`, `canForwardEmail` |
 | `PATCH /api/v1/admin/accounts/[id]` | `PATCH /api/accounts/[id]` | `{ name, role, disabled, canManageMailboxes, canManageDomains?, canManageUsers?, calendarEnabled?, driveEnabled?, forwardingEmail?, password?, stepUpToken? }`; `403` for admin targets and role changes unless primary; `409` for a deleted account; the primary admin stays an enabled admin |
 | `POST /api/v1/admin/accounts/[id]/recovery` | `POST /api/accounts/[id]/recovery` | body `{ stepUpToken }`; `200 { ok, link, expiresInMinutes: 30 }`, `Cache-Control: no-store` |
-| `GET /api/v1/admin/accounts/[id]/mailboxes` | `GET /api/accounts/[id]/mailboxes` | `{ mailboxes: [{ id, localPart, displayName, domainId, hostname }] }`; the admin's own account, or one they may manage (`canManageUserAccount`: a delegated admin sees plain users, not admins); otherwise `404` |
+| `GET /api/v1/admin/accounts/[id]/mailboxes` | `GET /api/accounts/[id]/mailboxes` | `{ mailboxes: [{ id, localPart, displayName, domainId, hostname, type, storageUsedBytes, storageLimitBytes, dailySendLimit }] }` (`type` is `personal` or `shared`; the two limits are the effective ones, the mailbox's own value or else the admin default, `null` = unlimited; used bytes come from one grouped query, unmeasured messages count as 0); the admin's own account, or one they may manage (`canManageUserAccount`: a delegated admin sees plain users, not admins); otherwise `404` |
 | `DELETE /api/v1/admin/accounts` | `DELETE /api/accounts` | `{ ids: string[], transferToId?: string }`: soft delete, drive and calendar go to `transferToId`. Not yourself (`400`), not the primary admin (`403`), not twice (`409`) |
 | `POST /api/v1/admin/accounts/[id]/restore` | `POST /api/accounts/[id]/restore` | `409` if the account is not deleted |
 

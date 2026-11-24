@@ -634,3 +634,50 @@ test("account mailboxes and mailbox read: parity with the web, delegated admin l
 	assert.equal((await m.mailboxV1.GET(delegate.call("GET", "/api/v1/admin/mailboxes/m-oa"), ctx("m-oa"))).status, 404);
 	assert.equal((await m.mailboxV1.GET(delegate.call("GET", "/api/v1/admin/mailboxes/m-team1"), ctx("m-team1"))).status, 404);
 });
+
+test("lists carry mailbox type, storage and limits, and account storage, from aggregate queries", async (t) => {
+	const f = await createFixture(t);
+	const admin = await f.admin("admin");
+	const insertMessage = f.sql.prepare("INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, text_body, status, size_bytes, created_at) VALUES (?, ?, ?, 'inbound', 'a@x.test', 'b@x.test', 's', 'b', 'received', ?, 1)");
+	insertMessage.run("e1", "member", "m-work", 100);
+	insertMessage.run("e2", "member", "m-work", 50);
+	insertMessage.run("e3", "member", "m-member", 30);
+	insertMessage.run("e4", "admin", "m-team1", 70);
+	// A message that was never measured counts as 0.
+	f.sql.prepare("INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, text_body, status, created_at) VALUES ('e5', 'member', 'm-member', 'inbound', 'a@x.test', 'b@x.test', 's', 'b', 'received', 1)").run();
+	f.sql.prepare("INSERT INTO drive_items (id, owner_id, kind, name, size, created_at, updated_at) VALUES ('f1', 'member', 'file', 'a.txt', 20, 1, 1)").run();
+	f.sql.prepare("UPDATE mailboxes SET storage_limit_bytes = 1000, daily_send_limit = 5 WHERE id = 'm-work'").run();
+	f.sql.prepare("UPDATE mailboxes SET storage_limit_bytes = 0 WHERE id = 'm-team1'").run();
+	const mailboxesOf = async (id) => {
+		const response = await m.accountMailboxesV1.GET(admin.call("GET", `/api/v1/admin/accounts/${id}/mailboxes`), ctx(id));
+		assert.equal(response.status, 200);
+		return Object.fromEntries((await response.json()).mailboxes.map((mailbox) => [mailbox.id, mailbox]));
+	};
+
+	// No default limits: a mailbox without its own limits is unlimited, and one without mail has used 0.
+	let member = await mailboxesOf("member");
+	assert.deepEqual(
+		["m-member", "m-work", "m-work2"].map((id) => [member[id].type, member[id].storageUsedBytes, member[id].storageLimitBytes, member[id].dailySendLimit]),
+		[["personal", 30, null, null], ["personal", 150, 1000, 5], ["personal", 0, null, null]],
+	);
+	assert.deepEqual(Object.keys(member["m-work"]).sort(), ["dailySendLimit", "displayName", "domainId", "hostname", "id", "localPart", "storageLimitBytes", "storageUsedBytes", "type"]);
+	// The shared mailbox is listed under the account that owns it; a stored 0 is an explicit "unlimited".
+	const owner = await mailboxesOf("admin");
+	assert.deepEqual([owner["m-team1"].type, owner["m-team1"].storageUsedBytes, owner["m-team1"].storageLimitBytes, owner["m-team1"].dailySendLimit], ["shared", 70, null, null]);
+	assert.equal(owner["m-team2"].type, "shared");
+
+	// The admin defaults apply to mailboxes without their own value; the mailbox's own value wins.
+	f.sql.prepare("UPDATE app_settings SET default_mailbox_storage_limit_bytes = 5000, default_mailbox_daily_send_limit = 20 WHERE id = 'default'").run();
+	member = await mailboxesOf("member");
+	assert.deepEqual(
+		["m-member", "m-work", "m-work2"].map((id) => [member[id].storageLimitBytes, member[id].dailySendLimit]),
+		[[5000, 20], [1000, 5], [5000, 20]],
+	);
+	assert.equal((await mailboxesOf("admin"))["m-team1"].storageLimitBytes, null);
+
+	// Account list: mail plus Drive bytes per account (member: 30 + 150 + 20), 0 for an account without any.
+	const list = await (await m.accountsV1.GET(admin.call("GET", "/api/v1/admin/accounts"))).json();
+	const stored = Object.fromEntries(list.accounts.map((account) => [account.id, account.storageUsedBytes]));
+	assert.deepEqual([stored.member, stored.admin, stored.target], [200, 70, 0]);
+	assert.ok(list.accounts.every((account) => !("storageLimitBytes" in account)));
+});
