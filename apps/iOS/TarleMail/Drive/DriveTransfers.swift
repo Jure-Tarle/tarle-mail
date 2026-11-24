@@ -12,10 +12,12 @@ import TMServerAPI
 /// them after the picker's access is gone, and after a restart. The queue is written to the account directory and
 /// started when the transfers are created, which the app does at launch for an account with Drive.
 ///
-/// Uploads run in the process: ``DriveUploader`` sends the parts with the app's `URLSession`, not with a background
-/// session. While the app is alive they continue; when it goes to the background the app asks the system for time
-/// (`BackgroundWork`), which covers a short moment only. An upload the system stops shows as failed, and "Retry"
-/// sends only the parts the server does not hold yet.
+/// The parts of an upload go through a background `URLSession` (``DriveBackgroundSession``): the system keeps sending a
+/// part while the app is suspended or ended, and wakes the app when it is done so the next part can follow. When the
+/// app goes to the background the app also asks the system for a moment of time (`BackgroundWork`), which covers the
+/// calls between two parts. After a restart the queue asks the server which parts it holds, so a part that finished
+/// meanwhile is not sent again. An upload that stops shows as failed, and "Retry" sends only the missing parts. A debug
+/// build with the fake server (`-uiTesting`) sends in the process: a background session cannot be faked.
 @MainActor
 @Observable
 final class DriveTransfers {
@@ -37,15 +39,22 @@ final class DriveTransfers {
     @ObservationIgnored private var completionTask: Task<Void, Never>?
     @ObservationIgnored private let monitor = NWPathMonitor()
 
-    init(session: AccountSession, directory: URL, scratch: URL) {
+    init(session: AccountSession, directory: URL, scratch: URL, usesBackgroundSession: Bool = false) {
         self.session = session
         self.scratch = scratch
         staging = directory.appending(path: "DriveUploadFiles", directoryHint: .isDirectory)
+        let partsFolder = directory.appending(path: "DriveUploadParts", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         // Staged files are stored relative to the staging folder, so the queue survives a move of the app container.
+        var transport: UploadQueueModel.TransportFactory?
+        if usesBackgroundSession {
+            transport = { BackgroundPartTransport(bearer: $0.bearerKey, partsDirectory: partsFolder) }
+            Task { await DriveBackgroundSession.shared.removeStrayFiles(in: partsFolder) }
+        }
         uploads = UploadQueueModel(
-            session: session, persistenceURL: directory.appending(path: "DriveUploads.json"), baseDirectory: staging)
+            session: session, persistenceURL: directory.appending(path: "DriveUploads.json"), baseDirectory: staging,
+            transport: transport)
         downloads = DownloadModel(session: session)
         pruneStaging()
         uploads.start()
@@ -246,9 +255,15 @@ final class DriveHub {
     @ObservationIgnored private let scratch: URL
     @ObservationIgnored private var accounts: [AccountID: DriveTransfers] = [:]
 
-    init(environment: AppEnvironment, scratch: URL = URL.cachesDirectory.appending(path: "TarleMailDrive", directoryHint: .isDirectory)) {
+    @ObservationIgnored private let usesBackgroundSession: Bool
+
+    init(
+        environment: AppEnvironment, scratch: URL = URL.cachesDirectory.appending(path: "TarleMailDrive", directoryHint: .isDirectory),
+        usesBackgroundSession: Bool = false
+    ) {
         self.environment = environment
         self.scratch = scratch
+        self.usesBackgroundSession = usesBackgroundSession
         // What was downloaded for preview in an earlier run is not needed any more.
         try? FileManager.default.removeItem(at: scratch)
         try? FileManager.default.removeItem(at: DriveStaging.incoming)
@@ -258,7 +273,7 @@ final class DriveHub {
         if let existing = accounts[session.id], existing.session === session { return existing }
         let transfers = DriveTransfers(
             session: session, directory: environment.configuration.directory(for: session.id),
-            scratch: Self.scratchFolder(of: session.id, in: scratch))
+            scratch: Self.scratchFolder(of: session.id, in: scratch), usesBackgroundSession: usesBackgroundSession)
         accounts[session.id] = transfers
         return transfers
     }
@@ -267,6 +282,12 @@ final class DriveHub {
     private static func scratchFolder(of account: AccountID, in root: URL) -> URL {
         let name = account.rawValue.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "account"
         return root.appending(path: name.isEmpty ? "account" : name, directoryHint: .isDirectory)
+    }
+
+    /// Brings the upload queues of the accounts back and running when the system relaunched the app for background
+    /// session events: no scene exists then and the profile is not loaded, so the scope of the key decides.
+    func resumeUploads(for sessions: [AccountSession]) {
+        for session in sessions where session.account.scopes.contains(AccountFeatures.Scope.drive) { _ = transfers(for: session) }
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {

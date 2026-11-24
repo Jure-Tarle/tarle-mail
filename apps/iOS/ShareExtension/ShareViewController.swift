@@ -4,14 +4,16 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// The Share Extension (plans/02 I5.5): takes text, links, images and files from another app and leaves them for Tarle
-/// Mail in the app group (`SharedHandoff`). The app opens a composer with them the next time it is active. Files are
-/// copied on disk, never held in memory, so the extension stays below its memory limit.
+/// Mail in the app group (`SharedHandoff`), as a message or, for files, as an upload to Drive. The app opens a composer
+/// or queues the upload the next time it is active. Files are copied on disk, never held in memory, so the extension
+/// stays below its memory limit.
 final class ShareViewController: UIViewController {
     private let state = ShareState()
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let host = UIHostingController(rootView: ShareStatusView(state: state) { [weak self] in self?.finish() })
+        let host = UIHostingController(
+            rootView: ShareStatusView(state: state) { [weak self] in self?.finish() } onCancel: { [weak self] in self?.cancel() })
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -24,6 +26,11 @@ final class ShareViewController: UIViewController {
     private func finish() {
         extensionContext?.completeRequest(returningItems: nil)
     }
+
+    private func cancel() {
+        state.discard()
+        extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
+    }
 }
 
 @MainActor
@@ -31,12 +38,17 @@ final class ShareViewController: UIViewController {
 final class ShareState {
     enum Phase: Equatable {
         case saving
-        case saved
+        /// The item is on disk; the user decides what to do with it. `lastFolder` is where the last upload from the
+        /// app went (nil: none yet), `hasFiles` whether Drive is an option at all.
+        case choosing(hasFiles: Bool, lastFolder: SharedDriveFolder?)
+        case saved(SharedDestination)
         case failed(String)
     }
 
     private(set) var phase: Phase = .saving
+    private var pending: (manifest: SharedManifest, directory: URL)?
 
+    /// Copies what was shared into the app group and waits for the user's choice (``choose(_:)``).
     func save(_ items: [NSExtensionItem]) async {
         guard let directory = SharedHandoff.directory() else {
             phase = .failed(
@@ -59,12 +71,33 @@ final class ShareState {
                 phase = .failed(String(localized: "There is nothing in this item that Tarle Mail can send."))
                 return
             }
-            try SharedHandoff.write(manifest, in: directory)
-            phase = .saved
+            pending = (manifest, directory)
+            phase = .choosing(hasFiles: !manifest.files.isEmpty, lastFolder: SharedDriveFolder.last())
         } catch {
             SharedHandoff.remove(id, in: directory)
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// Writes the manifest for the destination; from then on the app owns the item.
+    func choose(_ destination: SharedDestination) {
+        guard let (manifest, directory) = pending else { return }
+        do {
+            try SharedHandoff.write(manifest.addressed(to: destination), in: directory)
+            pending = nil
+            phase = .saved(destination)
+        } catch {
+            SharedHandoff.remove(manifest.id, in: directory)
+            pending = nil
+            phase = .failed(error.localizedDescription)
+        }
+    }
+
+    /// The user cancelled before choosing: the copies go.
+    func discard() {
+        guard let (manifest, directory) = pending else { return }
+        SharedHandoff.remove(manifest.id, in: directory)
+        pending = nil
     }
 
     /// Files go to disk; a web link and text go into the manifest.
@@ -118,22 +151,31 @@ final class ShareState {
 private struct ShareStatusView: View {
     let state: ShareState
     let onDone: () -> Void
+    let onCancel: () -> Void
 
     var body: some View {
         VStack(spacing: 16) {
             switch state.phase {
             case .saving:
                 ProgressView("Saving…")
-            case .saved:
+            case .choosing(let hasFiles, let lastFolder):
+                choices(hasFiles: hasFiles, lastFolder: lastFolder)
+            case .saved(let destination):
                 Image(systemName: "checkmark.circle.fill")
                     .font(.largeTitle)
                     .foregroundStyle(.green)
                     .accessibilityHidden(true)
                 Text("Saved for Tarle Mail")
                     .font(.headline)
-                Text("Open Tarle Mail to finish and send your message.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+                Group {
+                    if destination == .mail {
+                        Text("Open Tarle Mail to finish and send your message.")
+                    } else {
+                        Text("Open Tarle Mail to upload the files to Drive.")
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
                 Button("Done", action: onDone)
                     .buttonStyle(.borderedProminent)
             case .failed(let message):
@@ -150,5 +192,23 @@ private struct ShareStatusView: View {
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background)
+    }
+
+    /// "Send by Mail", and for files "Save to Drive" at the top of My Files or in the folder used last.
+    @ViewBuilder
+    private func choices(hasFiles: Bool, lastFolder: SharedDriveFolder?) -> some View {
+        Text("What do you want to do with this?")
+            .font(.headline)
+        Button("Send by Mail") { state.choose(.mail) }
+            .buttonStyle(.borderedProminent)
+        if hasFiles {
+            Button("Save to Drive in My Files") { state.choose(.drive(account: lastFolder?.account, folder: nil)) }
+                .buttonStyle(.bordered)
+            if let lastFolder, let folder = lastFolder.id {
+                Button("Save to Drive in \(lastFolder.name)") { state.choose(.drive(account: lastFolder.account, folder: folder)) }
+                    .buttonStyle(.bordered)
+            }
+        }
+        Button("Cancel", role: .cancel, action: onCancel)
     }
 }

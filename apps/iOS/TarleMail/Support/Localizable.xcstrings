@@ -3915,6 +3915,17 @@
         }
       }
     },
+    "Flag or Unflag": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markieren oder Markierung entfernen"
+          }
+        }
+      }
+    },
     "Flag: %@": {
       "extractionState": "manual",
       "localizations": {
@@ -4219,6 +4230,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Passwort erzeugen"
+          }
+        }
+      }
+    },
+    "Get New Mail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Mails abrufen"
           }
         }
       }
@@ -5301,6 +5323,17 @@
         }
       }
     },
+    "Mark as Read or Unread": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als gelesen oder ungelesen markieren"
+          }
+        }
+      }
+    },
     "Mark as Unread": {
       "extractionState": "manual",
       "localizations": {
@@ -5968,6 +6001,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weiter"
+          }
+        }
+      }
+    },
+    "Next Message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächste Nachricht"
           }
         }
       }
@@ -7453,6 +7497,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zurück"
+          }
+        }
+      }
+    },
+    "Previous Message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorherige Nachricht"
           }
         }
       }

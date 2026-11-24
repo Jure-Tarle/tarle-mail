@@ -25,6 +25,28 @@ struct DeepLink: Equatable {
     }
 }
 
+/// Everything a link into the app can ask for: `tarlemail://account/...` opens a mailbox or message, `mailto:` and
+/// `tarlemail://compose?to=&cc=&bcc=&subject=&body=` open the composer, `tarlemail://drive[/item/<id>]` opens Drive at
+/// a folder or file (plans/02 section 2).
+enum AppLink: Equatable {
+    case mail(DeepLink)
+    case compose(ComposeRequest.Kind)
+    /// `itemID` nil opens the Drive tab as it is.
+    case drive(itemID: String?)
+
+    static func parse(_ url: URL) -> AppLink? {
+        if let kind = ComposeLink.kind(for: url) { return .compose(kind) }
+        if let link = DeepLink.parse(url) { return .mail(link) }
+        guard url.scheme?.lowercased() == DeepLink.scheme, url.host()?.lowercased() == "drive" else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        switch parts.count {
+        case 0: return .drive(itemID: nil)
+        case 2 where parts[0] == "item" && !parts[1].isEmpty: return .drive(itemID: parts[1])
+        default: return nil
+        }
+    }
+}
+
 extension MailSelection {
     /// All Inboxes, or the inbox of one mailbox.
     var isInbox: Bool {

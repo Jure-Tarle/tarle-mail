@@ -32,6 +32,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // No token (no entitlement, no network): the local notifications from the sync still work.
     }
 
+    /// The system finished or needs the app for transfers of the background session of Drive uploads (plans/02 I8.3). The
+    /// app opens its accounts so the queues carry on; the system suspends the app again once the session reported its events.
+    func application(
+        _ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void
+    ) {
+        nonisolated(unsafe) let handler = completionHandler
+        guard DriveBackgroundSession.shared.adopt(identifier: identifier, handler: { handler() }) else {
+            completionHandler()
+            return
+        }
+        Task { await container.resumeBackgroundUploads() }
+    }
+
     func application(
         _ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]
     ) async -> UIBackgroundFetchResult {

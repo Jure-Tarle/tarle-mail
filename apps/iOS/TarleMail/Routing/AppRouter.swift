@@ -26,6 +26,8 @@ final class AppRouter {
     /// Message ids of the list the open message came from, for the previous/next buttons.
     var siblingIDs: [String] = []
     private(set) var pendingLink: DeepLink?
+    /// A Drive item a link named; the Drive tab takes it, opens it and clears it.
+    var driveItem: String?
 
     /// The stack path for the iPhone: mailbox, then message. Pushing and popping write the two values back.
     var phonePath: [MailRoute] {
@@ -49,10 +51,24 @@ final class AppRouter {
 
     // MARK: Deep links
 
-    func handle(_ url: URL, in environment: AppEnvironment) {
-        guard let link = DeepLink.parse(url) else { return }
-        pendingLink = link
-        applyPending(in: environment)
+    /// Navigates to the mailbox, message or Drive item of the link. A composer link is not navigation: the caller opens it.
+    func handle(_ link: AppLink, in environment: AppEnvironment) {
+        switch link {
+        case .mail(let link):
+            pendingLink = link
+            applyPending(in: environment)
+        case .drive(let itemID):
+            driveItem = itemID
+            openDrive(for: environment.activeSession?.features)
+        case .compose:
+            break
+        }
+    }
+
+    /// Switches to Drive once the account has it. The profile that says so can still be on its way at a cold start;
+    /// the tab view calls this again when the features change.
+    func openDrive(for features: AccountFeatures?) {
+        if features?.drive == true { tab = .drive }
     }
 
     /// Opens the link once its account is signed in. Returns without effect while sessions are still loading.

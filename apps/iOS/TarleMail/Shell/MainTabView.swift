@@ -12,6 +12,7 @@ struct MainTabView: View {
     @Environment(ToastCenter.self) private var toasts
     @Environment(DriveHub.self) private var drive
     @Environment(NotificationPrompt.self) private var notificationPrompt
+    @State private var keyboard = KeyboardActions()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openWindow) private var openWindow
 
@@ -74,9 +75,18 @@ struct MainTabView: View {
                 if features.drive { _ = drive.transfers(for: session) }
             }
             .onChange(of: scenePhase) { _, phase in drive.scenePhaseChanged(phase) }
+            .focusedSceneValue(\.mailShortcuts, shortcuts(for: session))
+            .confirmationDialog(
+                "Delete this conversation?", isPresented: Binding(get: { keyboard.pendingDelete != nil }, set: { if !$0 { keyboard.cancelDelete() } }),
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) { keyboard.confirmDelete(router: router, toasts: toasts) }
+            }
             .overlay { ToastOverlay(center: toasts) }
             .onShake(isActive: toasts.current?.action != nil) { toasts.performAction() }
-            .onChange(of: features) { _, features in
+            .onChange(of: features, initial: true) { _, features in
+                // A Drive link that came before the profile did.
+                if router.driveItem != nil { router.openDrive(for: features) }
                 // The account lost the feature (or another account became active): do not stay on a tab that is gone.
                 switch router.tab {
                 case .drive where !features.drive, .contacts where !features.contacts, .admin where !features.admin:
@@ -85,5 +95,29 @@ struct MainTabView: View {
                 }
             }
         }
+    }
+
+    /// What the hardware keyboard can do in this scene (``MailCommands``). The actions on a message need one to be open.
+    private func shortcuts(for session: AccountSession) -> MailShortcuts {
+        let hasMessage = router.tab == .mail && router.emailID != nil
+        func onMessage(_ action: @escaping () -> Void) -> (() -> Void)? { hasMessage ? action : nil }
+        let router = router
+        let composer = composer
+        let toasts = toasts
+        let keyboard = keyboard
+        return MailShortcuts(
+            newMessage: { composer.open(.new, in: session) },
+            search: { router.tab = .search },
+            refresh: { Task { await session.refresh() } },
+            reply: onMessage { keyboard.compose({ .reply($0) }, session: session, router: router, composer: composer) },
+            replyAll: onMessage { keyboard.compose({ .replyAll($0) }, session: session, router: router, composer: composer) },
+            forward: onMessage { keyboard.compose({ .forward($0) }, session: session, router: router, composer: composer) },
+            archive: onMessage { keyboard.perform(.archive, session: session, router: router, toasts: toasts) },
+            delete: onMessage { keyboard.perform(.delete, session: session, router: router, toasts: toasts) },
+            markSpam: onMessage { keyboard.perform(.markSpam, session: session, router: router, toasts: toasts) },
+            toggleRead: onMessage { keyboard.perform(.toggleRead, session: session, router: router, toasts: toasts) },
+            toggleFlag: onMessage { keyboard.perform(.toggleFlag, session: session, router: router, toasts: toasts) },
+            nextMessage: hasMessage && keyboard.canMove(by: 1, router: router) ? { keyboard.move(by: 1, router: router) } : nil,
+            previousMessage: hasMessage && keyboard.canMove(by: -1, router: router) ? { keyboard.move(by: -1, router: router) } : nil)
     }
 }

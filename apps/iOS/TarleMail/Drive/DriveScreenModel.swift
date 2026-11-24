@@ -280,6 +280,11 @@ final class DriveScreenModel {
 
     func queue(_ staged: [URL]) async {
         showsTransfers = true
+        if browser.view == .my {
+            // The Share Extension offers this folder again.
+            SharedDriveFolder(account: transfers.session.id.rawValue, id: browser.folderID, name: browser.path.last?.name ?? "")
+                .remember()
+        }
         await transfers.upload(staged, into: browser.folderID)
     }
 }

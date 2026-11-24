@@ -1,6 +1,7 @@
 import SwiftUI
 import TMDesign
 import TMFeatures
+import TMModel
 
 /// One window: opens the accounts, then shows the onboarding or the tabs, with the lock and the privacy cover on top.
 struct RootView: View {
@@ -12,6 +13,7 @@ struct RootView: View {
     @State private var router = AppRouter()
     @State private var isReady = false
     @State private var pendingCompose: ComposeRequest.Kind?
+    @State private var sharedDrive = SharedDriveImporter()
     /// Tells `AppActivity` which scene a phase change belongs to; the app is in the foreground while one scene is.
     @State private var sceneID = UUID()
     @SceneStorage("tm.router") private var storedRouter = ""
@@ -37,6 +39,7 @@ struct RootView: View {
                 lock.scenePhaseChanged(scenePhase)
                 // Items the Share Extension left while the app was in the background.
                 if scenePhase == .active, isReady, let session = environment.activeSession { composer.resumeUnfinished(in: session) }
+                if scenePhase == .active, isReady { Task { await importSharedDriveItems() } }
             }
             .onChange(of: environment.sessions.isEmpty) { _, isEmpty in
                 // The last account signed out: the settings sheet goes with the tabs and must not come back.
@@ -78,14 +81,29 @@ struct RootView: View {
             composer.resumeUnfinished(in: session)
         }
         pendingCompose = nil
+        await importSharedDriveItems()
     }
 
-    /// `mailto:` and `tarlemail://compose` open the composer; the other links navigate.
+    /// Files the Share Extension saved for Drive go into the upload queue of their account (plans/02 I5.5).
+    private func importSharedDriveItems() async {
+        guard let directory = SharedHandoff.directory(createIfNeeded: false) else { return }
+        await sharedDrive.run(in: directory) { files, account, folder in
+            let session = account.flatMap { environment.session(for: AccountID(rawValue: $0)) } ?? environment.activeSession
+            guard let session, session.account.scopes.contains(AccountFeatures.Scope.drive) else { return false }
+            let transfers = container.drive.transfers(for: session)
+            guard let staged = try? await transfers.stage(files) else { return false }
+            await transfers.upload(staged, into: folder)
+            return true
+        }
+    }
+
+    /// `mailto:` and `tarlemail://compose` open the composer; the other links (`AppLink`) navigate.
     private func open(_ url: URL) {
-        if let kind = ComposeLink.kind(for: url) {
+        guard let link = AppLink.parse(url) else { return }
+        if case .compose(let kind) = link {
             if let session = environment.activeSession { composer.open(kind, in: session) } else { pendingCompose = kind }
         } else {
-            router.handle(url, in: environment)
+            router.handle(link, in: environment)
         }
     }
 }

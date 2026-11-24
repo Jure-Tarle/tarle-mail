@@ -55,6 +55,10 @@ public struct UploadItem: Identifiable, Hashable, Codable, Sendable {
 public final class UploadQueueModel {
     public static let maxConcurrent = 2
 
+    /// Builds the transport that sends the parts of an upload, given the key of the account (the transport adds the
+    /// `Authorization` header itself). Without one the parts go through the API client, in the process.
+    public typealias TransportFactory = @Sendable (_ credential: Credential) -> any DriveUploadTransport
+
     public let session: AccountSession
     public private(set) var items: [UploadItem] = []
     /// A folder that could not be created while a folder upload was queued.
@@ -62,6 +66,7 @@ public final class UploadQueueModel {
 
     @ObservationIgnored private let persistenceURL: URL?
     @ObservationIgnored private let baseDirectory: URL?
+    @ObservationIgnored private let transportFactory: TransportFactory?
     @ObservationIgnored private var runs: [UUID: Run] = [:]
     /// Uploaders whose upload is open on the server, so ``cancel(_:)`` can abort it.
     @ObservationIgnored private var uploaders: [UUID: DriveUploader] = [:]
@@ -73,8 +78,11 @@ public final class UploadQueueModel {
         var task: Task<Void, Never>?
     }
 
-    public init(session: AccountSession, persistenceURL: URL? = nil, baseDirectory: URL? = nil) {
+    public init(
+        session: AccountSession, persistenceURL: URL? = nil, baseDirectory: URL? = nil, transport: TransportFactory? = nil
+    ) {
         self.session = session
+        transportFactory = transport
         self.persistenceURL = persistenceURL
         self.baseDirectory = baseDirectory
         let restored = Self.restore(from: persistenceURL, base: baseDirectory)
@@ -236,7 +244,8 @@ public final class UploadQueueModel {
         let item = items[index]
         let uploader = DriveUploader(
             api: session.services.api.drive, fileURL: item.fileURL, name: item.name,
-            contentType: UTType(filenameExtension: item.fileURL.pathExtension)?.preferredMIMEType, parentID: item.parentID)
+            contentType: UTType(filenameExtension: item.fileURL.pathExtension)?.preferredMIMEType, parentID: item.parentID,
+            transport: transportFactory?(session.credential.bearer))
         uploaders[id] = uploader
         var run = Run()
         let token = run.token
