@@ -25,6 +25,9 @@ struct MailboxListView: View {
                 list
             }
         }
+        .floatingComposeButton(session: model.session, isShown: sizeClass == .compact) {
+            if showsList { SyncStatusLine(session: model.session) }
+        }
         .navigationTitle("Mailboxes")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -45,14 +48,19 @@ struct MailboxListView: View {
                 }
             }
         }
-        .overlay(alignment: .bottomTrailing) {
-            if sizeClass == .compact { FloatingComposeButton(session: model.session) }
-        }
         .sheet(isPresented: $isManagingFolders) {
             FolderManagementView(model: model)
         }
         .task {
             await model.start()
+        }
+    }
+
+    /// Whether the list itself is shown, and not the loading, failure or empty state.
+    private var showsList: Bool {
+        switch model.state {
+        case .loading where model.groups.isEmpty, .failed where model.groups.isEmpty, .empty: false
+        default: true
         }
     }
 
@@ -77,9 +85,6 @@ struct MailboxListView: View {
         .refreshable { await model.refresh() }
         .safeAreaInset(edge: .top, spacing: 0) {
             OutboxBanner(session: model.session)
-        }
-        .safeAreaInset(edge: .bottom) {
-            SyncStatusLine(session: model.session)
         }
     }
 
