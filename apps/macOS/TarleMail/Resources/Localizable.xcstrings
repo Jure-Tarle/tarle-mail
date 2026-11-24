@@ -3287,6 +3287,17 @@
         }
       }
     },
+    "Draft Changed on Another Device": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entwurf auf einem anderen Gerät geändert"
+          }
+        }
+      }
+    },
     "Draft not saved": {
       "extractionState": "manual",
       "localizations": {
@@ -3360,6 +3371,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drive ist für dieses Konto ausgeschaltet, oder diese Anmeldung hat keinen Zugriff darauf."
+          }
+        }
+      }
+    },
+    "Drive link ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drive-Link bereit"
           }
         }
       }
@@ -4706,6 +4728,17 @@
         }
       }
     },
+    "Keep This Version": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Version behalten"
+          }
+        }
+      }
+    },
     "Keep a copy": {
       "extractionState": "manual",
       "localizations": {
@@ -4988,6 +5021,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Einmal laden"
+          }
+        }
+      }
+    },
+    "Load Other Version": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere Version laden"
           }
         }
       }
@@ -10519,6 +10563,17 @@
         }
       }
     },
+    "The Drive link for “%@” is not ready.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Drive-Link für „%@“ ist noch nicht bereit."
+          }
+        }
+      }
+    },
     "The URL must be a public https address.": {
       "extractionState": "manual",
       "localizations": {
@@ -10823,6 +10878,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Datei ist auf diesem Mac nicht mehr verfügbar."
+          }
+        }
+      }
+    },
+    "The file is no longer available. Add it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei ist nicht mehr verfügbar. Füge sie erneut hinzu."
           }
         }
       }
@@ -11208,6 +11274,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Server hat die Anfrage nicht akzeptiert."
+          }
+        }
+      }
+    },
+    "The server did not create a link for this file.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat für diese Datei keinen Link erstellt."
           }
         }
       }
@@ -11615,6 +11692,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese Domain braucht noch keine DNS-Einträge."
+          }
+        }
+      }
+    },
+    "This draft was changed on another device at %@.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Entwurf wurde um %@ auf einem anderen Gerät geändert."
+          }
+        }
+      }
+    },
+    "This draft was changed on another device at %@. Keep the version in this window, or load the other one?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Entwurf wurde um %@ auf einem anderen Gerät geändert. Die Version in diesem Fenster behalten oder die andere laden?"
           }
         }
       }
@@ -12520,6 +12619,17 @@
         }
       }
     },
+    "Uploading %@ to Drive…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wird zu Drive hochgeladen …"
+          }
+        }
+      }
+    },
     "Uploading %@…": {
       "extractionState": "manual",
       "localizations": {
@@ -12527,6 +12637,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ wird hochgeladen …"
+          }
+        }
+      }
+    },
+    "Uploading to Drive…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird zu Drive hochgeladen …"
           }
         }
       }
@@ -13407,6 +13528,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "you@example.com"
+          }
+        }
+      }
+    },
+    "“%@” could not be uploaded to Drive. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ konnte nicht zu Drive hochgeladen werden. %2$@"
           }
         }
       }

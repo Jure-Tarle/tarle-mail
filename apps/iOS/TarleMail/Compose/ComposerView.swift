@@ -178,6 +178,16 @@ private struct ComposerForm: View {
         } message: {
             Text(verbatim: attachmentFailure ?? "")
         }
+        .alert("Draft Changed on Another Device", isPresented: Binding(get: { model.conflict != nil }, set: { _ in })) {
+            Button("Keep This Version") { resolveConflict(.keepMine) }
+                .accessibilityIdentifier("composer-conflict-keep")
+            Button("Load Other Version") { resolveConflict(.loadTheirs) }
+                .accessibilityIdentifier("composer-conflict-load")
+        } message: {
+            if let conflict = model.conflict {
+                Text("This draft was changed on another device at \(conflict.savedAt.formatted(date: .abbreviated, time: .shortened)). Keep the version on this device, or load the other one?")
+            }
+        }
         .onChange(of: model.sendFailure) { _, failure in sendError = failure?.userMessage }
         .alert("Could not send", isPresented: Binding(get: { sendError != nil }, set: { if !$0 { sendError = nil } })) {
             Button("OK") {}
@@ -276,6 +286,16 @@ private struct ComposerForm: View {
                 Label("This message is sent on behalf of the shared mailbox.", systemImage: "person.2")
                     .font(TMTypography.secondary)
                     .foregroundStyle(TMColor.secondaryLabel)
+            }
+            if model.isPreparingDriveLinks {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("Uploading to Drive…")
+                }
+                .font(TMTypography.secondary)
+                .foregroundStyle(TMColor.secondaryLabel)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("composer-drive-preparing")
             }
             ForEach(Array(model.issues.enumerated()), id: \.offset) { _, issue in
                 if let text = issueText(issue) {
@@ -486,6 +506,19 @@ private struct ComposerForm: View {
         model.setBody(html: html, text: RichText.plainText(from: new))
     }
 
+    /// The other version replaces the model's content: the editor shows it too.
+    private func resolveConflict(_ choice: DraftConflictChoice) {
+        Task {
+            let before = model.htmlBody
+            await model.resolveConflict(choice)
+            if choice == .loadTheirs, model.htmlBody != before {
+                text = RichText.attributed(fromHTML: model.htmlBody)
+                lastEditorText = text
+                selection = AttributedTextSelection(insertionPoint: text.startIndex)
+            }
+        }
+    }
+
     private func changeIdentity(_ id: IdentityID) {
         let before = model.htmlBody
         model.selectIdentity(id)
@@ -585,6 +618,8 @@ private struct AttachmentRow: View {
                 switch attachment.state {
                 case .uploading: ProgressView()
                 case .uploaded: Image(systemName: "paperclip").foregroundStyle(TMColor.secondaryLabel)
+                case .overLimit where attachment.sendAsDriveLink:
+                    Image(systemName: "link").foregroundStyle(TMColor.secondaryLabel)
                 case .overLimit, .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(TMColor.danger)
                 }
                 VStack(alignment: .leading) {
@@ -610,6 +645,7 @@ private struct AttachmentRow: View {
                     )
                     .font(TMTypography.secondary)
                     .accessibilityIdentifier("drive-link-toggle")
+                    if attachment.sendAsDriveLink { driveLinkStatus }
                 } else {
                     Text("This file is larger than the account allows. Remove it or share it another way.")
                         .font(TMTypography.secondary)
@@ -629,6 +665,37 @@ private struct AttachmentRow: View {
         .background(TMColor.secondaryBackground, in: RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("attachment-\(attachment.name)")
+    }
+
+    /// The upload to Drive that follows the choice, and the link it ends in.
+    @ViewBuilder
+    private var driveLinkStatus: some View {
+        switch attachment.driveLink {
+        case .none:
+            EmptyView()
+        case .uploading(let fraction):
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Uploading to Drive…")
+                    .font(TMTypography.secondary)
+                    .foregroundStyle(TMColor.secondaryLabel)
+                ProgressView(value: fraction)
+                    .accessibilityIdentifier("drive-link-progress")
+            }
+        case .ready:
+            Label("Drive link ready", systemImage: "checkmark.circle.fill")
+                .font(TMTypography.secondary)
+                .foregroundStyle(TMColor.secondaryLabel)
+                .accessibilityIdentifier("drive-link-ready")
+        case .failed(let failure):
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: failure.userMessage)
+                    .font(TMTypography.secondary)
+                    .foregroundStyle(TMColor.danger)
+                Button("Try Again") { model.retryDriveLink(for: attachment.id) }
+                    .font(TMTypography.secondary)
+                    .accessibilityIdentifier("drive-link-retry")
+            }
+        }
     }
 }
 

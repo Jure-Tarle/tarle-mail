@@ -6,11 +6,39 @@ import TMFeatures
 /// (plans/01 M5.4). The composer window and the quick reply show the same bar.
 struct SendStatusBar: View {
     let model: ComposerModel
+    /// The composer window asks about a conflict in an alert of its own; the quick reply has none and shows the choice here.
+    var showsConflict = true
 
     var body: some View {
+        VStack(spacing: 0) {
+            if showsConflict, let conflict = model.conflict {
+                bar(symbol: "exclamationmark.triangle.fill", tint: TMColor.danger) {
+                    Text("This draft was changed on another device at \(conflict.savedAt.formatted(date: .abbreviated, time: .shortened)).")
+                } actions: {
+                    Button("Keep This Version") { Task { await model.resolveConflict(.keepMine) } }
+                        .accessibilityIdentifier("composer.conflict.keep")
+                    Button("Load Other Version") { Task { await model.resolveConflict(.loadTheirs) } }
+                        .accessibilityIdentifier("composer.conflict.load")
+                }
+                .accessibilityIdentifier("composer.conflictBanner")
+            }
+            status
+        }
+    }
+
+    @ViewBuilder
+    private var status: some View {
         switch model.sendState {
         case .editing:
-            if let failure = model.sendFailure {
+            if model.isPreparingDriveLinks {
+                bar(symbol: "icloud.and.arrow.up", tint: TMColor.accent) {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("Uploading to Drive…")
+                    }
+                }
+                .accessibilityIdentifier("composer.driveLinkBanner")
+            } else if let failure = model.sendFailure {
                 bar(symbol: "exclamationmark.triangle.fill", tint: TMColor.danger) {
                     Text(verbatim: failure == .forbidden
                         ? String(localized: "This sender is not allowed to send mail.") : failure.message)

@@ -432,7 +432,14 @@ struct ComposerModelTests {
         #expect(f.backend.uploads.isEmpty)
         #expect(model.issues == [.attachmentOverLimit("huge.bin")])
 
+        // The choice starts the upload to Drive; the message waits for the link (ComposerDriveLinkTests covers the rest).
+        f.http.json("POST", "\(driveBase)/upload", #"{"id":"up1","partSize":2000000,"parts":1,"uploaded":[],"resumed":false}"#)
+        f.http.json("PUT", "\(driveBase)/upload/up1", #"{"etag":"e1"}"#)
+        f.http.json("POST", "\(driveBase)/upload/up1", #"{"item":\#(entryJSON("file1", "huge.bin"))}"#)
+        f.http.json("POST", "\(driveBase)/items/file1/link", #"{"linkToken":"tok1"}"#)
         model.setDriveLink(true, for: attachment.id)
+        #expect(model.issues == [.attachmentUploading("huge.bin")] && !model.canSend)
+        await model.waitForDriveLinks()
         #expect(model.issues.isEmpty && model.canSend)
         #expect(model.driveLinkAttachments.map(\.name) == ["huge.bin"])
         #expect(model.makeDraft()?.attachments.isEmpty == true)
