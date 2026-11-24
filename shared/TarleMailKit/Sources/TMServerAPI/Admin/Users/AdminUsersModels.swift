@@ -22,6 +22,8 @@ public struct ManagedAccount: Hashable, Codable, Sendable, Identifiable {
     public var lastSignInAt: Date?
     /// Set for a soft-deleted account (restorable).
     public var deletedAt: Date?
+    /// Mail and Drive bytes the account holds. Nil from a server that does not report it; there is no per-account limit.
+    public var storageUsedBytes: Int?
 }
 
 public struct AdminAccountList: Hashable, Decodable, Sendable {
@@ -142,6 +144,13 @@ public struct AccountMailbox: Hashable, Codable, Sendable, Identifiable {
     public var displayName: String?
     public var domainId: String
     public var hostname: String
+    /// The fields below are nil from a server that does not report them.
+    public var type: MailboxType?
+    public var storageUsedBytes: Int?
+    /// Effective limit after the admin default; nil with a known `storageUsedBytes` is unlimited.
+    public var storageLimitBytes: Int?
+    /// Effective limit per UTC day after the admin default; nil is unlimited (or not reported).
+    public var dailySendLimit: Int?
 
     public var address: String { "\(localPart)@\(hostname)" }
 }

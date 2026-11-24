@@ -79,7 +79,6 @@ struct UsersScreen: View {
         }
         .task(id: ObjectIdentifier(users)) {
             if users.state == .idle { await users.load() }
-            if workspace.context.isPrimaryAdmin, workspace.system.usageState == .idle { await workspace.system.loadUsage() }
         }
         .refreshable { await users.load() }
         .sheet(item: $sheet) { sheet in
@@ -93,13 +92,11 @@ struct UsersScreen: View {
     }
 
     private func list(_ users: UsersAdminModel) -> some View {
-        let storage = Dictionary(
-            (workspace.system.usage?.users ?? []).map { ($0.id, $0.storageBytes) }, uniquingKeysWith: { first, _ in first })
-        return List {
+        List {
             Section {
                 ForEach(users.filteredAccounts) { account in
                     NavigationLink(value: AdminRoute.user(account.id)) {
-                        UserRow(account: account, storageBytes: storage[account.id])
+                        UserRow(account: account)
                     }
                     .swipeActions(edge: .trailing) { swipe(account, users) }
                     .accessibilityIdentifier("user.\(account.email)")
@@ -128,7 +125,6 @@ struct UsersScreen: View {
 
 private struct UserRow: View {
     let account: ManagedAccount
-    let storageBytes: Double?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -144,7 +140,7 @@ private struct UserRow: View {
                     Text(account.roleText)
                     Text(account.statusText)
                         .foregroundStyle(account.deletedAt != nil || account.disabled ? TMColor.warning : TMColor.secondaryLabel)
-                    if let bytes = storageBytes { Text(Int64(bytes).fileSizeText) }
+                    if let bytes = account.storageUsedBytes { Text(Int64(bytes).fileSizeText) }
                 }
                 .font(TMTypography.secondary)
                 .foregroundStyle(TMColor.secondaryLabel)

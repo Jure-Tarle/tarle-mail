@@ -119,6 +119,36 @@ let adminUsersCases: [APICase] = [
             let mailboxes = try await client.adminUsers.accountMailboxes(id: "usr_1")
             let first = try #require(mailboxes.first)
             #expect(first.id == "mb_1" && first.displayName == nil && first.address == "bob@example.com" && first.domainId == "dom_1")
+            // An older server does not report type, storage or limits.
+            #expect(first.type == nil && first.storageUsedBytes == nil && first.storageLimitBytes == nil && first.dailySendLimit == nil)
+        }),
+    APICase(
+        name: "adminUsers.accountMailboxes.withStorage", method: "GET", path: "\(accounts)/usr_1/mailboxes",
+        response: #"""
+        {"mailboxes":[{"id":"mb_1","localPart":"bob","displayName":null,"domainId":"dom_1","hostname":"example.com","type":"personal",
+          "storageUsedBytes":1500,"storageLimitBytes":5368709120,"dailySendLimit":200},
+         {"id":"mb_2","localPart":"team","displayName":"Team","domainId":"dom_1","hostname":"example.com","type":"shared",
+          "storageUsedBytes":0,"storageLimitBytes":null,"dailySendLimit":null}]}
+        """#,
+        idempotent: true,
+        run: { (client: ServerAPIClient) async throws in
+            let mailboxes = try await client.adminUsers.accountMailboxes(id: "usr_1")
+            #expect(mailboxes.count == 2)
+            let personal = mailboxes[0]
+            #expect(personal.type == .personal && personal.storageUsedBytes == 1500)
+            #expect(personal.storageLimitBytes == 5_368_709_120 && personal.dailySendLimit == 200)
+            let shared = mailboxes[1]
+            #expect(shared.type == .shared && shared.storageUsedBytes == 0)
+            #expect(shared.storageLimitBytes == nil && shared.dailySendLimit == nil)
+        }),
+    APICase(
+        name: "adminUsers.accounts.withStorage", method: "GET", path: accounts,
+        response: #"{"accounts":[\#(accountJSON.replacingOccurrences(of: "\"deletedAt\":null", with: "\"deletedAt\":null,\"storageUsedBytes\":2048"))],"seats":{"limit":null,"used":1}}"#,
+        idempotent: true,
+        run: { (client: ServerAPIClient) async throws in
+            let account = try #require(try await client.adminUsers.accounts().accounts.first)
+            expectBob(account)
+            #expect(account.storageUsedBytes == 2048)
         }),
     APICase(
         name: "adminUsers.deleteAccounts", method: "DELETE", path: accounts,

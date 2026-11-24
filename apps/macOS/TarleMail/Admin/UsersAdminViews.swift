@@ -6,11 +6,11 @@ import TMServerAPI
 
 // MARK: Rows
 
-/// One row of the users table. The list of accounts has no storage figure; the usage overview of the system area has,
-/// so the Storage column is filled for the primary administrator and stays empty for a delegated admin.
+/// One row of the users table. The Storage column shows what the account list reports (mail and Drive bytes) and a dash
+/// when the server does not.
 struct UserRow: Identifiable, Hashable {
     let account: ManagedAccount
-    let storageBytes: Double?
+    var storageBytes: Int? { account.storageUsedBytes }
 
     var id: String { account.id }
     var name: String { account.name.isEmpty ? account.email : account.name }
@@ -18,7 +18,7 @@ struct UserRow: Identifiable, Hashable {
 
     var roleRank: Int { account.isPrimaryAdmin ? 0 : account.role == .admin ? 1 : 2 }
     var statusRank: Int { account.deletedAt != nil ? 2 : account.disabled ? 1 : 0 }
-    var storageSort: Double { storageBytes ?? -1 }
+    var storageSort: Int { storageBytes ?? -1 }
     var activity: Date { account.lastSignInAt ?? .distantPast }
 
     var roleText: LocalizedStringKey {
@@ -57,7 +57,6 @@ struct UsersColumn: View {
         .toolbar { UsersToolbar(workspace: workspace) }
         .task(id: ObjectIdentifier(users)) {
             if users.state == .idle { await users.load() }
-            if workspace.context.isPrimaryAdmin, workspace.system.usageState == .idle { await workspace.system.loadUsage() }
         }
         .sheet(item: $workspace.usersSheet) { sheet in
             switch sheet {
@@ -73,9 +72,7 @@ struct UsersColumn: View {
 
     private func table(_ users: UsersAdminModel) -> some View {
         @Bindable var workspace = workspace
-        let storage = Dictionary(
-            (workspace.system.usage?.users ?? []).map { ($0.id, $0.storageBytes) }, uniquingKeysWith: { first, _ in first })
-        let rows = users.filteredAccounts.map { UserRow(account: $0, storageBytes: storage[$0.id]) }.sorted(using: sort)
+        let rows = users.filteredAccounts.map { UserRow(account: $0) }.sorted(using: sort)
         return Table(rows, selection: $workspace.selectedUserID, sortOrder: $sort) {
             TableColumn("Name", value: \.name, comparator: .localizedStandard) { row in
                 UserNameCell(row: row)

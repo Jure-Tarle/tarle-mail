@@ -27,12 +27,24 @@ struct MailboxesScreen: View {
                 List(model.filteredRows) { row in
                     NavigationLink(value: AdminRoute.mailbox(row.id)) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Label(row.address, systemImage: "tray")
+                            Label(row.address, systemImage: row.type == .shared ? "person.2" : "tray")
                                 .lineLimit(1)
                             Text(verbatim: subtitle(of: row))
                                 .font(TMTypography.secondary)
                                 .foregroundStyle(TMColor.secondaryLabel)
                                 .lineLimit(1)
+                            if let used = row.storageUsedBytes {
+                                Group {
+                                    if let limit = row.storageLimitBytes {
+                                        Text("\(Int64(used).fileSizeText) of \(Int64(limit).fileSizeText) used")
+                                    } else {
+                                        Text("\(Int64(used).fileSizeText) used, no limit")
+                                    }
+                                }
+                                .font(TMTypography.secondary)
+                                .foregroundStyle(TMColor.secondaryLabel)
+                                .lineLimit(1)
+                            }
                         }
                     }
                     .accessibilityIdentifier("mailbox.\(row.address)")
@@ -67,6 +79,11 @@ private func subtitle(of row: MailboxesAdminModel.Row) -> String {
     var parts: [String] = []
     if let name = row.mailbox.displayName, !name.isEmpty { parts.append(name) }
     parts.append(owner)
+    switch row.type {
+    case .shared: parts.append(String(localized: "Shared"))
+    case .personal: parts.append(String(localized: "Personal"))
+    case nil: break
+    }
     return parts.joined(separator: " · ")
 }
 
