@@ -90,9 +90,20 @@ struct ComposeWindowRoot: View {
         #endif
     }
 
+    private var isDiscardedForTests: Bool {
+        #if DEBUG
+        isStaleForTests && container.launch.discardsRestoredScenes
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         Group {
-            if !isReady {
+            if isDiscardedForTests {
+                // Blank until the main window has destroyed this restored session: nothing here may match a test's query.
+                Color.clear
+            } else if !isReady {
                 LoadingStateView()
             } else if let account = environment.session(for: request.account) {
                 ComposerView(session: container.compose.session(for: request, account: account)) { close() }
@@ -110,7 +121,7 @@ struct ComposeWindowRoot: View {
             Task { await container.activity.scenePhaseChanged(scene: sceneID, phase: scenePhase) }
         }
         #if DEBUG
-        .task(id: sceneSession?.persistentIdentifier) { await closeIfStaleForTests() }
+        .task(id: sceneSession?.persistentIdentifier) { await activateMainWindowIfStaleForTests() }
         #endif
         .task {
             await container.start()
@@ -140,20 +151,18 @@ struct ComposeWindowRoot: View {
 
     #if DEBUG
     /// UI tests (`-uiTesting`) only: the system restores the composer windows of the previous run at the next launch, in
-    /// front of the main window, and a test would find the old composer. At a launch only the scene that was in front is
-    /// connected, so closing it alone would end the app (an earlier attempt that destroyed sessions at launch did). The
-    /// restored window therefore brings the main window back first and closes its own session after that.
-    private func closeIfStaleForTests() async {
-        guard isStaleForTests, let session = sceneSession else { return }
+    /// front of the main window, and at a launch only the scene that was in front is connected. A restored composer
+    /// therefore brings the main window forward; the main window then discards the restored sessions
+    /// (`UITestScenes.discardOtherSessions`, `-uiDiscardScenes`). Closing the front scene alone would end the app.
+    private func activateMainWindowIfStaleForTests() async {
+        guard isStaleForTests else { return }
         bringAnotherSceneForward()
-        try? await Task.sleep(for: .milliseconds(500))
-        UIApplication.shared.requestSceneSessionDestruction(session, options: nil, errorHandler: nil)
     }
     #endif
 }
 
 /// Hands the scene session of the window it sits in to `onSession`.
-private struct SceneSessionReader: UIViewRepresentable {
+struct SceneSessionReader: UIViewRepresentable {
     let onSession: (UISceneSession) -> Void
 
     func makeUIView(context: Context) -> Probe {

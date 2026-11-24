@@ -52,6 +52,35 @@ public enum TMColor {
     #endif
 }
 
+/// The secondary text style for list rows that can be selected or highlighted. `TMColor.secondaryLabel` is a fixed grey
+/// on iOS, which stays dark on the blue of a selected row; this style follows the row while it is highlighted
+/// (`backgroundProminence` is `.increased`) and is `TMColor.secondaryLabel` otherwise. Highlighted, it is the system's
+/// primary style (white on the blue selection) at 85 %: the system's own `.secondary` is about 3.3:1 on the accent
+/// selection and fails the 4.5:1 of the accessibility audit, 85 % white is about 5:1.
+/// Use `.foregroundStyle(.tmSecondary)` in rows of a `List` with a selection.
+public struct TMSecondaryStyle: ShapeStyle {
+    public init() {}
+
+    public func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
+        #if canImport(UIKit)
+        Self.followsHighlight(environment.backgroundProminence) ? AnyShapeStyle(.primary.opacity(0.85)) : AnyShapeStyle(TMColor.secondaryLabel)
+        #else
+        // The system secondary label already adapts to selected rows on macOS.
+        AnyShapeStyle(.secondary)
+        #endif
+    }
+
+    /// True while a row is highlighted (iOS; on macOS the system style does this by itself).
+    static func followsHighlight(_ prominence: BackgroundProminence) -> Bool {
+        prominence == .increased
+    }
+}
+
+extension ShapeStyle where Self == TMSecondaryStyle {
+    /// See ``TMSecondaryStyle``.
+    public static var tmSecondary: TMSecondaryStyle { TMSecondaryStyle() }
+}
+
 extension Color {
     /// A color that resolves to `light` or `dark` with the current appearance on both platforms.
     public init(light: TMRGB, dark: TMRGB) {

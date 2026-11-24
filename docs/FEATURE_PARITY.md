@@ -27,8 +27,8 @@ Legende Status:
 | Threads und Konversationsansicht | **in Arbeit (24.11.2026)**: Konversationsmodus der Liste und Thread-Leser. Heute zeigt der Leser eine einzelne Nachricht. | **teilweise**: Die Konversationsansicht zeigt alle Nachrichten des Threads der geöffneten Nachricht (`ConversationModel`). Der Konversationsmodus der Liste ist **in Arbeit (24.11.2026)**. | P1/P2 / JMAP und Web |
 | Suche, Filter, Regeln (Labels gibt es im Web nicht, nur Ordner) | **umgesetzt** (M4, M6): Suchfeld mit Filter-Chips, Bereich dieser Ordner oder alle; Regeln je Postfach. | **umgesetzt** (I4, I6): Such-Tab mit Tokens und Bereich; Regeln je Postfach. | P2 / JMAP + REST |
 | Versand, Antwort, Weiterleitung, Cc/Bcc, Senden mit Rückgängig | **umgesetzt** (M5): Composer-Fenster, Outbox, kein Doppelversand bei unklarer Antwort. | **umgesetzt** (I5): Composer-Sheet (iPhone) oder Fenster (iPad), Share Extension. | P1 / EmailSubmission |
-| Entwürfe: Autosave und Konflikte | **teilweise**: Autosave und Wiederaufnahme vorhanden; Konfliktbehandlung bei gleichzeitiger Änderung **in Arbeit (24.11.2026)**. | **teilweise**: Autosave im `ComposeVault` (überlebt Beenden); Konfliktbehandlung **in Arbeit (24.11.2026)**. | P1 / JMAP |
-| Anhänge und HTML | **teilweise**: Drag & Drop, Quick Look, geschützter WKWebView mit gesperrten Remote-Bildern. Es fehlen „Original anzeigen“ (Menüeintrag ist ein Platzhalter) und der Versand eines Drive-Links statt eines Anhangs, beides **in Arbeit (24.11.2026)**. | **teilweise**: Dateien, Fotos, Kamera, Dokumentenscanner, Quick Look, geschützter WKWebView. Es fehlen „Original anzeigen“ und der Drive-Link statt eines Anhangs, beides **in Arbeit (24.11.2026)**. | P1/P2 / JMAP blobs |
+| Entwürfe: Autosave und Konflikte | **teilweise**: Autosave und Wiederaufnahme vorhanden; Konfliktbehandlung bei gleichzeitiger Änderung **in Arbeit (24.11.2026)**. | **umgesetzt** (I5): Autosave im `ComposeVault` (überlebt Beenden, Test `testDraftSurvivesTermination`); bei einer Änderung auf einem anderen Gerät fragt der Composer „Behalten“ oder „Andere Version laden“ (`ComposerConflictTests`). | P1 / JMAP |
+| Anhänge und HTML | **teilweise**: Drag & Drop, Quick Look, geschützter WKWebView mit gesperrten Remote-Bildern. Es fehlen „Original anzeigen“ (Menüeintrag ist ein Platzhalter) und der Versand eines Drive-Links statt eines Anhangs, beides **in Arbeit (24.11.2026)**. | **umgesetzt** (I3, I5): Dateien, Fotos, Kamera, Dokumentenscanner, Quick Look, geschützter WKWebView, „Original anzeigen“ (UI-Test), Drive-Link statt eines großen Anhangs (`ComposerDriveLinkTests`). | P1/P2 / JMAP blobs |
 | Signaturen, Templates, Quick Replies | **umgesetzt** (M3.4, M6): Signatur je Postfach, Vorlagen im Composer, Schnellantwort-Feld im Leser. | **umgesetzt** (I6): Signatur je Postfach, Vorlagen im Composer. Ein Schnellantwort-Feld gibt es nicht; geantwortet wird im Sheet. | P2 / Web-API |
 | Snooze, Scheduled Send, Undo Send | **umgesetzt** (M5, M6): braucht den Scope `mail:extras`. | **umgesetzt** (I5, I6): braucht den Scope `mail:extras`. | P2 / Web-API |
 | Auto-Reply, Forwarding, Follow-ups | **umgesetzt** (M6): Einstellungen und fällige Follow-ups; braucht `settings` beziehungsweise `mail:extras`. | **umgesetzt** (I6): wie macOS. | P2 / Web-API |
@@ -36,7 +36,7 @@ Legende Status:
 | Kontakte, Aliases, Catch-all | **umgesetzt** (M6, M9): Kontakte mit Scope `contacts`; Aliase und Catch-all in der Verwaltung (nur Admin). | **umgesetzt** (I6, I9): wie macOS. | P2 / Web-API |
 | Kalender, Zeitzonen, Einladungen | **zurückgestellt** (Entscheid 22.11.2026) | **zurückgestellt** (Entscheid 22.11.2026) | api/calendar |
 | Öffentliche Booking-Seiten und Hosts | **zurückgestellt** (Entscheid 22.11.2026) | **zurückgestellt** (Entscheid 22.11.2026) | api/booking |
-| Drive, Ordner, Upload, Sharing | **umgesetzt** (M8): Browser, Dateiaktionen, Upload und Download, Vorschau, Teilen; „Anhang in Drive speichern“ im Anhang-Menü und im Menü Ablage (ohne Ordnerwahl, Ziel legt der Server fest). | **teilweise** (I8): Orte, Ordner, Liste und Raster, Aktionen, Hintergrund-Uploads, „In Drive sichern“ aus der Share Extension, Deep Link `drive/item/<id>`, Vorschau, Freigaben sind da. „Anhang in Drive speichern“ im Leser fehlt noch. | P3, Pflicht / B6 `/api/v1/drive` |
+| Drive, Ordner, Upload, Sharing | **umgesetzt** (M8): Browser, Dateiaktionen, Upload und Download, Vorschau, Teilen; „Anhang in Drive speichern“ im Anhang-Menü und im Menü Ablage (ohne Ordnerwahl, Ziel legt der Server fest). | **umgesetzt** (I8, I3.3): Orte, Ordner, Liste und Raster, Aktionen, Hintergrund-Uploads, „In Drive sichern“ aus der Share Extension, Deep Link `drive/item/<id>`, Vorschau, Freigaben; „Anhang in Drive speichern“ im Anhang-Menü und im Kontextmenü des Anhangs im Leser (Toast mit „In Drive zeigen“; 413, offline, 404 benannt; Tests `AttachmentDriveSaveTests` und vier UI-Tests). Hintergrund-Uploads belegt nur ein Gerät (`docs/qa/ios/device-matrix.md`). | P3, Pflicht / B6 `/api/v1/drive` |
 | KI-Agenten, MCP, Entwürfe | **zurückgestellt** (optional, M10 nicht begonnen) | **zurückgestellt** (optional, nach macOS, nicht begonnen) | P3, optional / agent, mcp |
 | Nutzerverwaltung, Postfächer, Freigaben, Aliase | **umgesetzt** (M9.1, M9.2): Entsperren mit Passwort und Code. Passwort, Passkey und Primär-Admin übertragen sind Web-only. | **umgesetzt** (I9): wie macOS. | P3, Pflicht / B7 |
 | Cloudflare-Domains, DNS, Routing | **umgesetzt** (M9.3): Domains, DNS, Gesundheit, Routing-Regeln. Zugangsdaten der Provider sind Web-only. | **umgesetzt** (I9): wie macOS. | P4 / B8 |
@@ -57,8 +57,8 @@ Legende Status:
 | Push (APNs) mit Notification Service Extension | **blockiert**: Extension nicht gebaut; braucht Developer-Team, `aps-environment`, APNs-Schlüssel und den Push-Betrieb im Web-Repo (B10). | **blockiert**: Registrierung, Extension und Entschlüsselung sind gebaut, aber ausgeschaltet (`TMPushRegistration` = `NO`). Braucht Team, App Group, Keychain-Gruppe und APNs-Schlüssel. | M7.3, I7.3, B10 |
 | Hintergrundaktualisierung | nicht nötig (App läuft weiter) | **umgesetzt**: `BGAppRefreshTask`, nicht auf einem Gerät geprüft. | I7.4 |
 | Share Extension | nicht vorgesehen | **blockiert**: Code und Übergabeformat fertig; die App Group `group.com.tarle.mail` braucht das Team, sonst zeigt die Extension „nicht eingerichtet“. | I5 |
-| Befehlspalette und Tastaturkürzel | **umgesetzt**: ⌘K, Web-Einzeltasten optional. | Kürzel am iPad mit Hardware-Tastatur **in Arbeit (24.11.2026)** | M4, I11.1 |
-| Deep Links (`tarlemail://`), `mailto:` | nicht vorgesehen | **teilweise**: `account/<id>/mailbox/<id>[/email/<id>]` und `mailto:` umgesetzt; `compose` und `drive/item/<id>` **in Arbeit (24.11.2026)**. Ob iOS die App für `mailto:` als Standard zulässt, ist offen. | plans/02 Abschnitt 2 |
+| Befehlspalette und Tastaturkürzel | **umgesetzt**: ⌘K, Web-Einzeltasten optional. | **umgesetzt**: Kürzel am iPad mit Hardware-Tastatur (`MailCommands`, Menü- und ⌘-Halten-Übersicht); ⌘N und ⌘R sind in UI-Tests belegt, die Übersicht muss noch an einem Gerät mit Tastatur geprüft werden. | M4, I11.1 |
+| Deep Links (`tarlemail://`), `mailto:` | nicht vorgesehen | **umgesetzt**: `account/<id>/mailbox/<id>[/email/<id>]`, `compose`, `drive` und `drive/item/<id>` sowie `mailto:` (`AppLink.parse`, `AppLinkTests`, UI-Tests für Kaltstart). Ob iOS die App für `mailto:` als Standard zulässt, ist offen und nur an einem Gerät zu klären. | plans/02 Abschnitt 2 |
 | App-Sperre (Face ID, Touch ID) | nicht vorgesehen | **umgesetzt** | I2 |
 | Handoff, App Intents, Widget, File Provider | **zurückgestellt** (optional) | **zurückgestellt** (optional, I10, nicht begonnen) | I10 |
 | Import und Export von Nachrichten | **Web-only** (nicht im Plan) | **Web-only** (nicht im Plan) | Web `/settings/import`, `/settings/export` |
@@ -71,16 +71,16 @@ Gezählt ist je Zelle der erste Status der Zeile. Zeilen, in denen nur ein Teil 
 
 | Status | macOS | iOS |
 | --- | --- | --- |
-| umgesetzt | 21 | 22 |
-| teilweise | 4 | 6 |
-| in Arbeit (24.11.2026) | 1 | 1 |
+| umgesetzt | 21 | 27 |
+| teilweise | 4 | 2 |
+| in Arbeit (24.11.2026) | 1 | 0 |
 | Web-only | 2 | 2 |
 | blockiert (Team, App Group, APNs, Signierung) | 2 | 3 |
 | zurückgestellt | 4 | 4 |
 | verboten (Paymug, Auto-Update; kein Code) | 2 | 2 |
 | Zellen gesamt | 36 | 40 |
 
-Die Zeilen mit einem Rest in Arbeit sind bei macOS Entwürfe und Anhänge, bei iOS Threads, Entwürfe, Anhänge, Drive und Deep Links. Das Zählen von Hand ist anfällig; maßgeblich ist die Tabelle.
+Die Zeilen mit einem Rest in Arbeit sind bei macOS Entwürfe und Anhänge, bei iOS nur noch Threads (Konversationsmodus der Liste). Das Zählen von Hand ist anfällig; maßgeblich ist die Tabelle.
 
 ## Offene technische Validierung
 

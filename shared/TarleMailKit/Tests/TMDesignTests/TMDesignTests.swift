@@ -112,3 +112,14 @@ import AppKit
         #expect(TMContrast.ratio(TMPalette.secondaryLabelDark, TMRGB(hex: background)) >= TMContrast.minimumTextRatio)
     }
 }
+
+@Test func secondaryStyleFollowsTheHighlightOfARow() {
+    #expect(TMSecondaryStyle.followsHighlight(.increased))
+    #expect(!TMSecondaryStyle.followsHighlight(.standard))
+}
+
+@Test func highlightedSecondaryTextMeetsAAOnTheAccentSelection() {
+    // White at 85 % over the light accent (`TMSecondaryStyle` on a selected row), blended in sRGB: 0.85 * 255 + 0.15 * channel.
+    let blended = TMRGB(hex: 0xDAE6F8)
+    #expect(TMContrast.ratio(blended, TMPalette.accentLight) >= TMContrast.minimumTextRatio)
+}

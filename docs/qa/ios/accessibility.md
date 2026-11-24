@@ -46,10 +46,17 @@ Every filter is in `verdict(_:screen:)` and `reviewed` of the test, with its rea
 | "Hit area too small" and "potentially inaccessible text" in the conversation | They come from the message body, the sender's HTML in a web view laid out by WebKit. |
 | "Contrast failed" on the footer of the unlock sheet | The system draws Form footers in its own secondary color. |
 | "Contrast failed" on the sync status line of the mailbox list | It fails with the primary label color too (Drive's storage line passes with it), so the audit's sample of the background behind the bar (list rows, floating button) is what varies. Check by hand. |
+| iPad: "Contrast failed" on the rows of the open sidebar (mailbox list, Drive places) | In portrait the sidebar is glass over the dimmed message or file list. The audit samples the dimmed list under it. The screenshots show the rows dark on light glass. Filtered by screen on the iPad only (`1 mailbox list`, `6 Drive places`). |
+| iPad: "Dynamic Type partially unsupported" on a UILabel without an element | The floating tab bar of the iPad is the system's; its labels do not scale (screenshots at the largest size). Filtered on the iPad when the finding has no element. |
+| iPad: buttons of the bar in a form sheet (Done, Cancel, Unlock) | Same Liquid Glass reason as the bars of the main window; the sheet's bar lies lower than the 220 pt limit, so these are found by a query on the navigation bars. |
+| iPad: "Text clipped" on the Drive search field, the title "All Inboxes" / "Alle Eingänge", the preview of the open message, the unread counts | The audit's guess for system views; complete on the screenshots at the default and the largest size. Keyed one by one in `reviewed`. |
+| iPad: "Potentially inaccessible element/text" without an element on the Settings and unlock sheets | Text of the app behind the form sheet (dimmed). Keyed by screen. |
 | "Contrast nearly passed" and "Contrast failed" without an element | See "Open". Listed in the attachment `known contrast findings` of each run, not failed. |
 
 ## Fixed after the first audit (24.11.2026)
 
+- Selected rows (iPad, lists with a selection): the secondary text of a highlighted row was the fixed dark grey on the blue selection. `TMSecondaryStyle` (`.foregroundStyle(.tmSecondary)`, TMDesign) reads `backgroundProminence`: in a highlighted row it is the primary style at 85 % (white on the selection, about 5:1 on the accent; the system's own `.secondary` is about 3.3:1 and the audit failed it), otherwise `TMColor.secondaryLabel`. Used in the message rows, the mailbox counts, the contact rows and the Drive rows. Checked on the iPad screenshot of a selected message row and by the audit of the conversation screen, where the open message is the selected row.
+- iPad, largest text size: the floating tab bar scrolls and the first tap on Administration only scrolled it into view; the test taps again (the unlock sheet then appears). Not an app defect.
 - Secondary text uses a darker grey on iOS (`TMPalette.secondaryLabelLight` #5F6368, `secondaryLabelDark` #BDC1C6, at least 4.5:1 on every system background, tested in `TMDesignTests`); "contrast nearly passed" no longer appears. macOS keeps the system grey because it adapts to selected rows.
 - The floating compose button sits in a bottom inset above the sync status line and no longer covers it.
 - The composer bar is Cancel, title, `…`, Send (Attach moved into `…`); at accessibility sizes the title is a heading in the form.

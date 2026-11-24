@@ -416,20 +416,20 @@ struct DriveRowView: View {
                     .truncationMode(.middle)
                 Text(verbatim: row.detailText(showsOwner: showsOwner))
                     .font(TMTypography.secondary)
-                    .foregroundStyle(TMColor.secondaryLabel)
+                    .foregroundStyle(.tmSecondary)
                     .lineLimit(lines)
             }
             Spacer(minLength: 0)
             if let text = row.entry.sharingText {
                 Label(text, systemImage: row.entry.linkToken != nil ? "link" : "person.2")
                     .labelStyle(.iconOnly)
-                    .foregroundStyle(TMColor.secondaryLabel)
+                    .foregroundStyle(.tmSecondary)
                     .accessibilityLabel(Text(text))
             }
             if row.isFolder, selection == nil {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(TMColor.secondaryLabel)
+                    .foregroundStyle(.tmSecondary)
                     .accessibilityHidden(true)
             }
         }

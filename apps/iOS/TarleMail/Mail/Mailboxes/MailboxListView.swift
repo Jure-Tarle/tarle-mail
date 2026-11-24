@@ -136,7 +136,7 @@ private struct MailboxRowContent: View {
             if let count = entry.count, count.value > 0 {
                 Text(count.value, format: .number)
                     .font(TMTypography.secondary)
-                    .foregroundStyle(TMColor.secondaryLabel)
+                    .foregroundStyle(.tmSecondary)
                     .accessibilityLabel(label(for: count))
             }
         }

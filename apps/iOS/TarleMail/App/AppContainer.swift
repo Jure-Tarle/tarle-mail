@@ -22,6 +22,9 @@ struct LaunchOptions {
     var keepsDefaults = false
     /// `-uiNotificationPrompt`: the explanation before the notification dialog appears after the first inbox is opened.
     var showsNotificationPrompt = false
+    /// `-uiDiscardScenes`: once the main window is active, the scene sessions the system restored from the previous run
+    /// (composer windows on the iPad) are destroyed, so a test starts from one window.
+    var discardsRestoredScenes = false
 
     /// The test switches exist in debug builds only: a release build never swaps in the fake server.
     init(arguments: [String]) {
@@ -31,6 +34,7 @@ struct LaunchOptions {
         keepsDefaults = isUITesting && arguments.contains("-uiKeepDefaults")
         showsNotificationPrompt = isUITesting && arguments.contains("-uiNotificationPrompt")
         startsSignedIn = isUITesting && arguments.contains("-uiSignedIn")
+        discardsRestoredScenes = isUITesting && arguments.contains("-uiDiscardScenes")
         if isUITesting, let index = arguments.firstIndex(of: "-uiDeepLink"), arguments.indices.contains(index + 1) {
             deepLink = URL(string: arguments[index + 1])
         }

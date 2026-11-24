@@ -81,11 +81,12 @@ extension XCUIApplication {
         back.tap()
     }
 
-    /// The iPad asks "Save password?" over the app after a sign-in; the sheet blocks every tap until it is answered.
+    /// The iPad asks "Save Password?" over the app after a sign-in; the alert blocks every tap until it is answered. It is
+    /// an alert in the hierarchy of the app (not of Springboard), in the language of the system, whatever language the app
+    /// runs in. Leaving out the content types of the sign-in fields does not stop it.
     func dismissSavePasswordPrompt() {
         guard Self.isPad else { return }
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let notNow = springboard.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Später"])).firstMatch
+        let notNow = alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Später"])).firstMatch
         if notNow.waitForExistence(timeout: 10) { notNow.tap() }
     }
 }
