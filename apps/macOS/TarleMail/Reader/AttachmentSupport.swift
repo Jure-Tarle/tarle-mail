@@ -5,6 +5,12 @@ import TMDesign
 import TMFeatures
 import TMModel
 
+/// What "Save Attachments…" wrote and which names failed.
+struct SavedAttachments: Equatable {
+    var saved: [URL]
+    var failed: [String]
+}
+
 /// Downloads attachments with the account's key into files (JMAP blob download, streamed to disk).
 @MainActor
 struct AttachmentLoader {
@@ -25,12 +31,58 @@ struct AttachmentLoader {
         return file
     }
 
+    /// Downloads every attachment into `directory`. A file that is already there is never replaced: the new one gets
+    /// " 2", " 3" … before its extension. One download failing does not stop the others.
+    func saveAll(_ attachments: [Attachment], to directory: URL) async -> SavedAttachments {
+        var result = SavedAttachments(saved: [], failed: [])
+        for attachment in attachments {
+            let file = Self.freeFile(for: Self.fileName(of: attachment), in: directory)
+            do {
+                try await download(attachment, to: file)
+                result.saved.append(file)
+            } catch {
+                try? FileManager.default.removeItem(at: file)
+                result.failed.append(Self.fileName(of: attachment))
+            }
+        }
+        return result
+    }
+
+    /// `name` in `directory`, or the first of "name 2.ext", "name 3.ext" … that does not exist yet.
+    static func freeFile(for name: String, in directory: URL) -> URL {
+        let manager = FileManager.default
+        var candidate = directory.appending(path: name)
+        let base = candidate.deletingPathExtension().lastPathComponent
+        let ext = candidate.pathExtension
+        var number = 2
+        while manager.fileExists(atPath: candidate.path) {
+            candidate = directory.appending(path: ext.isEmpty ? "\(base) \(number)" : "\(base) \(number).\(ext)")
+            number += 1
+        }
+        return candidate
+    }
+
     /// The name from the message is only a name: no path, no hidden file.
     static func fileName(of attachment: Attachment) -> String {
         let raw = attachment.name ?? ""
         let cleaned = raw.split(whereSeparator: { "/\\:".contains($0) || $0.isNewline }).last.map(String.init) ?? ""
         let name = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: ". ").union(.whitespacesAndNewlines))
         return name.isEmpty ? String(localized: "Attachment") : name
+    }
+}
+
+/// The folder panel of "Save Attachments…".
+@MainActor
+enum AttachmentFolderPicker {
+    static func choose() -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = String(localized: "Save")
+        panel.message = String(localized: "Choose a folder for the attachments.")
+        return panel.runModal() == .OK ? panel.url : nil
     }
 }
 

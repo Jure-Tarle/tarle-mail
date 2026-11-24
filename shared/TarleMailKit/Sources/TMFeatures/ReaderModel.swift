@@ -130,6 +130,16 @@ public final class ReaderModel {
         }
     }
 
+    /// Fetches the body of a message the user is likely to open next into the cache, so opening it needs no wait. A
+    /// message already cached, not in the cache at all, or offline is left alone; nothing here changes the open message.
+    public func prefetchBody(emailId: String) async {
+        let store = session.services.store
+        guard (try? await store.email(id: emailId)) != nil, (try? await store.body(emailId: emailId)) == nil,
+            let loaded = try? await session.services.backend.detail(emailId: emailId)
+        else { return }
+        try? await store.storeBody(Self.body(of: loaded))
+    }
+
     /// Cancels pending work (the mark-as-read timer) and forgets the message.
     public func close() {
         generation += 1

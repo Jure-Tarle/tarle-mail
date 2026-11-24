@@ -54,16 +54,20 @@ public struct MessageRow: Identifiable, Equatable, Sendable {
     public var mailboxId: String?
     public var capabilities: MailboxCapabilities
     public var isServerBacked: Bool
+    /// The messages of the conversation this row stands for; 1 unless the list groups conversations.
+    public var threadCount: Int
 
     public var id: String { email.id }
 
     public init(
-        email: EmailSummary, mailboxId: String? = nil, capabilities: MailboxCapabilities, isServerBacked: Bool = false
+        email: EmailSummary, mailboxId: String? = nil, capabilities: MailboxCapabilities, isServerBacked: Bool = false,
+        threadCount: Int = 1
     ) {
         self.email = email
         self.mailboxId = mailboxId
         self.capabilities = capabilities
         self.isServerBacked = isServerBacked
+        self.threadCount = threadCount
     }
 
     public var isUnread: Bool { email.isUnread }
@@ -98,6 +102,9 @@ public final class MessageListModel {
     /// list never moves under the selection.
     public var holdsNewMail = false
     public private(set) var lastError: ActionError?
+    /// The list shows one row per conversation (its newest message in this list) with the size of the conversation,
+    /// instead of one row per message. Change it with ``setGroupsConversations(_:)``.
+    public private(set) var groupsConversations = false
 
     public var isOffline: Bool { session.syncStatus == .offline }
 
@@ -113,11 +120,14 @@ public final class MessageListModel {
     /// Reloads overlap when a store change lands while another reload is reading; only the newest read may win.
     private var reloadsStarted = 0
     private var lastAppliedReload = 0
+    /// Messages per thread of the last read, for the rows of a grouped list.
+    private var threadSizes: [String: Int] = [:]
 
-    public init(session: AccountSession, selection: MailSelection, pageSize: Int = 100) {
+    public init(session: AccountSession, selection: MailSelection, pageSize: Int = 100, groupsConversations: Bool = false) {
         self.session = session
         self.selection = selection
         self.pageSize = pageSize
+        self.groupsConversations = groupsConversations
         limit = pageSize
     }
 
@@ -157,6 +167,14 @@ public final class MessageListModel {
         lastError = nil
     }
 
+    /// Switches between one row per message and one row per conversation, and reads the list again. Server-side lists
+    /// (snoozed, scheduled) are never grouped.
+    public func setGroupsConversations(_ groups: Bool) async {
+        guard groups != groupsConversations else { return }
+        groupsConversations = groups
+        await reload()
+    }
+
     /// The outbox has rolled the change back by now; the list shows the server's version again.
     private func handle(_ failure: OutboxFailure) async {
         guard !failure.emailIds.isEmpty else { return }
@@ -174,6 +192,7 @@ public final class MessageListModel {
         let ticket = reloadsStarted
         do {
             if let failure = unavailable { return fail(failure) }
+            let groups = groupsConversations && serverView == nil
             mailboxes = try await session.services.store.mailboxes()
             let fetched: [EmailSummary]
             if let server = serverView {
@@ -186,8 +205,10 @@ public final class MessageListModel {
                 hasMoreLocal = page.count > limit
                 fetched = Array(page.prefix(limit))
             }
+            let sizes = groups ? await loadThreadSizes(of: fetched) : [:]
             guard ticket > lastAppliedReload else { return }
             lastAppliedReload = ticket
+            threadSizes = sizes
             apply(fetched)
         } catch {
             fail(LoadFailure(error))
@@ -207,12 +228,41 @@ public final class MessageListModel {
             heldIDs = []
         }
         let visible = fetched.filter { !heldIDs.contains($0.id) }
-        rows = visible.map(row(for:))
-        selectedIDs.formIntersection(visible.map(\.id))
+        let listed = groupsConversations && serverView == nil ? Self.newestPerThread(visible) : visible
+        rows = listed.map(row(for:))
+        selectedIDs = keepSelection(of: selectedIDs, visible: visible, listed: listed)
         newMailCount = heldIDs.count
         hasMore = serverView != nil ? serverHasMore : (hasMoreLocal || !serverExhausted)
         olderFailure = nil
-        state = visible.isEmpty ? emptyState : .loaded
+        state = listed.isEmpty ? emptyState : .loaded
+    }
+
+    /// The first message of each thread in a newest-first list, in list order.
+    static func newestPerThread(_ emails: [EmailSummary]) -> [EmailSummary] {
+        var seen: Set<String> = []
+        return emails.filter { seen.insert($0.threadId).inserted }
+    }
+
+    /// The selected rows that are still listed; the selected message of a thread that now shows as one row is
+    /// replaced by that row, so grouping the list does not drop the open message.
+    private func keepSelection(of selected: Set<String>, visible: [EmailSummary], listed: [EmailSummary]) -> Set<String> {
+        let listedIDs = Set(listed.map(\.id))
+        let rowOfThread = Dictionary(listed.map { ($0.threadId, $0.id) }) { first, _ in first }
+        let threadOfEmail = Dictionary(visible.map { ($0.id, $0.threadId) }) { first, _ in first }
+        return Set(selected.compactMap { id in
+            listedIDs.contains(id) ? id : threadOfEmail[id].flatMap { rowOfThread[$0] }
+        })
+    }
+
+    /// The messages of each thread among `emails`, from the cached thread; at least the ones listed.
+    private func loadThreadSizes(of emails: [EmailSummary]) async -> [String: Int] {
+        var sizes = Dictionary(grouping: emails, by: \.threadId).mapValues(\.count)
+        for id in sizes.keys {
+            if let thread = try? await session.services.store.thread(id: id) {
+                sizes[id] = max(sizes[id] ?? 1, thread.emailIds.count)
+            }
+        }
+        return sizes
     }
 
     /// With nothing to show, what the sync status says decides between loading, empty and a failure.
@@ -299,7 +349,9 @@ public final class MessageListModel {
         let mailboxId = email.mailboxIds.sorted().first
         let record = mailboxId.flatMap { id in mailboxes.first { $0.id == id } }
         let capabilities = mailboxId.map { session.services.capabilities(of: record, id: $0) } ?? .none
-        return MessageRow(email: email, mailboxId: mailboxId, capabilities: capabilities, isServerBacked: false)
+        return MessageRow(
+            email: email, mailboxId: mailboxId, capabilities: capabilities, isServerBacked: false,
+            threadCount: groupsConversations ? threadSizes[email.threadId] ?? 1 : 1)
     }
 
     // MARK: Actions

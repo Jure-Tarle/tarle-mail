@@ -91,7 +91,8 @@ private struct MessageListContent: View {
                 DueFollowUpsSection(model: model, followUps: followUps)
             }
             ForEach(list.rows) { row in
-                MessageRowView(email: row.email, showsRecipient: showsRecipient, previewLines: previewLines)
+                MessageRowView(
+                    email: row.email, showsRecipient: showsRecipient, previewLines: previewLines, threadCount: row.threadCount)
                     .draggable(DraggedMessages(ids: list.selectedIDs.contains(row.id) ? list.selectedIDs : [row.id]))
                     .onAppear {
                         if row.id == list.rows.last?.id { Task { await list.loadOlder() } }
@@ -103,6 +104,10 @@ private struct MessageListContent: View {
         .contextMenu(forSelectionType: String.self) { ids in
             let ids = ids.isEmpty ? nil : ids
             MessageActionMenu(model: model, ids: ids)
+        } primaryAction: { ids in
+            // Double-click and Return open the message in a window of its own.
+            guard ids.count == 1, ids == list.selectedIDs else { return }
+            model.run(.openInWindow, in: context)
         }
         .focused(focus, equals: .list)
         .onKeyPress(phases: .down) { press in handle(press) }
@@ -121,9 +126,14 @@ private struct MessageListContent: View {
         let outcome = WebShortcuts.resolve(press.characters, pending: awaitingSecondKey)
         awaitingSecondKey = outcome.pending
         guard let command = outcome.command else { return outcome.pending ? .handled : .ignored }
-        model.run(command, in: CommandContext(
-            openCompose: { openWindow(value: $0) }, openSettings: { openSettings() }))
+        model.run(command, in: context)
         return .handled
+    }
+
+    private var context: CommandContext {
+        CommandContext(
+            openCompose: { openWindow(value: $0) }, openSettings: { openSettings() },
+            openMessage: { openWindow(value: $0) }, chooseFolder: { AttachmentFolderPicker.choose() })
     }
 
     @ViewBuilder

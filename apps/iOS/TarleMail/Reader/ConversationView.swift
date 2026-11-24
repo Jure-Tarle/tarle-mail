@@ -18,6 +18,7 @@ struct ConversationView: View {
     @State private var canArchive = false
     @State private var canDelete = false
     @State private var confirmsDelete = false
+    @State private var showsOriginal = false
 
     init(session: AccountSession, emailID: String) {
         self.session = session
@@ -42,6 +43,9 @@ struct ConversationView: View {
             }
             .confirmationDialog("Delete this conversation?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { run(.delete) }
+            }
+            .navigationDestination(isPresented: $showsOriginal) {
+                OriginalMessageView(session: session, emailID: model.opened?.id ?? emailID)
             }
             .sheet(isPresented: $isSnoozing) {
                 SnoozeSheet { date in
@@ -181,6 +185,12 @@ struct ConversationView: View {
                 } label: {
                     Label("Move to Spam", systemImage: "xmark.bin")
                 }
+                Button {
+                    showsOriginal = true
+                } label: {
+                    Label("View Original", systemImage: "doc.plaintext")
+                }
+                .accessibilityIdentifier("reader-view-original")
                 if session.features.extras {
                     Divider()
                     Button {

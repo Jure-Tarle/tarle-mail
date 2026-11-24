@@ -168,6 +168,20 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(element(app, "remote-content-banner").exists, "the remote image is blocked until the user allows it")
     }
 
+    func testViewOriginalShowsTheRawSourceFromTheConversationMenu() {
+        let app = launch(signedIn: true)
+        openAllInboxes(app)
+        element(app, "message-e1").tap()
+        XCTAssertTrue(element(app, "reader-subject").waitForExistence(timeout: 20))
+        element(app, "reader-more").tap()
+        let original = element(app, "reader-view-original")
+        XCTAssertTrue(original.waitForExistence(timeout: 5), "the menu has no View Original")
+        original.tap()
+        XCTAssertTrue(element(app, "original-text").waitForExistence(timeout: 20), "the source is not shown")
+        let header = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Subject: Welcome to Tarle Mail'")).firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: 10), "the source has no Subject header line")
+    }
+
     // MARK: Gestures and their alternatives
 
     func testContextMenuArchiveIsTheVisibleAlternativeToTheSwipe() {

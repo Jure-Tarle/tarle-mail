@@ -9,6 +9,8 @@ struct MessageRowView: View {
     let email: EmailSummary
     let showsRecipient: Bool
     let previewLines: Int
+    /// The messages of the conversation this row stands for; more than 1 shows the count.
+    var threadCount = 1
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -21,6 +23,7 @@ struct MessageRowView: View {
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     indicators
+                    conversationCount
                     Text(verbatim: RelativeDate.text(for: email.receivedAt))
                         .font(TMTypography.timestamp)
                         .foregroundStyle(TMColor.secondaryLabel)
@@ -48,6 +51,20 @@ struct MessageRowView: View {
             .frame(width: 8, height: 8)
             .padding(.top, 12)
             .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var conversationCount: some View {
+        if threadCount > 1 {
+            Text(verbatim: String(threadCount))
+                .font(.caption2.monospacedDigit().weight(.medium))
+                .foregroundStyle(TMColor.secondaryLabel)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 1)
+                .background(TMColor.secondaryBackground, in: Capsule())
+                .accessibilityHidden(true)
+                .accessibilityIdentifier("message.\(email.id).count")
+        }
     }
 
     private var indicators: some View {
@@ -85,6 +102,7 @@ struct MessageRowView: View {
         parts.append(counterpartTitle)
         parts.append(subject)
         if email.hasAttachment { parts.append(String(localized: "Has attachment")) }
+        if threadCount > 1 { parts.append(String(localized: "\(threadCount) messages in the conversation")) }
         parts.append(RelativeDate.text(for: email.receivedAt))
         return parts.joined(separator: ", ")
     }

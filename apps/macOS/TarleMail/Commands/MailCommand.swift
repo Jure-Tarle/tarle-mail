@@ -16,12 +16,21 @@ enum MailCommand: Hashable {
     case openSettings
     /// Shows or hides the notes of the open conversation (plans/01 M6.4).
     case toggleNotes
+    /// The active message in a window of its own (plans/01 M1).
+    case openInWindow
+    /// The raw source of the active message, in a sheet.
+    case viewOriginal
+    /// The files of the active message into a folder the user picks.
+    case saveAttachments
 }
 
 /// What a command needs from the scene: opening windows is an environment action of the views.
 struct CommandContext {
     var openCompose: (ComposeRequest) -> Void
     var openSettings: () -> Void
+    var openMessage: (MessageWindowRequest) -> Void = { _ in }
+    /// Asks the user for a folder; nil when they cancel.
+    var chooseFolder: @MainActor () -> URL? = { nil }
 }
 
 extension MailWindowModel {
@@ -35,6 +44,8 @@ extension MailWindowModel {
         case .nextMessage, .previousMessage: list?.rows.isEmpty == false && !isSearching && showsMail
         case .search, .openSettings: true
         case .toggleNotes: session?.features.extras == true && openEmailID != nil
+        case .openInWindow, .viewOriginal: activeEmailID != nil && showsMail
+        case .saveAttachments: !activeAttachments.isEmpty
         case .go, .fetchAll: session != nil
         }
     }
@@ -71,6 +82,13 @@ extension MailWindowModel {
             context.openSettings()
         case .toggleNotes:
             isNotesShown.toggle()
+        case .openInWindow:
+            messageWindowRequest.map(context.openMessage)
+        case .viewOriginal:
+            showOriginal()
+        case .saveAttachments:
+            guard let directory = context.chooseFolder() else { return }
+            Task { await saveAttachments(to: directory) }
         }
     }
 

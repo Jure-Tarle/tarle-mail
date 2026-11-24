@@ -23,6 +23,14 @@ struct TarleMailApp: App {
         }
         .defaultSize(width: 680, height: 560)
 
+        WindowGroup("Message", for: MessageWindowRequest.self) { $request in
+            if let request {
+                MessageWindow(request: request)
+                    .environment(model)
+            }
+        }
+        .defaultSize(width: 760, height: 640)
+
         Settings {
             SettingsView()
                 .environment(model)

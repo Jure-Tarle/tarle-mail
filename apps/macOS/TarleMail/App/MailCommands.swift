@@ -1,8 +1,7 @@
 import SwiftUI
 import TMFeatures
 
-/// The menu bar of plans/01 section 2. What the app cannot do yet is in the menu and disabled, so the shortcuts are
-/// reserved and the menu does not change shape when the functions arrive.
+/// The menu bar of plans/01 section 2.
 struct MailCommands: Commands {
     let app: AppModel
     @FocusedValue(MailWindowModel.self) private var window
@@ -10,9 +9,13 @@ struct MailCommands: Commands {
     @FocusedValue(ComposerEditorState.self) private var editor
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    @AppStorage(ListPreference.showsConversationsKey) private var showsConversations = false
+    @AppStorage(LocalPreference.previewLinesKey) private var previewLines = 2
 
     private var context: CommandContext {
-        CommandContext(openCompose: { openWindow(value: $0) }, openSettings: { openSettings() })
+        CommandContext(
+            openCompose: { openWindow(value: $0) }, openSettings: { openSettings() },
+            openMessage: { openWindow(value: $0) }, chooseFolder: { AttachmentFolderPicker.choose() })
     }
 
     private func run(_ command: MailCommand) {
@@ -49,8 +52,8 @@ struct MailCommands: Commands {
                 .keyboardShortcut("n", modifiers: [.command, .option])
             Divider()
             Button("Add Account…") { app.isAddingAccount = true }
-            Button("Save Attachments…") {}
-                .disabled(true)
+            Button("Save Attachments…") { run(.saveAttachments) }
+                .disabled(!enabled(.saveAttachments))
         }
 
         CommandGroup(after: .textEditing) {
@@ -64,14 +67,13 @@ struct MailCommands: Commands {
         }
 
         CommandGroup(after: .sidebar) {
-            Toggle("Show Conversations", isOn: .constant(false))
-                .disabled(true)
-            Menu("Preview Lines") {
-                ForEach(0...3, id: \.self) { count in
-                    Button(String(count)) {}
+            Toggle("Show Conversations", isOn: $showsConversations)
+            Picker("Preview Lines", selection: $previewLines) {
+                ForEach(ListPreference.previewLineChoices, id: \.self) { count in
+                    Text(String(count)).tag(count)
                 }
             }
-            .disabled(true)
+            .pickerStyle(.menu)
             Button(notesTitle) { run(.toggleNotes) }
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(!enabled(.toggleNotes))
@@ -145,9 +147,12 @@ struct MailCommands: Commands {
             }
             .disabled(window?.followUpAvailability().isEnabled != true)
             Divider()
-            Button("View Original") {}
+            Button("Open in New Window") { run(.openInWindow) }
+                .keyboardShortcut("o")
+                .disabled(!enabled(.openInWindow))
+            Button("View Original") { run(.viewOriginal) }
                 .keyboardShortcut("u", modifiers: [.command, .option])
-                .disabled(true)
+                .disabled(!enabled(.viewOriginal))
         }
 
         CommandMenu("Administration") {
