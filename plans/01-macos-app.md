@@ -2,7 +2,7 @@
 
 **Status:** Bauplan mit agententauglichen Arbeitspaketen. Kein Code in dieser Phase. Umsetzung erst nach Gate D (`plans/04-tests-und-release.md`).
 
-**Umsetzungsstand 24.11.2026:** M1–M9 sind gebaut; M0.3 liegt als Routen-Referenz ohne Screenshots vor (`docs/reference/web/README.md`); M10 und M11 sind offen. Siehe `docs/ROADMAP.md` und `docs/FEATURE_PARITY.md`. Dieser Plan bleibt die Anforderung.
+**Umsetzungsstand 25.11.2026:** M1–M9 sind gebaut; M0.3 liegt als Routen-Referenz mit 102 Screenshots (hell und dunkel) vor (`docs/reference/web/README.md`); M10 ist optional und offen, M11 ist bis auf Signatur, Gerätetests und den macOS-UI-Testlauf erledigt. Siehe `docs/ROADMAP.md` und `docs/FEATURE_PARITY.md`. Dieser Plan bleibt die Anforderung.
 
 **Bezug:** Gemeinsame Architektur und S-Pakete in `plans/03-gemeinsame-architektur.md`, Server-Erweiterungen (B-Pakete) in `plans/05-server-erweiterungen.md`.
 
