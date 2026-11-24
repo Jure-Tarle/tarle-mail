@@ -8,7 +8,7 @@
 | P1 | Baupläne | `plans/01`, `02`, `03`, `05` | erledigt (22.11.2026) |
 | G | Gate D | `plans/04` | erteilt am 22.11.2026 |
 | 1 | Grundlagen | S0–S9, S12a, B0, B1, B3, B4, B11 | erledigt: Package `TarleMailKit`, Server-Routen im Web-Repo |
-| 2 | macOS-Kern | M0–M4 | erledigt (M0.3 als Routen-Referenz, Screenshots offen) |
+| 2 | macOS-Kern | M0–M4 | erledigt (M0.3: Routen-Referenz und 102 Screenshots hell und dunkel in `docs/reference/web/`) |
 | 3 | Ausbau parallel | M5–M9, I0–I9, B2, B5–B10, S10–S12 | erledigt bis auf Push (B10, S10-Betrieb) und die Punkte in Arbeit, siehe unten |
 | 4 | Abnahme | M11, I11 | begonnen: Barrierefreiheit, Lokalisierung und Sicherheitsprüfung durchlaufen; Geräte- und Energiemessung, Signierung und Installation offen |
 | später | Optional | M10, I10, Kalender, Booking | nicht begonnen |

@@ -1,12 +1,81 @@
 # Web app reference (plans/01 M0.3)
 
-What the web app of Tarle Mail offers, route by route, and where the native apps mirror it. Built on 24.11.2026 from the route files and navigation components of the web repo (`src/app`, `src/components`, branch `native-api`, commit `4a32165`), not from running the app.
+What the web app of Tarle Mail offers, route by route, and where the native apps mirror it. Built on 24.11.2026 from the route files and navigation components of the web repo (`src/app`, `src/components`, branch `native-api`, commit `4a32165`).
 
-## What this is, and what is missing
+## What this is
 
-M0.3 asks for a screenshot inventory with a light and a dark screenshot of every page. **There are no screenshots here.** Starting the web app and taking about 60 screenshots needs a running instance with seeded data (`scripts/contract-server.sh`) and a browser; that was not part of this pass. Until the screenshots exist, M0.3 is only half met. This file is the checklist for them: every route below needs one light and one dark screenshot in `docs/reference/web/<area>/`.
+M0.3 asks for a screenshot inventory with a light and a dark screenshot of every page. The route text below was built on 24.11.2026 from the route files and navigation components of the web repo (`src/app`, `src/components`, branch `native-api`, commit `4a32165`). The screenshots were taken on 25.11.2026 from the running web app (version 0.5.5, web repo branch `native-api`, commit `42923e6`) with the native test fixtures, see "Screenshots".
 
 Native comparison for the macOS and iOS apps is in `docs/FEATURE_PARITY.md`.
+
+## Screenshots
+
+102 PNG files, 1440 x 900 at 1x, about 10 MB in total: one light and one dark file per route, in `mail/`, `contacts/`, `settings/`, `drive/` and `admin/`. File names are `<name>-light.png` and `<name>-dark.png`.
+
+How they were made: the local contract server (`scripts/contract-server.sh`, disposable D1 and R2 state) with the native test fixtures of the web repo (`docs/native-test-fixtures.md`: made-up `.test` accounts, not real data), signed in through the login page as `user@native.test` (mail, contacts, settings), `drive@native.test` (Drive) and the demo admin (administration), captured with Playwright 1.64 on Google Chrome (headless, English, Europe/Berlin), dark mode through the emulated colour scheme `dark`. The dev script of the web repo fixes port 3000, so `CONTRACT_PORT` alone does not move the server: the dev server was started by hand on port 3100 against the same disposable state, and `contract-server.sh seed` was run with `CONTRACT_PORT=3100`.
+
+What they show, and what they do not:
+
+- Data is the fixture data (500 messages, 4 shared mailboxes, Drive fixtures); names, dates and counts are test values. The remote-content banner, the sender check notice and the mailing-list banner of a message were not captured separately.
+- The settings pages show the first screen only (1440 x 900, no scroll); long pages such as `/settings/inbox` continue below the fold.
+- Dialogs and flows beyond the Drive share dialog and the command palette (snooze dialog, schedule send, folder creation, the Drive upload, the admin forms) are not captured.
+- The admin overview shows "Application update" checks as missing because the dev server has no Cloudflare Worker configuration.
+- `/settings/api-keys`, `/settings/auto-reply`, the calendar, booking pages and the sign-in pages are not part of M0.3 and not captured.
+
+| Route | Screenshot |
+| --- | --- |
+| `/inbox` | [light](mail/inbox-light.png), [dark](mail/inbox-dark.png) |
+| `/inbox/[messageId]` (conversation of 4 messages) | [light](mail/conversation-light.png), [dark](mail/conversation-dark.png) |
+| `/inbox/[messageId]` (message with attachments) | [light](mail/message-attachments-light.png), [dark](mail/message-attachments-dark.png) |
+| `/starred` | [light](mail/starred-light.png), [dark](mail/starred-dark.png) |
+| `/snoozed` | [light](mail/snoozed-light.png), [dark](mail/snoozed-dark.png) |
+| `/scheduled` | [light](mail/scheduled-light.png), [dark](mail/scheduled-dark.png) |
+| `/drafts` | [light](mail/drafts-light.png), [dark](mail/drafts-dark.png) |
+| `/sent` | [light](mail/sent-light.png), [dark](mail/sent-dark.png) |
+| `/archived` | [light](mail/archived-light.png), [dark](mail/archived-dark.png) |
+| `/spam` | [light](mail/spam-light.png), [dark](mail/spam-dark.png) |
+| `/trash` | [light](mail/trash-light.png), [dark](mail/trash-dark.png) |
+| `/folders/[folderId]` (custom folder) | [light](mail/folder-light.png), [dark](mail/folder-dark.png) |
+| `/compose` | [light](mail/compose-light.png), [dark](mail/compose-dark.png) |
+| Search (header field, `/` then a query) | [light](mail/search-light.png), [dark](mail/search-dark.png) |
+| Command palette (Ctrl+K) | [light](mail/command-palette-light.png), [dark](mail/command-palette-dark.png) |
+| `/contacts` | [light](contacts/contacts-light.png), [dark](contacts/contacts-dark.png) |
+| `/settings/account` | [light](settings/account-light.png), [dark](settings/account-dark.png) |
+| `/settings/inbox` | [light](settings/inbox-light.png), [dark](settings/inbox-dark.png) |
+| `/settings/security` | [light](settings/security-light.png), [dark](settings/security-dark.png) |
+| `/settings/app-passwords` | [light](settings/app-passwords-light.png), [dark](settings/app-passwords-dark.png) |
+| `/settings/rules` | [light](settings/rules-light.png), [dark](settings/rules-dark.png) |
+| `/settings/mailboxes` | [light](settings/mailboxes-light.png), [dark](settings/mailboxes-dark.png) |
+| `/settings/import` | [light](settings/import-light.png), [dark](settings/import-dark.png) |
+| `/settings/export` | [light](settings/export-light.png), [dark](settings/export-dark.png) |
+| `/settings/mailboxes/[id]` (shared mailbox) | [light](settings/mailboxes-detail-light.png), [dark](settings/mailboxes-detail-dark.png) |
+| `/drive` (My Drive) | [light](drive/drive-root-light.png), [dark](drive/drive-root-dark.png) |
+| `/drive?view=attachments` | [light](drive/drive-attachments-light.png), [dark](drive/drive-attachments-dark.png) |
+| `/drive?view=shared` | [light](drive/drive-shared-light.png), [dark](drive/drive-shared-dark.png) |
+| `/drive?view=trash` | [light](drive/drive-trash-light.png), [dark](drive/drive-trash-dark.png) |
+| `/drive?folder=<id>` (folder) | [light](drive/drive-folder-light.png), [dark](drive/drive-folder-dark.png) |
+| `/drive?folder=<id>` (nested) | [light](drive/drive-subfolder-light.png), [dark](drive/drive-subfolder-dark.png) |
+| Drive share dialog (row menu, Share) | [light](drive/drive-share-dialog-light.png), [dark](drive/drive-share-dialog-dark.png) |
+| `/d/[token]` (public link, no sign-in) | [light](drive/public-link-light.png), [dark](drive/public-link-dark.png) |
+| `/admin` | [light](admin/admin-light.png), [dark](admin/admin-dark.png) |
+| `/general` | [light](admin/general-light.png), [dark](admin/general-dark.png) |
+| `/branding` | [light](admin/branding-light.png), [dark](admin/branding-dark.png) |
+| `/domains` | [light](admin/domains-light.png), [dark](admin/domains-dark.png) |
+| `/mailboxes` | [light](admin/mailboxes-light.png), [dark](admin/mailboxes-dark.png) |
+| `/mailboxes/[id]` | [light](admin/mailboxes-detail-light.png), [dark](admin/mailboxes-detail-dark.png) |
+| `/accounts` | [light](admin/accounts-light.png), [dark](admin/accounts-dark.png) |
+| `/accounts/[id]` | [light](admin/accounts-detail-light.png), [dark](admin/accounts-detail-dark.png) |
+| `/accounts/[id]/password` | [light](admin/accounts-password-light.png), [dark](admin/accounts-password-dark.png) |
+| `/accounts/[id]/permissions` | [light](admin/accounts-permissions-light.png), [dark](admin/accounts-permissions-dark.png) |
+| `/routing` | [light](admin/routing-light.png), [dark](admin/routing-dark.png) |
+| `/spam-filter` | [light](admin/spam-filter-light.png), [dark](admin/spam-filter-dark.png) |
+| `/usage` | [light](admin/usage-light.png), [dark](admin/usage-dark.png) |
+| `/ai-usage` | [light](admin/ai-usage-light.png), [dark](admin/ai-usage-dark.png) |
+| `/activity` | [light](admin/activity-light.png), [dark](admin/activity-dark.png) |
+| `/api-keys` | [light](admin/api-keys-light.png), [dark](admin/api-keys-dark.png) |
+| `/backups` | [light](admin/backups-light.png), [dark](admin/backups-dark.png) |
+| `/webhooks` | [light](admin/webhooks-light.png), [dark](admin/webhooks-dark.png) |
+| `/audit-logs` | Redirects to `/activity` (`src/app/(admin)/audit-logs/page.tsx`), so the screenshot of `/activity` stands for it: [light](admin/activity-light.png), [dark](admin/activity-dark.png) |
 
 ## Navigation
 
