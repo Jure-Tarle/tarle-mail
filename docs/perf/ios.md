@@ -1,0 +1,57 @@
+# Performance and energy iOS (plans/02 I11.4)
+
+Method and budgets for the iPhone and iPad app. **Nothing has been measured yet.** The macOS app has measured values in `docs/perf/macos.md`; for iOS there are no numbers, no performance tests and no signposts in the app (`Performance.swift` exists only under `apps/macOS`). This file says what can be measured without a device, what needs one, and what the budgets are. Date: 24.11.2026, branch `agent/2026-11-22-native-apps`.
+
+## Budgets
+
+`plans/02` gives iOS no numeric speed or memory budget. It gives behavioural limits for background work and data, listed first. The macOS budgets of `plans/01` M7.4 are listed after them as proposed targets; the owner has to confirm them for the iPhone before they count as budgets.
+
+### Limits fixed by the plan and the code
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| Live updates (EventSource) in the background | none: the connection stops when no scene is in the foreground | plans/02 I7.2, `App/AppActivity.swift` (`SyncEngine.stop()`) |
+| Background refresh | `BGAppRefreshTask`, earliest 15 minutes after the last run, the system decides when; one delta sync and one outbox pass per account per run | plans/02 I7.4, `App/AppActivity.swift:38`, `:122` |
+| Silent push (`content-available`) | one run of the same work, capped at 20 seconds | `App/AppActivity.swift:148` |
+| Offline cache default | 30 days and 2 000 mails per folder (choices 7 to 365 days, 500 to 5 000 mails) | plans/02 I7.1, `Offline/StoragePreferences.swift:39-40` |
+| Attachment prefetch | Never, Wi-Fi only, or Wi-Fi and mobile data; default is a setting, not a measurement | `Offline/AttachmentPrefetcher.swift` |
+| Large upload on mobile data | a notice above 50 MiB | `Drive/DriveTransfers.swift:23` |
+| Upload part size | 64 MiB | plans/02 I8.3 |
+| Share Extension | stays under the extension memory limit: copies files to disk and does not load them into memory | plans/02 I5, `apps/iOS/ShareExtension/ShareViewController.swift` |
+
+### Proposed targets (from plans/01 M7.4, to confirm)
+
+| Budget | Target | Note |
+| --- | --- | --- |
+| Cold start to the list with a cache | < 1 s | Measure on the oldest supported iPhone, Release build, with a cache of 2 000 mails per folder (the iOS default), not 5 000. |
+| Switch between messages whose body is cached | < 100 ms | Conversation open, not a push. |
+| Memory | < 400 MB footprint | The macOS figure assumes 50 000 mails, which the iOS defaults never reach. A smaller iPhone target (the system kills a foreground app far below 400 MB on small devices) needs a decision. |
+| Background work | no figure | I11.4 asks for the effort to be measured and written down, not for a limit. Set one after the first measurement. |
+
+## What can be measured without a device
+
+On the iOS simulator (Xcode 27, `iPhone 17e`), with the fake server of the UI tests (`-uiTesting`, no network):
+
+1. **Model path timings in hosted tests**, as `apps/macOS/TarleMailTests/PerformanceTests.swift` does: a real SQLite database in a temporary container filled through `AccountStore`, a signed-in account in the in-memory credential store, then time the open of the account to the first page of the list and the open of a message to the loaded state, and take the median of several runs. This does not exist for iOS yet. It measures the shared code (`TMStore`, `TMFeatures`), not the iOS views, and it gives a relative number between builds, not a figure for a real iPhone.
+2. **Signposts and Time Profiler.** Add an `OSSignposter` (subsystem `com.tarle.mail`, category `performance`, as in the macOS file) around account restore and message open, then profile in the simulator with the **Points of Interest** (or **os_signpost**) and **Time Profiler** templates.
+3. **Allocations and Leaks** templates in the simulator: memory growth while paging a long list, opening and closing 100 conversations, and the web view of the reader (WebKit content processes are separate and not in the app's footprint).
+4. **Network** (HTTP traffic instrument or the `Network` template): count requests and bytes of one foreground sync, one background-refresh run (trigger it by hand, see below), a push-less idle period and an attachment prefetch. The simulator shares the Mac's network, so these counts say how much the app asks, not what the cellular modem costs.
+5. **Disk**: size of the account directory after a sync with the default limits (`Offline/StorageManager.swift` reports used space; read the same figure).
+6. **Hang and animation checks** with the **Animation Hitches** template on the simulator for list scrolling, only as a first look; the simulator's GPU does not predict a device.
+
+How to trigger a background refresh without waiting: pause the app in the debugger and run `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"<bundle id>.refresh"`; works in the simulator and on a device.
+
+## What needs a device (open)
+
+| Measurement | Template or tool | Status |
+| --- | --- | --- |
+| Energy of a day of background use, and of one background-refresh run | **Energy Log** and **Activity Monitor** (device only), a day of normal use with a real account | **open**, no value |
+| Mobile data use per day (foreground, background, push) | **Network** template plus the system's Settings › Mobile Data per app, over several days | **open**, no value |
+| Cold start | **App Launch** template, Release build, device off the charger and restarted | **open**, no value |
+| Message switch and list scrolling | **Animation Hitches** and **Time Profiler** on the oldest supported iPhone | **open**, no value |
+| Memory footprint | **Allocations**, or Xcode's memory gauge, on the smallest supported iPhone | **open**, no value |
+| Whether the system runs `BGAppRefreshTask` at all and how often | Console logs over days, or MetricKit (`MXMetricManager`, not wired in) | **open**, no value |
+| Push to display latency, decryption in the Notification Service Extension | needs APNs (owner's team and key) | **blocked**, no value |
+| Upload of 1 GiB continuing in the background | needs the background `URLSession`, which is in progress (24.11.2026), and a device | **open**, no value |
+
+Record each value here with the device, iOS version, build configuration and date, the way `docs/perf/macos.md` does, when it exists.

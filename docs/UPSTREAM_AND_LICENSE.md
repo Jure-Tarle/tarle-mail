@@ -22,6 +22,6 @@ Der Rust-Core enthält JMAP, Synchronisation und Swift-Bindings. Beim aktuellen 
 
 ## Umfang dieses Repositories
 
-Dieses Repository enthält nur eigene **Planungsdokumente** und leere Strukturordner. Es enthält keine übernommene Mailflare-Implementierung, kein Rust-Core, keine Swift-App und derzeit keine installierbare Anwendung.
+Dieses Repository enthält eigene **Pläne** und eigenen **Swift-Code** (zwei Apps und das Package `shared/TarleMailKit`). Es enthält keine übernommene Mailflare-Implementierung und keinen Rust-Core; eine Suche am 24.11.2026 in `apps`, `shared/TarleMailKit/Sources`, `project.yml` und `Config` fand nur die Kennung `mailflare-push-v1` (HKDF-Info des Push-Protokolls, das der Tarle-Mail-Server vorgibt, `TMPush/PreviewDecryptor.swift`). Installierbar sind die Apps nur aus Xcode mit einem eigenen Team; es gibt kein Release.
 
 Bei späterer Verteilung einer vom AGPL-Upstream abgeleiteten Anwendung die Pflichten für Quellcode, Kennzeichnung und Lizenztexte gesondert prüfen.

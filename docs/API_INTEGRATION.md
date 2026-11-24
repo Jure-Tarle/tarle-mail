@@ -1,6 +1,6 @@
 # Geplante Schnittstellenintegration
 
-Dieses Dokument ist ein **API-Inventar für die Planungsphase**. Es enthält keine implementierte Client-Bibliothek. Quellen: Tarle Mail `docs/api.md`, `docs/access.md`, `src/lib/jmap/` und die jeweils benannten Serverrouten.
+Dieses Dokument ist ein **API-Inventar** aus der Planungsphase. Die Clients sind seit 22.11.2026 im Package `shared/TarleMailKit` gebaut (`TMJMAP`, `TMAuth`, `TMServerAPI`); die nativen `/api/v1`-Routen des Servers stehen in `docs/api.md` des Web-Repos. Quellen: Tarle Mail `docs/api.md`, `docs/access.md`, `src/lib/jmap/` und die jeweils benannten Serverrouten.
 
 ## Mail über JMAP
 

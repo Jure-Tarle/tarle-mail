@@ -2,6 +2,8 @@
 
 **Status:** Bauplan mit agententauglichen Arbeitspaketen. Kein Code in dieser Phase. Umsetzung erst nach Gate D (`plans/04-tests-und-release.md`).
 
+**Umsetzungsstand 24.11.2026:** I1–I9 sind gebaut (I7 ohne Push); I0.3 liegt als Strukturübersicht mit HIG-Prüfung vor (`docs/reference/ios/README.md`); I11 ist begonnen (`docs/qa/ios/`, `docs/perf/ios.md` ohne Messwerte); I10 ist nicht begonnen. Siehe `docs/ROADMAP.md`. Dieser Plan bleibt die Anforderung.
+
 **Bezug:** Gemeinsame Architektur und S-Pakete in `plans/03-gemeinsame-architektur.md`, Server-Erweiterungen in `plans/05-server-erweiterungen.md`, Funktionsmodell aus `plans/01-macos-app.md`.
 
 ## 1. Zielbild und Ableitungsregel

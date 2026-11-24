@@ -1,8 +1,8 @@
 # Tarle Mail App
 
-**Status: Planungsrepository. Es enthält bewusst keinen Swift-Code, keine App-Targets und kein ausführbares Xcode-Projekt.**
+**Status (24.11.2026): Umsetzung läuft. Seit der Freigabe am 22.11.2026 (Gate D) entstehen beide Apps und das gemeinsame Swift-Package auf dem Branch `agent/2026-11-22-native-apps`.**
 
-Dieses private Repository dokumentiert den geplanten Aufbau von zwei **echten nativen Apple-Apps** für Tarle Mail: einer macOS-App und einer davon funktional abgeleiteten iOS-App. Erst wenn die Pläne freigegeben sind, beginnt eine gesonderte Implementierungsphase.
+Dieses private Repository enthält die Baupläne und den Code von zwei **echten nativen Apple-Apps** für Tarle Mail: einer macOS-App und einer davon funktional abgeleiteten iOS-App. Das Xcode-Projekt wird nicht eingecheckt, sondern mit XcodeGen aus `project.yml` erzeugt (`scripts/generate-project.sh`).
 
 ## Verbindliche Reihenfolge der Referenzen
 
@@ -38,7 +38,28 @@ Umsetzungsreihenfolge:
 - [Meilensteine](docs/ROADMAP.md)
 - [Quellen und Lizenzgrenzen](docs/UPSTREAM_AND_LICENSE.md)
 - [Konkrete Server-Schnittstellen](docs/API_INTEGRATION.md)
+- [Referenz der Web-App](docs/reference/web/README.md) und [iOS-Gestaltungsprüfung](docs/reference/ios/README.md)
+- [Sicherheitsprüfung 24.11.2026](docs/qa/security-review-2026-11-24.md)
 - [Agentenanweisungen](AGENTS.md)
+
+## Stand der Umsetzung (24.11.2026)
+
+Gebaut und im Simulator beziehungsweise in den gehosteten Mac-Tests geprüft, jeweils auf dem Branch `agent/2026-11-22-native-apps` (nichts davon liegt auf `main`):
+
+- **Gemeinsam (`shared/TarleMailKit`, S0–S12):** Modelle, Netzwerk, JMAP, Anmeldung, lokaler Speicher, Sync und Outbox, sicherer Mail-Renderer, Server-Clients, Feature-Modelle, Push-Bausteine, Design.
+- **macOS (`apps/macOS`):** M1–M9 (Shell, Anmeldung, Lesen, Organisieren, Verfassen, Tarle-Extras und Einstellungen, Offline mit lokalen Mitteilungen, Drive, Verwaltung). Leistungsmessung in `docs/perf/macos.md`.
+- **iOS und iPadOS (`apps/iOS`):** I1–I9 (Shell, Anmeldung mit Face-ID-Sperre, Lesen, Organisieren und Suche, Verfassen mit Share Extension, Extras und Einstellungen, Offline und Hintergrund, Drive, Verwaltung). Barrierefreiheits- und Lokalisierungsprüfung in `docs/qa/ios/`.
+- **Server (Web-Repo, eigener Branch):** schlüsselauthentifizierte `/api/v1`-Routen B0–B9 und B11–B14 mit Testdaten; die Routen stehen in `docs/api.md` des Web-Repos.
+- **Sicherheitsprüfung** des Gesamtdiffs vom 24.11.2026: drei Befunde, alle behoben, siehe `docs/qa/security-review-2026-11-24.md`.
+
+Die Matrix je Funktion steht in [docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md). Einige Funktionen sind noch in Arbeit (Konversationsmodus, Thread-Leser, „Original anzeigen“, Konflikte bei Entwürfen, Drive-Link beim Senden, Hintergrund-Uploads und „Teilen nach Drive“ auf iOS, Deep Links für Verfassen und Drive, iPad-Tastaturkürzel).
+
+**Blockiert durch den Projektinhaber** (das kann kein Agent erledigen):
+
+- Apple-Developer-Team, App Group `group.com.tarle.mail` und gemeinsame Keychain-Gruppe. Ohne sie läuft die Share Extension nicht.
+- APNs-Schlüssel und die Push-Prüfung im Web-Repo (B10). Ohne beides bleiben Push und Notification Service Extension aus; die Apps nutzen lokale Mitteilungen.
+- Signierung, Provisioning und Installation auf eigenen Geräten, Archiv auf einem zweiten Mac (plans/04 Q5).
+- Der macOS-UI-Testlauf (braucht den Developer-Modus, `sudo DevToolsSecurity -enable`) und die manuellen Gerätetests (VoiceOver, Hintergrund-Sync, Energie- und Datenmessung, siehe `docs/perf/ios.md`).
 
 ## Zwei absolute Produktvorgaben
 
@@ -47,8 +68,12 @@ Umsetzungsreihenfolge:
 
 Beide Mechanismen hat der Tarle-Mail-Fork bewusst entfernt; siehe [NOTICE.md](https://github.com/Jure-Tarle/tarle-mail/blob/main/NOTICE.md).
 
-## Geplante Ordner
+## Ordner
 
-`apps/macOS/`, `apps/iOS/`, `shared/` und `plans/` sind lediglich Platzhalter beziehungsweise Dokumentation. Es gibt keine implementierte App, keine ausführbaren Tests und keine bestätigten Builds.
+- `apps/macOS/` und `apps/iOS/`: die beiden Apps mit ihren Tests und je einem README (Stand, Bauen, Testen).
+- `shared/TarleMailKit/`: das gemeinsame Swift-Package mit seinen Tests (`swift test --package-path shared/TarleMailKit`).
+- `scripts/`: `generate-project.sh`, `contract-server.sh` (Vertragstests gegen das Web-Repo), `check-localization.sh`, `test-all.sh`.
+- `plans/`: Baupläne und Anforderungen.
+- `docs/`: Hintergrunddokumentation, `docs/qa/` (Prüfprotokolle), `docs/perf/` (Messungen), `docs/reference/` (Referenzen zur Web-App und zur iOS-Gestaltung).
 
-**Stand der geprüften Quellen, 21.11.2026:** Tarle Mail Web `23a2df6100047846dd4869b7db96c5ae6100d324`, Mailflare macOS `7f9ef24012cd4af4c4bff99c08d959e85e6b227e`. Vor der späteren Implementierung erneut prüfen.
+**Stand der geprüften Quellen, 21.11.2026:** Tarle Mail Web `23a2df6100047846dd4869b7db96c5ae6100d324`, Mailflare macOS `7f9ef24012cd4af4c4bff99c08d959e85e6b227e`. Vor dem nächsten Abgleich mit dem Web-Repo erneut prüfen.
