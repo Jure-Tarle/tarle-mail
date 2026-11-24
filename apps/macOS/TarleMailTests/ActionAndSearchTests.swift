@@ -91,7 +91,7 @@ struct ActionAndSearchTests {
         let archived = await eventually { !list.rows.contains { $0.id == "m1" } && undo.canUndo }
         #expect(archived)
         undo.endUndoGrouping()
-        #expect(list.selectedIDs == ["m2"])
+        #expect(await eventually { list.selectedIDs == ["m2"] })
         #expect(try await session.services.store.email(id: "m1")?.mailboxIds == ["mb1~archive"])
         #expect(undo.undoActionName == ActionPresentation.undoName(for: .archive))
 

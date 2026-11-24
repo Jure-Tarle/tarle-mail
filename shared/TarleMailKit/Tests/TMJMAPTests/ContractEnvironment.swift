@@ -63,14 +63,21 @@ actor ContractSignIn {
     }
 
     // A task, not a plain value: actor methods are reentrant, so concurrent tests would otherwise each sign in.
-    private var key: Task<String, any Error>?
+    private var keyTask: Task<String, any Error>?
 
     func client(environment: ContractEnvironment) async throws -> JMAPClient {
+        JMAPClient(
+            serverURL: try environment.serverURL(), credential: Credential(bearerKey: try await key(environment: environment)),
+            http: URLSessionHTTPClient())
+    }
+
+    /// The device key of the fixture user (scope `mail:extras`).
+    func key(environment: ContractEnvironment) async throws -> String {
         let server = try environment.serverURL()
         let http = URLSessionHTTPClient()
         let signIn: Task<String, any Error>
-        if let key {
-            signIn = key
+        if let keyTask {
+            signIn = keyTask
         } else {
             let request = try HTTPRequest.json(
                 .post, url: server.appending(path: "api/auth/device"),
@@ -83,8 +90,8 @@ actor ContractSignIn {
                     return try await http.send(request, as: Answer.self).key
                 }
             }
-            key = signIn
+            keyTask = signIn
         }
-        return JMAPClient(serverURL: server, credential: Credential(bearerKey: try await signIn.value), http: http)
+        return try await signIn.value
     }
 }
