@@ -12,7 +12,6 @@ struct MessageListView: View {
     @Environment(AppRouter.self) private var router
     @Environment(ToastCenter.self) private var toasts
     @Environment(ComposeCoordinator.self) private var composer
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: MessageListModel
     @State private var folderName: String?
@@ -41,7 +40,7 @@ struct MessageListView: View {
             .toolbar { toolbar }
             // The edit bar takes the place of the tab bar, as in Mail.
             .toolbarVisibility(isEditing ? .hidden : .automatic, for: .tabBar)
-            .floatingComposeButton(session: session, isShown: sizeClass == .compact && !isEditing)
+            .floatingComposeButton(session: session, isShown: style == .push && !isEditing)
             .sheet(isPresented: $isMoving) {
                 MoveToFolderSheet(session: session, model: model) { target in
                     run(.move(to: target))
@@ -276,7 +275,7 @@ struct MessageListView: View {
                 .disabled(!can(.setRead(reads)))
                 .accessibilityIdentifier("bar-read")
             }
-        } else if sizeClass != .compact {
+        } else if style == .select {
             ToolbarItem(placement: .primaryAction) {
                 ComposeButton(session: session)
             }

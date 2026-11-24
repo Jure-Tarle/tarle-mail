@@ -8,7 +8,6 @@ struct MailboxListView: View {
     let model: MailboxListModel
     let style: MailRowStyle
     @Environment(AppRouter.self) private var router
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var isManagingFolders = false
 
     var body: some View {
@@ -25,7 +24,7 @@ struct MailboxListView: View {
                 list
             }
         }
-        .floatingComposeButton(session: model.session, isShown: sizeClass == .compact) {
+        .floatingComposeButton(session: model.session, isShown: style == .push) {
             if showsList { SyncStatusLine(session: model.session) }
         }
         .navigationTitle("Mailboxes")
@@ -41,11 +40,6 @@ struct MailboxListView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { isManagingFolders = true }
                     .accessibilityIdentifier("edit-folders")
-            }
-            if sizeClass != .compact {
-                ToolbarItem(placement: .primaryAction) {
-                    ComposeButton(session: model.session)
-                }
             }
         }
         .sheet(isPresented: $isManagingFolders) {
