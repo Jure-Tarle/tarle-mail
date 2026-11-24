@@ -78,15 +78,10 @@ struct ContractSyncTests {
             count = try await engine.store.emailCount(inMailbox: inboxID)
             rounds += 1
         }
-        // Known gap: `loadOlder` continues after the oldest cached message, and the first pass also caches the older
-        // siblings of its threads. Messages between the first page and the oldest sibling are then never fetched
-        // (157 of 348 inbox messages here: the oldest sibling is the last message, 191 are missing before it, and the
-        // next page adds nothing).
-        withKnownIssue("loadOlder skips the messages between the first page and the oldest thread sibling", isIntermittent: true) {
-            #expect(count == total, "\(count) of \(total) inbox messages cached after \(rounds) pages")
-        }
-        // Every cached message carries what the list needs.
+        #expect(count == total, "\(count) of \(total) inbox messages cached after \(rounds) pages")
+        // Every cached message carries what the list needs, and none is cached twice.
         let all = try await engine.store.emails(inMailbox: inboxID, limit: count)
+        #expect(Set(all.map(\.id)).count == all.count)
         #expect(all.allSatisfy { !$0.id.isEmpty && !$0.from.isEmpty })
     }
 }

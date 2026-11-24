@@ -10,10 +10,11 @@ Umgesetzt: M1 (App-Shell, Szenen, Menüs), M2 (Anmeldung mit Gerätelogin, TOTP,
 
 ```bash
 scripts/generate-project.sh
-xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-macOS -destination 'platform=macOS'
+xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-macOS -destination 'platform=macOS'            # Testplan Unit (Standard)
+xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-macOS -destination 'platform=macOS' -testPlan E2E   # UI-Tests
 ```
 
-UI-Tests liegen im Schema `TarleMail-macOS-UITests` und brauchen den Developer-Modus (`sudo DevToolsSecurity -enable`). Mit dem Startargument `-uiTesting` nutzt ein Debug-Build eine eingebaute Testumgebung ohne Server.
+Der Standardplan `Unit` führt nur die Unit-Tests aus; die UI-Tests (`TarleMailUITests`) laufen mit `-testPlan E2E` (oder `scripts/test-e2e.sh macos`, siehe `docs/contract-tests.md`) und brauchen den Developer-Modus (`sudo DevToolsSecurity -enable`). Mit dem Startargument `-uiTesting` nutzt ein Debug-Build eine eingebaute Testumgebung ohne Server.
 
 ## Drive (M8)
 

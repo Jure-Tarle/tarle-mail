@@ -39,15 +39,16 @@ mails per folder; 10 000 and 50 000 are the plan's upper cases (plans/01 M3.2 an
 | Measurement | Debug | Release |
 | --- | --- | --- |
 | First page of 100 rows, cache of 10 000 | 2.26 ms median | 1.02 ms median |
-| Older page of 100 rows (`loadOlder()`), cache of 10 000, 99 pages | 94.0 ms median, 184.8 ms max | 42.7 ms median, 86.4 ms max |
-| Older page, rows 5 000 to 10 000 | 134.2 ms median | 62.1 ms median |
+| Older page of 100 rows (`loadOlder()`), cache of 10 000, 99 pages, before (reload from the top) | 94.0 ms median, 184.8 ms max | 42.7 ms median, 86.4 ms max |
+| Older page of 100 rows (`loadOlder()`), cache of 10 000, 99 pages, after (page appended) | 2.76 ms median, 3.58 ms max | 1.69 ms median, 2.44 ms max |
+| Older page, rows 5 000 to 10 000, before / after | 134.2 / 3.12 ms median | 62.1 / 2.01 ms median |
 | Local search, 50 000 mails, nine queries, 63 samples | 3.5 ms median, 19.0 ms max | 3.2 ms median, 22.9 ms max |
 | Local search, slowest query (every mail matches), 50 hits | 10.8 ms median | 10.4 ms median |
 
-Reading: the search is far below the 100 ms of M4.3. Paging a long list costs more than a frame (16 ms) per page, because
-`loadOlder()` reloads and rebuilds all rows shown so far; at 2 000 cached mails per folder the cost is smaller (it grows with the
-rows shown) but not measured. On the iPhone the 16 ms frame is the 8 ms of a 120 Hz screen for ProMotion devices, so the gap is
-larger there. **Open:** the same paging on a device, and the 2 000-mail case.
+Reading: the search is far below the 100 ms of M4.3. Paging a long list used to cost more than a frame (16 ms) per page,
+because `loadOlder()` reloaded and rebuilt all rows shown so far. It now appends the page from the cache and costs about one store
+window (1.7 ms Release) at any depth, so the 8 ms of a 120 Hz screen on ProMotion devices is also met on the model path.
+**Open:** the same paging on a device.
 
 ## What can be measured without a device
 

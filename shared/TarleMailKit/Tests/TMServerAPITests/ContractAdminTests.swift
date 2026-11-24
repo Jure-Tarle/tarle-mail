@@ -379,11 +379,9 @@ struct ContractAdminSystemTests {
         #expect(limit?.limit == ProviderLimit(daily: 100, monthly: 2_000))
         _ = try await api.setProviderLimit(provider: .resend, ProviderLimit(daily: nil, monthly: nil))
 
-        // The server sends `billing.elapsedDays` and the curves' `day` as fractions (23.62...); the client reads them as Int.
-        await withKnownIssue("GET /api/v1/admin/system/usage: fractional elapsedDays does not decode into UsageOverview") {
-            let usage = try await api.usage()
-            #expect((1...28).contains(usage.billing.day))
-        }
+        let usage = try await api.usage()
+        #expect((1...28).contains(usage.billing.day))
+        #expect(usage.billing.elapsedDays >= 1 && usage.billing.elapsedDays <= Double(usage.billing.days))
         #expect(try await api.setBillingDay(7) == 7)
     }
 

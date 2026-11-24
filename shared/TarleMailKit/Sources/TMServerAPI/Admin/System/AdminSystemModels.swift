@@ -101,7 +101,8 @@ public struct UsageOverview: Hashable, Decodable, Sendable {
         public var start: Date
         public var end: Date
         public var days: Int
-        public var elapsedDays: Int
+        /// Fractional days since `start`, between 1 and `days`.
+        public var elapsedDays: Double
     }
 
     public struct DailyFlow: Hashable, Decodable, Sendable {
@@ -121,7 +122,8 @@ public struct UsageOverview: Hashable, Decodable, Sendable {
     }
 
     public struct CostPoint: Hashable, Decodable, Sendable {
-        public var day: Int
+        /// Days since the period start; the point for today is fractional (17.62).
+        public var day: Double
         public var cost: Double
     }
 

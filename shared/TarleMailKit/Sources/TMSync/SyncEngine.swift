@@ -35,6 +35,9 @@ public actor SyncEngine: CacheReconciler {
         static let mailbox = "Mailbox"
         static let email = "Email"
         static let thread = "Thread"
+
+        /// The last email id of the server's list that ``SyncEngine/loadOlder(mailboxId:)`` has reached in a mailbox.
+        static func olderBoundary(_ mailboxId: String) -> String { "OlderBoundary:\(mailboxId)" }
     }
 
     public nonisolated let store: AccountStore
@@ -494,31 +497,37 @@ public actor SyncEngine: CacheReconciler {
 
     // MARK: Paging and reconciling
 
-    /// Loads the next older page of `mailboxId` into the cache. Returns how many emails were new.
+    /// Loads the next older page of `mailboxId` into the cache. Returns how many emails were new; 0 means the mailbox is
+    /// complete. The page follows the server's sorted list from where the previous call ended (the last id it saw, kept
+    /// as sync state), not from the oldest cached email: a thread sibling cached with the first page is older than
+    /// emails the list has not reached yet. Pages that hold nothing new are skipped over.
     @discardableResult
     public func loadOlder(mailboxId: String) async throws -> Int {
         await lock()
         defer { unlock() }
-        let count = try await store.emailCount(inMailbox: mailboxId)
-        let oldest = count > 0 ? try await store.emails(inMailbox: mailboxId, limit: 1, offset: count - 1).first : nil
-        let ids: [String]
-        do {
-            ids = try await service.queryEmailIds([
-                EmailListQuery(
-                    mailboxId: mailboxId, anchor: oldest?.id, anchorOffset: 1, position: count, limit: configuration.pageSize
-                )
-            ]).first ?? []
-        } catch let error as JMAPError where error.isAnchorNotFound {
-            ids = try await service.queryEmailIds([
-                EmailListQuery(mailboxId: mailboxId, position: count, limit: configuration.pageSize)
-            ]).first ?? []
-        }
+        let key = Key.olderBoundary(mailboxId)
+        var boundary = try await store.syncState(for: key)
         var batch = SyncBatch()
         var emails: [String: EmailSummary] = [:]
-        try await addMissingEmails(Set(ids), to: &batch, known: &emails)
+        while emails.isEmpty {
+            let ids: [String]
+            do {
+                ids = try await service.queryEmailIds([
+                    EmailListQuery(mailboxId: mailboxId, anchor: boundary, anchorOffset: 1, limit: configuration.pageSize)
+                ]).first ?? []
+            } catch let error as JMAPError where error.isAnchorNotFound && boundary != nil {
+                // The email the last page ended at left the mailbox: walk the list again from the top.
+                boundary = nil
+                continue
+            }
+            guard let last = ids.last else { break }
+            boundary = last
+            try await addMissingEmails(Set(ids), to: &batch, known: &emails)
+        }
         let added = emails.count
         try await addThreads(Set(emails.values.map(\.threadId)), to: &batch, known: &emails)
         batch.emails = Array(emails.values)
+        if let boundary { batch.states[key] = boundary }
         try await store.apply(batch)
         return added
     }

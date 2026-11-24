@@ -58,6 +58,21 @@ struct ConversationTests {
         #expect(list.rows.map(\.id) == ["a3", "b1", "a2", "a1"])
     }
 
+    @Test func pagingAGroupedListKeepsOneRowPerThreadAcrossPages() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        // Threads of two messages; the first cache page (m5, m4, m3) ends inside thread t1, whose other message is on page two.
+        try await f.store.upsertEmails((0..<6).map { threaded("m\($0)", at: Double($0), thread: "t\($0 / 2)") })
+        let list = MessageListModel(session: f.session, selection: .mailbox(inboxId), pageSize: 3, groupsConversations: true)
+        await list.reload()
+        #expect(list.rows.map(\.id) == ["m5", "m3"])
+        let first = list.rows
+        await list.loadOlder()
+        #expect(list.rows.map(\.id) == ["m5", "m3", "m1"])
+        #expect(Array(list.rows.prefix(2)) == first)
+        await list.reload()
+        #expect(list.rows.map(\.id) == ["m5", "m3", "m1"])
+    }
+
     @Test func groupingKeepsTheSelectionOnTheRowOfItsConversation() async throws {
         let f = try await Fixture.make(profile: profileJSON())
         try await seed(f)

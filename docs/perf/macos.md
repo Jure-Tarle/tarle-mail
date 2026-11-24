@@ -11,7 +11,7 @@ Xcode 27.2, Debug build (the hosted tests run the Debug configuration).
 | Switch between messages whose body is cached | < 100 ms | 17.1 ms median reader model, 19.6 ms median with the web view (39 switches); the first switch after a warm-up took 107 ms | met |
 | Memory with 50 000 cached messages | < 400 MB | 48 MB footprint of the app process after opening the account and paging five pages down (44 MB before) | met |
 | Local search over 50 000 cached messages (M4.3) | < 100 ms | median 3.5 ms over nine queries (Release 3.2 ms); the slowest query has a median of 12.8 ms, the slowest single sample 22.9 ms (7 runs each), see "Shared model" | met |
-| 10 000 cached messages scroll without hitches (M3.2) | no frame over 16 ms (Instruments, Release) | model path only: first page 1.0 ms (Release), but every older page 42.7 ms median, 86.4 ms max (Release); frames not measured, see "Shared model" | not met on the model path, frames open |
+| 10 000 cached messages scroll without hitches (M3.2) | no frame over 16 ms (Instruments, Release) | model path only: first page 1.0 ms (Release), every older page 1.7 ms median, 2.4 ms max (Release; before the fix 42.7 ms median, 86.4 ms max); frames not measured, see "Shared model" | met on the model path, frames open |
 
 The first three budgets were met without changes. The last two were measured on 24.11.2026 with the package tests of the shared
 model (see "Shared model"); the search budget is met, the list paging cost is over a frame and was not optimised here (this change
@@ -84,9 +84,10 @@ sender, recipients, subject, preview and body.
 | Measurement | Debug | Release |
 | --- | --- | --- |
 | List: first page of 100 rows (`reload()`, 7 runs) | 2.26 ms median, 4.64 ms max | 1.02 ms median, 1.56 ms max |
-| List: older page (`loadOlder()`, 99 pages) | 94.0 ms median, 175.0 ms p95, 184.8 ms max | 42.7 ms median, 80.5 ms p95, 86.4 ms max |
-| List: older page, pages 50 to 100 (5 000 to 10 000 rows) | 134.2 ms median | 62.1 ms median |
-| List: scroll through all 10 000 rows, sum of the 99 pages | 9.3 s | 4.1 s |
+| List: older page (`loadOlder()`, 99 pages), before: reload from the top | 94.0 ms median, 175.0 ms p95, 184.8 ms max | 42.7 ms median, 80.5 ms p95, 86.4 ms max |
+| List: older page (`loadOlder()`, 99 pages), after: page appended | 2.76 ms median, 3.42 ms p95, 3.58 ms max | 1.69 ms median, 2.40 ms p95, 2.44 ms max |
+| List: older page, pages 50 to 100 (5 000 to 10 000 rows), before / after | 134.2 / 3.12 ms median | 62.1 / 2.01 ms median |
+| List: scroll through all 10 000 rows, sum of the 99 pages, before / after | 9.3 s / 0.27 s | 4.1 s / 0.17 s |
 | Store: 100-row window by keyset cursor at any depth (100 windows) | 2.21 ms median, 2.92 ms max | 1.64 ms median, 2.43 ms max |
 | Search `message` (every mail matches, 50 hits kept) | 10.8 ms median, 19.0 ms max | 10.4 ms median, 22.9 ms max |
 | Search `lorem ipsum` (every preview matches) | 12.8 ms median | 12.5 ms median |
@@ -101,12 +102,12 @@ What the numbers say:
 
 - **Search is far below 100 ms** in both builds, also for the worst case in which every mail matches and the newest 50 are
   sorted out of 50 000.
-- **The first page is cheap, a later page is not.** The store reads a window in 1.6 to 2.2 ms wherever it starts, but
-  `MessageListModel.loadOlder()` raises its limit by one page and calls `reload()`, which reads all rows again from the top and
-  rebuilds every `MessageRow`. The cost therefore grows with the rows already shown: 43 ms at the start of the scroll and 62 ms
-  (median) deep in it, in Release. That is over the 16 ms of a frame, so on a fast scroll the list can hitch when a page is
-  added, whatever the views do. Appending the page instead of reloading should cost about the store window (not tried). This is the
-  one finding that needs a code change; it was not made here.
+- **Paging costs one store window at any depth.** Before the fix `MessageListModel.loadOlder()` raised its limit by one page and
+  called `reload()`, which read all rows again from the top and rebuilt every `MessageRow`: 43 ms at the start of the scroll and
+  62 ms (median) deep in it, in Release, over the 16 ms of a frame. Now a page that the cache already holds is read after the last
+  row read (keyset cursor) and its rows are appended to the existing ones: 1.7 ms median in Release, 2.0 ms deep in the list
+  (pages 50 to 100), 2.8 ms and 3.1 ms in Debug. A page the server added is still followed by a full read, because rows the sync
+  adds can sort between rows already shown; that read costs the network call anyway.
 - Reading 100 rows takes 1.0 ms in Release, so the first screen after opening a mailbox is not the problem.
 
 ## Open
