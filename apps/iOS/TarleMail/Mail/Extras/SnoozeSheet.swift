@@ -26,6 +26,7 @@ extension SnoozeOption {
 struct SnoozeSheet: View {
     let onPick: (Date) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var options = SnoozeOption.suggestions()
     @State private var isPickingDate = false
     @State private var date = Date.now.addingTimeInterval(3600 * 3)
@@ -52,7 +53,7 @@ struct SnoozeSheet: View {
                 }
                 Section {
                     Button {
-                        withAnimation(.snappy) { isPickingDate.toggle() }
+                        withAnimation(reduceMotion ? nil : .snappy) { isPickingDate.toggle() }
                     } label: {
                         Label("Pick Date and Time…", systemImage: "calendar.badge.clock")
                     }

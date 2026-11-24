@@ -82,16 +82,33 @@ final class TarleMailUITests: XCTestCase {
         app.buttons["onboarding-signin"].tap()
     }
 
+    /// The mailbox list is the root of the Mail tab on the iPhone and the sidebar on the iPad; both are brought on screen.
     private func assertMailboxList(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        app.revealMailboxList()
         XCTAssertTrue(
             element(app, "mailbox-favorite:inboxes").waitForExistence(timeout: 20), "mailbox list did not appear", file: file,
             line: line)
     }
 
+    /// Opens a favourite mailbox of the list ("inboxes", "sent", "snoozed"). On the iPad the sidebar that was opened to
+    /// reach it is closed again, so it does not cover the message list.
+    private func openFavorite(_ app: XCUIApplication, _ name: String) {
+        app.revealMailboxList()
+        element(app, "mailbox-favorite:\(name)").tap()
+        app.hideSidebar()
+    }
+
+    /// Back to the mailbox list: the back button of the message list on the iPhone, the sidebar on the iPad.
+    private func backToMailboxList(_ app: XCUIApplication) {
+        if XCUIApplication.isPad { app.revealMailboxList() } else { app.navigationBars.buttons.firstMatch.tap() }
+    }
+
     private func openAllInboxes(_ app: XCUIApplication) {
+        app.revealMailboxList()
         let all = element(app, "mailbox-favorite:inboxes")
         XCTAssertTrue(all.waitForExistence(timeout: 20))
         all.tap()
+        app.hideSidebar()
         XCTAssertTrue(element(app, "message-e1").waitForExistence(timeout: 20), "message list did not appear")
     }
 
@@ -101,6 +118,7 @@ final class TarleMailUITests: XCTestCase {
         let app = launch(signedIn: false)
         enterServer(app)
         signIn(app, email: "ada@example.com", password: "correct-horse")
+        app.dismissSavePasswordPrompt()
         assertMailboxList(app)
     }
 
@@ -219,9 +237,7 @@ final class TarleMailUITests: XCTestCase {
 
     func testCommandNOpensTheComposer() {
         let app = launch(signedIn: true)
-        // The iPhone shows the mailbox list first, the iPad in portrait the empty selection; the shortcut needs neither.
-        let shown = element(app, "mailbox-favorite:inboxes").waitForExistence(timeout: 20) || app.staticTexts["No mailbox selected"].exists
-        XCTAssertTrue(shown, "the Mail tab did not appear")
+        assertMailboxList(app)
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(app.textFields["composer-subject"].waitForExistence(timeout: 15), "⌘N did not open the composer")
     }
@@ -238,9 +254,10 @@ final class TarleMailUITests: XCTestCase {
     // MARK: Composer
 
     func testComposeSendAndUndo() {
-        let app = launch(signedIn: true, undoSeconds: 4)
+        // The iPad closes the composer window and shows the mail window again, which takes longer than the iPhone's sheet.
+        let app = launch(signedIn: true, undoSeconds: XCUIApplication.isPad ? 12 : 4)
         assertMailboxList(app)
-        element(app, "compose-button").tap()
+        app.tapComposeButton()
         fillComposer(app, to: "grace@example.com", subject: "Hello from the UI test", body: "Typed in the editor.")
         element(app, "composer-send").tap()
         // The composer closes and the toast offers Undo for the length of the delay.
@@ -254,7 +271,7 @@ final class TarleMailUITests: XCTestCase {
         // Send for real and wait until the server has it in Sent.
         element(app, "composer-send").tap()
         XCTAssertTrue(app.staticTexts["Message sent"].waitForExistence(timeout: 30), "the message was not sent")
-        element(app, "mailbox-favorite:sent").tap()
+        openFavorite(app, "sent")
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hello from the UI test'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the sent message is not in Sent")
     }
@@ -294,7 +311,7 @@ final class TarleMailUITests: XCTestCase {
         let vault = UUID().uuidString
         let app = launch(signedIn: true, vault: vault)
         assertMailboxList(app)
-        element(app, "compose-button").tap()
+        app.tapComposeButton()
         fillComposer(app, to: "grace@example.com", subject: "Keep this draft")
         // The composer writes the draft to the device a moment after the last change.
         sleep(4)
@@ -309,12 +326,17 @@ final class TarleMailUITests: XCTestCase {
     func testSwipingDownAsksWhatToDoWithTheDraft() {
         let app = launch(signedIn: true)
         assertMailboxList(app)
-        element(app, "compose-button").tap()
+        app.tapComposeButton()
         fillComposer(app, to: "grace@example.com", subject: "Do not lose me")
-        let window = app.windows.firstMatch
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
-            .press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
-        XCTAssertTrue(element(app, "composer-delete-draft").waitForExistence(timeout: 5), "swiping down did not ask about the draft")
+        if XCUIApplication.isPad {
+            // The iPad's composer is a window, not a sheet: there is nothing to swipe, Cancel is the way out.
+            element(app, "composer-cancel").tap()
+        } else {
+            let window = app.windows.firstMatch
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
+                .press(forDuration: 0.1, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+        }
+        XCTAssertTrue(element(app, "composer-delete-draft").waitForExistence(timeout: 5), "leaving the composer did not ask about the draft")
         element(app, "composer-delete-draft").tap()
         XCTAssertTrue(app.textFields["composer-subject"].waitForNonExistence(timeout: 10))
     }
@@ -341,14 +363,21 @@ final class TarleMailUITests: XCTestCase {
     func testSearchWithTokenFiltersUnread() {
         let app = launch(signedIn: true)
         assertMailboxList(app)
-        let tab = app.tabBars.buttons["Search"]
+        let tab = app.tab(.search, "Search")
         tab.tap()
         let field = app.searchFields.firstMatch
+        // The iPad keeps the field behind the search button of the navigation bar.
+        if XCUIApplication.isPad {
+            let reveal = app.navigationBars.buttons["Search"]
+            XCTAssertTrue(reveal.waitForExistence(timeout: 15), "the search button is missing")
+            reveal.tap()
+        }
         // The first tap can be swallowed while the list settles; a second one on the selected tab is harmless.
         if !field.waitForExistence(timeout: 8) { tab.tap() }
         XCTAssertTrue(field.waitForExistence(timeout: 15), "the search field did not appear")
         field.tap()
-        let unread = element(app, "suggestion-is:unread")
+        // The iPad's suggestion popover keeps the label of its rows but not their identifiers.
+        let unread = XCUIApplication.isPad ? app.buttons["Unread"] : element(app, "suggestion-is:unread")
         XCTAssertTrue(unread.waitForExistence(timeout: 10), "the Unread token is not suggested")
         unread.tap()
         XCTAssertTrue(element(app, "search-result-e1").waitForExistence(timeout: 15), "an unread message is missing")
@@ -371,6 +400,7 @@ final class TarleMailUITests: XCTestCase {
     }
 
     private func openSettings(_ app: XCUIApplication) {
+        app.revealMailboxList()
         element(app, "account-button").tap()
         XCTAssertTrue(element(app, "settings-general").waitForExistence(timeout: 10), "the settings sheet did not open")
     }
@@ -386,8 +416,8 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(tomorrow.waitForExistence(timeout: 10), "the snooze sheet did not open")
         tomorrow.tap()
         XCTAssertTrue(element(app, "message-e2").waitForNonExistence(timeout: 20), "the snoozed message is still in the inbox")
-        app.navigationBars.buttons.firstMatch.tap()
-        element(app, "mailbox-favorite:snoozed").tap()
+        backToMailboxList(app)
+        openFavorite(app, "snoozed")
         XCTAssertTrue(element(app, "message-e2").waitForExistence(timeout: 20), "the snoozed message is not in Snoozed")
         // The same swipe takes it back.
         element(app, "message-e2").swipeRight()
@@ -416,7 +446,7 @@ final class TarleMailUITests: XCTestCase {
     func testInsertTemplateInComposer() {
         let app = launch(signedIn: true)
         assertMailboxList(app)
-        element(app, "compose-button").tap()
+        app.tapComposeButton()
         XCTAssertTrue(app.textFields["composer-subject"].waitForExistence(timeout: 15), "the composer did not open")
         element(app, "composer-more").tap()
         let insert = element(app, "composer-insert-template")
@@ -433,7 +463,7 @@ final class TarleMailUITests: XCTestCase {
     func testContactsSearchAndBlock() {
         let app = launch(signedIn: true)
         assertMailboxList(app)
-        app.tabBars.buttons["Contacts"].tap()
+        app.tab(.contacts, "Contacts").tap()
         XCTAssertTrue(element(app, "contact-linus@example.com").waitForExistence(timeout: 20), "the contacts did not load")
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "the contacts have no search field")
@@ -484,13 +514,13 @@ final class TarleMailUITests: XCTestCase {
         type("tm-app-password-ok", into: app.secureTextFields["onboarding-app-password"])
         app.buttons["onboarding-app-password-signin"].tap()
         assertMailboxList(app)
-        XCTAssertFalse(app.tabBars.buttons["Contacts"].exists, "a mail-only account has a Contacts tab")
+        XCTAssertFalse(app.tab(.contacts, "Contacts").exists, "a mail-only account has a Contacts tab")
         XCTAssertFalse(element(app, "mailbox-favorite:snoozed").exists, "a mail-only account has a Snoozed list")
         openAllInboxes(app)
         element(app, "message-e2").swipeRight()
         XCTAssertTrue(app.buttons["Archive"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Snooze"].exists, "a mail-only account can snooze")
-        app.navigationBars.buttons.firstMatch.tap()
+        backToMailboxList(app)
         openSettings(app)
         scrollTo(element(app, "settings-security"), in: app)
         XCTAssertFalse(element(app, "settings-signatures").exists, "a mail-only account has server settings")
@@ -518,10 +548,11 @@ final class TarleMailUITests: XCTestCase {
     func testDueFollowUpSitsOnTopOfAllInboxesAndCanBeDismissed() {
         let app = launch(signedIn: true, dueFollowUp: true)
         assertMailboxList(app)
-        element(app, "mailbox-favorite:inboxes").tap()
+        openFavorite(app, "inboxes")
         let followUp = element(app, "followup-fu-1")
         XCTAssertTrue(followUp.waitForExistence(timeout: 20), "the due follow-up is not listed")
-        element(app, "followup-menu-fu-1").tap()
+        // The iPad's row repeats its own identifier on every element in it, so the menu is found by its label.
+        app.buttons["Reminder options"].firstMatch.tap()
         let dismiss = element(app, "followup-dismiss")
         XCTAssertTrue(dismiss.waitForExistence(timeout: 5), "the reminder menu has no Dismiss")
         dismiss.tap()
@@ -532,12 +563,14 @@ final class TarleMailUITests: XCTestCase {
 
     /// Opens the Drive tab and one of its places (the iPhone shows the list of places first).
     private func openDrive(_ app: XCUIApplication, place: String = "my") {
-        let tab = app.tabBars.buttons["Drive"]
+        let tab = app.tab(.drive, "Drive")
         XCTAssertTrue(tab.waitForExistence(timeout: 30), "the Drive tab is missing")
         tab.tap()
         let link = element(app, "drive-place-\(place)")
+        app.revealSidebar(showing: link)
         XCTAssertTrue(link.waitForExistence(timeout: 15), "the Drive places did not appear")
         link.tap()
+        app.hideSidebar()
     }
 
     /// A row of the Drive list by the start of its label (name, then details).
@@ -561,11 +594,12 @@ final class TarleMailUITests: XCTestCase {
         driveRow(app, "Projects").tap()
         XCTAssertTrue(driveRow(app, "plan.txt").waitForExistence(timeout: 15), "the folder did not open")
         XCTAssertFalse(driveRow(app, "Report.pdf").exists)
-        app.navigationBars.buttons.firstMatch.tap()
+        app.tapBack()
         XCTAssertTrue(driveRow(app, "Report.pdf").waitForExistence(timeout: 10), "going back did not show My Files")
-        // Another place: what others share, read only.
-        app.navigationBars.buttons.firstMatch.tap()
-        element(app, "drive-place-shared").tap()
+        // Another place: what others share, read only (on the iPad from the sidebar, on the iPhone one level up).
+        let shared = element(app, "drive-place-shared")
+        if XCUIApplication.isPad { app.revealSidebar(showing: shared) } else { app.tapBack() }
+        shared.tap()
         XCTAssertTrue(driveRow(app, "Team Docs").waitForExistence(timeout: 15), "Shared with Me does not list Team Docs")
     }
 
@@ -659,15 +693,15 @@ final class TarleMailUITests: XCTestCase {
         type("tm-app-password-ok", into: app.secureTextFields["onboarding-app-password"])
         app.buttons["onboarding-app-password-signin"].tap()
         assertMailboxList(app)
-        XCTAssertTrue(app.tabBars.buttons["Mail"].exists)
-        XCTAssertFalse(app.tabBars.buttons["Drive"].exists, "a mail-only key shows the Drive tab")
+        XCTAssertTrue(app.tab(.mail, "Mail").exists)
+        XCTAssertFalse(app.tab(.drive, "Drive").exists, "a mail-only key shows the Drive tab")
     }
 
     // MARK: Administration (I9)
 
     /// Opens the Administration tab and unlocks it with the fake password and code.
     private func unlockAdministration(_ app: XCUIApplication, code: String = "123456") {
-        let tab = app.tabBars.buttons["Administration"]
+        let tab = app.tab(.admin, "Administration")
         XCTAssertTrue(tab.waitForExistence(timeout: 30), "the Administration tab is missing")
         tab.tap()
         let password = app.secureTextFields["admin.unlock.password"]
@@ -773,7 +807,7 @@ final class TarleMailUITests: XCTestCase {
     func testAdministrationTabIsHiddenForALegacyKeyAndOrdinaryAccounts() {
         let plain = launch(signedIn: true)
         assertMailboxList(plain)
-        XCTAssertFalse(plain.tabBars.buttons["Administration"].exists, "an ordinary account has an Administration tab")
+        XCTAssertFalse(plain.tab(.admin, "Administration").exists, "an ordinary account has an Administration tab")
         plain.terminate()
         // The server offers the administration, but an app password carries no device key.
         let app = launch(signedIn: false, admin: "-uiAdmin")
@@ -783,8 +817,8 @@ final class TarleMailUITests: XCTestCase {
         type("tm-app-password-ok", into: app.secureTextFields["onboarding-app-password"])
         app.buttons["onboarding-app-password-signin"].tap()
         assertMailboxList(app)
-        XCTAssertTrue(app.tabBars.buttons["Mail"].exists)
-        XCTAssertFalse(app.tabBars.buttons["Administration"].exists, "a mail-only key shows the Administration tab")
+        XCTAssertTrue(app.tab(.mail, "Mail").exists)
+        XCTAssertFalse(app.tab(.admin, "Administration").exists, "a mail-only key shows the Administration tab")
     }
 
     // MARK: Offline, storage and notifications (I7)
@@ -815,9 +849,10 @@ final class TarleMailUITests: XCTestCase {
         element(app, "settings-done").tap()
         waitForLabel(status, containing: "Offline")
         // A message written without a connection waits in the outbox and counts up.
-        element(app, "compose-button").tap()
+        app.tapComposeButton()
         fillComposer(app, to: "grace@example.com", subject: "Written offline", body: "No network here.")
         element(app, "composer-send").tap()
+        app.revealMailboxList()
         XCTAssertTrue(element(app, "outbox-banner").waitForExistence(timeout: 20), "no banner for the waiting message")
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 message waiting to send'")).firstMatch.waitForExistence(timeout: 10),
@@ -841,9 +876,10 @@ final class TarleMailUITests: XCTestCase {
         goOffline.tap()
         element(app, "settings-done").tap()
         waitForLabel(element(app, "sync-status"), containing: "Offline")
-        element(app, "compose-button").tap()
+        app.tapComposeButton()
         fillComposer(app, to: "grace@example.com", subject: "Sent after reconnect")
         element(app, "composer-send").tap()
+        app.revealMailboxList()
         waitForLabel(element(app, "sync-status"), containing: "Offline – 1 pending")
         openSettings(app)
         let goOnline = element(app, "ui-go-online")
@@ -851,6 +887,7 @@ final class TarleMailUITests: XCTestCase {
         goOnline.tap()
         element(app, "settings-done").tap()
         waitForLabel(element(app, "sync-status"), containing: "Updated", timeout: 30)
+        app.revealMailboxList()
         XCTAssertTrue(element(app, "outbox-banner").waitForNonExistence(timeout: 30), "the banner stays after the mail went out")
         XCTAssertFalse(element(app, "sync-status").label.contains("pending"), "the status line still counts pending items")
     }
@@ -899,7 +936,7 @@ final class TarleMailUITests: XCTestCase {
     func testDeleteLocalDataAsksAndTheMailComesBack() {
         let app = launch(signedIn: true)
         openAllInboxes(app)
-        app.navigationBars.buttons.firstMatch.tap()
+        backToMailboxList(app)
         openDeviceSetting(app, "settings-storage")
         let delete = element(app, "storage-delete")
         scrollTo(delete, in: app)
@@ -910,7 +947,7 @@ final class TarleMailUITests: XCTestCase {
         confirm.tap()
         app.navigationBars.buttons.firstMatch.tap()
         element(app, "settings-done").tap()
-        element(app, "mailbox-favorite:inboxes").tap()
+        openFavorite(app, "inboxes")
         XCTAssertTrue(element(app, "message-e1").waitForExistence(timeout: 30), "the mail did not load again from the server")
     }
 
@@ -943,14 +980,17 @@ final class TarleMailUITests: XCTestCase {
 
     func testNotificationExplanationAppearsAfterTheFirstInboxAndTurnsNotificationsOn() {
         let app = launch(signedIn: true, notificationPrompt: true)
-        assertMailboxList(app)
-        XCTAssertFalse(element(app, "notification-prompt-accept").exists, "the explanation shows before any inbox was opened")
-        element(app, "mailbox-favorite:inboxes").tap()
+        if !XCUIApplication.isPad {
+            assertMailboxList(app)
+            XCTAssertFalse(element(app, "notification-prompt-accept").exists, "the explanation shows before any inbox was opened")
+            openFavorite(app, "inboxes")
+        }
+        // The iPad opens All Inboxes by itself at launch, so the explanation follows without a tap.
         let accept = element(app, "notification-prompt-accept")
         XCTAssertTrue(accept.waitForExistence(timeout: 15), "the explanation did not appear after the first inbox")
         accept.tap()
         XCTAssertTrue(accept.waitForNonExistence(timeout: 10))
-        app.navigationBars.buttons.firstMatch.tap()
+        backToMailboxList(app)
         openDeviceSetting(app, "settings-notifications")
         let enabled = app.switches["notif-enabled"]
         XCTAssertTrue(enabled.waitForExistence(timeout: 10))

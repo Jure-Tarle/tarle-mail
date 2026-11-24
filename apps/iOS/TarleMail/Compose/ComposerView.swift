@@ -46,6 +46,7 @@ private struct ComposerForm: View {
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.fontResolutionContext) private var fontContext
     @State private var text = AttributedString()
     @State private var selection = AttributedTextSelection()
@@ -269,7 +270,7 @@ private struct ComposerForm: View {
 
     private var copiesButton: some View {
         Button {
-            withAnimation(.snappy) { showsCopies.toggle() }
+            withAnimation(reduceMotion ? nil : .snappy) { showsCopies.toggle() }
         } label: {
             Text(showsCopies ? "Hide Cc/Bcc" : "Cc/Bcc")
                 .frame(minWidth: 44, minHeight: 44)

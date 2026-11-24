@@ -49,6 +49,11 @@ final class AppRouter {
         }
     }
 
+    /// The iPad opens on a mailbox like Mail does: without a restored or linked selection, All Inboxes is shown.
+    func selectDefaultMailbox() {
+        if selection == nil { selection = .allInboxes }
+    }
+
     // MARK: Deep links
 
     /// Navigates to the mailbox, message or Drive item of the link. A composer link is not navigation: the caller opens it.

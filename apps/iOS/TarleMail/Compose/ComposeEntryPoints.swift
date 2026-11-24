@@ -2,6 +2,7 @@ import SwiftUI
 import TMDesign
 import TMFeatures
 import TMMailContent
+import UIKit
 
 /// The "New Message" button of the Mail tab: in the bottom bar on the iPhone, in the toolbar on the iPad.
 struct ComposeButton: View {
@@ -75,15 +76,26 @@ struct ComposeWindowRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var isReady = false
     @State private var sceneID = UUID()
+    @State private var sceneSession: UISceneSession?
+    #if DEBUG
+    /// UI tests: this window was restored by the system from a previous launch, not opened by this process.
+    @State private var isStaleForTests: Bool
+    #endif
+
+    init(container: AppContainer, request: ComposeRequest) {
+        self.container = container
+        self.request = request
+        #if DEBUG
+        _isStaleForTests = State(initialValue: container.launch.isUITesting && container.compose.sessions[request.id] == nil)
+        #endif
+    }
 
     var body: some View {
         Group {
             if !isReady {
                 LoadingStateView()
             } else if let account = environment.session(for: request.account) {
-                ComposerView(session: container.compose.session(for: request, account: account)) {
-                    dismissWindow(id: "compose", value: request)
-                }
+                ComposerView(session: container.compose.session(for: request, account: account)) { close() }
             } else {
                 EmptyStateView(
                     title: "Account not available", systemImage: "person.crop.circle.badge.exclamationmark",
@@ -93,12 +105,74 @@ struct ComposeWindowRoot: View {
         .overlay {
             if lock.isLocked { TMColor.background.ignoresSafeArea() }
         }
+        .background { SceneSessionReader { sceneSession = $0 } }
         .onChange(of: scenePhase, initial: true) {
             Task { await container.activity.scenePhaseChanged(scene: sceneID, phase: scenePhase) }
         }
+        #if DEBUG
+        .task(id: sceneSession?.persistentIdentifier) { await closeIfStaleForTests() }
+        #endif
         .task {
             await container.start()
             isReady = true
+        }
+    }
+
+    /// Closes the window. Another window of the app is brought forward first: when the front scene goes away alone,
+    /// the system leaves the app for the Home Screen instead of showing the mail window again.
+    private func close() {
+        bringAnotherSceneForward()
+        dismissWindow(id: "compose", value: request)
+    }
+
+    /// Activates another window of the app: a connected one, else a restored main window that is not connected yet (at
+    /// a launch the restored composer can be the only scene). A composer window is never the choice, and a new window is
+    /// opened only when nothing else exists.
+    private func bringAnotherSceneForward() {
+        let application = UIApplication.shared
+        let others = application.openSessions.filter {
+            $0.role == .windowApplication && $0.persistentIdentifier != sceneSession?.persistentIdentifier
+                && $0.stateRestorationActivity?.userInfo?["com.apple.SwiftUI.sceneID"] as? String != "compose"
+        }
+        let other = others.first { $0.scene != nil } ?? others.first
+        application.requestSceneSessionActivation(other, userActivity: nil, options: nil, errorHandler: nil)
+    }
+
+    #if DEBUG
+    /// UI tests (`-uiTesting`) only: the system restores the composer windows of the previous run at the next launch, in
+    /// front of the main window, and a test would find the old composer. At a launch only the scene that was in front is
+    /// connected, so closing it alone would end the app (an earlier attempt that destroyed sessions at launch did). The
+    /// restored window therefore brings the main window back first and closes its own session after that.
+    private func closeIfStaleForTests() async {
+        guard isStaleForTests, let session = sceneSession else { return }
+        bringAnotherSceneForward()
+        try? await Task.sleep(for: .milliseconds(500))
+        UIApplication.shared.requestSceneSessionDestruction(session, options: nil, errorHandler: nil)
+    }
+    #endif
+}
+
+/// Hands the scene session of the window it sits in to `onSession`.
+private struct SceneSessionReader: UIViewRepresentable {
+    let onSession: (UISceneSession) -> Void
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.onSession = onSession
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) {
+        probe.onSession = onSession
+    }
+
+    final class Probe: UIView {
+        var onSession: (UISceneSession) -> Void = { _ in }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let session = window?.windowScene?.session else { return }
+            Task { @MainActor in onSession(session) }
         }
     }
 }

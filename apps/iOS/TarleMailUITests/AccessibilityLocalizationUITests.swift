@@ -95,14 +95,16 @@ final class AccessibilityLocalizationUITests: XCTestCase {
         (.elementDetection, "5 conversation", "no element"),
     ]
 
-    /// Where the buttons of the navigation bar sit (points from the top): the system draws them on glass.
-    private static let navigationBarHeight: CGFloat = 130
+    /// Where the buttons of the navigation bar sit (points from the top): the system draws them on glass. The floating
+    /// tab bar of the iPad pushes the bar down.
+    private static let phoneNavigationBarHeight: CGFloat = 130
+    private static let padNavigationBarHeight: CGFloat = 220
 
     private enum Verdict {
         case ignore, known, failure
     }
 
-    private static func verdict(_ issue: XCUIAccessibilityAuditIssue, screen: String) -> Verdict {
+    private static func verdict(_ issue: XCUIAccessibilityAuditIssue, screen: String, navigationBarHeight: CGFloat) -> Verdict {
         let element = issue.element
         // The status bar belongs to the system and is not ours to label or size.
         if element?.elementType == .statusBar { return .ignore }
@@ -136,8 +138,9 @@ final class AccessibilityLocalizationUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         let findings = findings
+        let navigationBarHeight = XCUIApplication.isPad ? Self.padNavigationBarHeight : Self.phoneNavigationBarHeight
         try app.performAccessibilityAudit(for: types) { issue in
-            let verdict = Self.verdict(issue, screen: screen)
+            let verdict = Self.verdict(issue, screen: screen, navigationBarHeight: navigationBarHeight)
             if verdict == .ignore { return true }
             let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' [\($0.identifier)]" } ?? "no element"
             let line = "\(screen): \(issue.auditType.rawValue) \(issue.compactDescription) – \(element) – \(issue.detailedDescription)"
@@ -164,22 +167,26 @@ final class AccessibilityLocalizationUITests: XCTestCase {
     private func walk(_ language: Language, contentSize: String? = nil, audit types: XCUIAccessibilityAuditType) throws {
         let app = launch(language, contentSize: contentSize)
         let allInboxes = element(app, "mailbox-favorite:inboxes")
+        app.revealMailboxList()
         require(allInboxes, "the mailbox list", timeout: 30)
         try inspect(app, "1 mailbox list", audit: types)
 
-        element(app, "compose-button").tap()
+        app.tapComposeButton()
         require(app.textFields["composer-to"], "the composer")
         try inspect(app, "2 composer", audit: types)
         element(app, "composer-cancel").tap()
+        app.revealMailboxList()
         require(allInboxes, "the mailbox list after the composer")
 
         element(app, "account-button").tap()
         require(element(app, "settings-done"), "the settings")
         try inspect(app, "3 settings", audit: types)
         element(app, "settings-done").tap()
+        app.revealMailboxList()
         require(allInboxes, "the mailbox list after the settings")
 
         allInboxes.tap()
+        app.hideSidebar()
         require(element(app, "message-e1"), "the message list")
         try inspect(app, "4 message list", audit: types)
 
@@ -188,19 +195,23 @@ final class AccessibilityLocalizationUITests: XCTestCase {
         _ = app.webViews.firstMatch.waitForExistence(timeout: 20)
         try inspect(app, "5 conversation", audit: types)
 
-        // The conversation hides the tab bar; go back until it shows again.
-        let drive = app.tabBars.buttons["Drive"]
-        for _ in 0..<3 where !drive.exists { app.navigationBars.buttons.firstMatch.tap() }
+        // The conversation hides the tab bar of the iPhone; go back until it shows again.
+        let drive = app.tab(.drive, "Drive")
+        if !XCUIApplication.isPad {
+            for _ in 0..<3 where !drive.exists { app.navigationBars.buttons.firstMatch.tap() }
+        }
         require(drive, "the Drive tab", timeout: 30)
         drive.tap()
         let myFiles = element(app, "drive-place-my")
+        app.revealSidebar(showing: myFiles)
         require(myFiles, "the Drive places")
         try inspect(app, "6 Drive places", audit: types)
         tap(myFiles, in: app)
+        app.hideSidebar()
         require(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Projects'")).firstMatch, "the Drive files")
         try inspect(app, "7 Drive files", audit: types)
 
-        let admin = app.tabBars.buttons[language.adminTab]
+        let admin = app.tab(.admin, language.adminTab)
         require(admin, "the Administration tab")
         admin.tap()
         let password = app.secureTextFields["admin.unlock.password"]
