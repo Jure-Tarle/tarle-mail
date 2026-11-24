@@ -1,6 +1,6 @@
 # Reihenfolge des Projekts
 
-**Stand 24.11.2026.** Die Umsetzung läuft seit der Freigabe am 22.11.2026 (Gate D) auf dem Branch `agent/2026-11-22-native-apps`. Details und Arbeitspakete stehen in `plans/`, der Funktionsstand je Zeile in `docs/FEATURE_PARITY.md`.
+**Stand 25.11.2026.** Die Umsetzung läuft seit der Freigabe am 22.11.2026 (Gate D) auf dem Branch `agent/2026-11-22-native-apps`. Details und Arbeitspakete stehen in `plans/`, der Funktionsstand je Zeile in `docs/FEATURE_PARITY.md`.
 
 | Stufe | Schwerpunkt | Pakete | Stand |
 | --- | --- | --- | --- |
@@ -20,9 +20,9 @@
 - **Server (Web-Repo):** B0–B9, B11–B14; B10 nur zum Teil (Dokumentation in `docs/api.md`, Bypass-Test erweitert, Push-Versand offen).
 - **Sicherheitsprüfung** vom 24.11.2026: `docs/qa/security-review-2026-11-24.md`, drei Befunde, alle behoben.
 
-## In Arbeit (24.11.2026)
+## In Arbeit (25.11.2026)
 
-Konversationsmodus und Thread-Leser, „Original anzeigen“, Konflikte bei Entwürfen, Drive-Link beim Senden, iOS-Hintergrund-Uploads, „Teilen nach Drive“ (Share Extension), Deep Links für Verfassen und Drive, iPad-Tastaturkürzel. Der Head aktualisiert die Matrix nach dem Merge.
+Konversationsmodus der Liste auf iOS. Zusammengeführt und in der Matrix nachgezogen sind seit dem 24.11.2026: Konversationsmodus, Thread-Leser, „Original anzeigen“, Konflikte bei Entwürfen und Drive-Link beim Senden (macOS), „Anhang in Drive speichern“ (macOS und iOS), iOS-Hintergrund-Uploads, „Teilen nach Drive“ (Share Extension), Deep Links für Verfassen und Drive, iPad-Tastaturkürzel.
 
 ## Blockiert durch den Projektinhaber
 

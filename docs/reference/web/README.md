@@ -22,7 +22,7 @@ Native comparison for the macOS and iOS apps is in `docs/FEATURE_PARITY.md`.
 
 | Route | What it does | Native |
 | --- | --- | --- |
-| `/inbox`, `/starred`, `/snoozed`, `/scheduled`, `/drafts`, `/sent`, `/archived`, `/spam`, `/trash` (each with `[messageId]`) | Message list with the open message beside it (two-column reading, `use-two-column-reading.ts`). List rows swipe and have row actions; bulk toolbar for several rows; optional conversation view that groups the list by thread (`use-conversation-view.ts`). | macOS three columns, iOS stack or split view. Conversation mode of the list: in progress (24.11.2026). |
+| `/inbox`, `/starred`, `/snoozed`, `/scheduled`, `/drafts`, `/sent`, `/archived`, `/spam`, `/trash` (each with `[messageId]`) | Message list with the open message beside it (two-column reading, `use-two-column-reading.ts`). List rows swipe and have row actions; bulk toolbar for several rows; optional conversation view that groups the list by thread (`use-conversation-view.ts`). | macOS three columns, iOS stack or split view. Conversation mode of the list: macOS built, iOS in progress (25.11.2026). |
 | `/folders/[folderId]` (with `[messageId]`) | Custom folder, same list. Folders are created and coloured in the sidebar. | Same on both. |
 | `/compose` | Full-page or floating composer: recipients with suggestions, rich text, attachments with the attachment policy, templates, schedule send, track opens, undo send. | macOS composer window, iOS sheet or iPad window. |
 | `/contacts` | Contacts per mailbox, search, block list. | macOS Contacts column, iOS Contacts tab. |

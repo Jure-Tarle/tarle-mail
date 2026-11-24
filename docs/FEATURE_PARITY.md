@@ -24,11 +24,11 @@ Legende Status:
 | Persönliche, gemeinsame Postfächer, Rechte | **umgesetzt**: Sidebar mit Rechte-Anzeige; Aktionen nach Berechtigung gesperrt. | **umgesetzt**: Postfachgruppen mit Rechte-Symbol; Aktionen nach Berechtigung gesperrt. | P1 / Mailbox/get |
 | Inbox, Sent, Drafts, Trash, Spam, Archive, Markiert, Zurückgestellt, Geplant, eigene Ordner | **umgesetzt** (M3, M4). | **umgesetzt** (I3, I4). | P1 / Email, Mailbox |
 | Markierungen, Verschieben, Mehrfachauswahl, Ordner verwalten | **umgesetzt** (M4): ⌘/⇧-Klick, Drag & Drop von Nachrichten, Befehlspalette ⌘K. | **umgesetzt** (I4): Bearbeiten-Modus, Wischaktionen, Kontextmenü, Ordnerverwaltung. | P1 / JMAP |
-| Threads und Konversationsansicht | **in Arbeit (24.11.2026)**: Konversationsmodus der Liste und Thread-Leser. Heute zeigt der Leser eine einzelne Nachricht. | **teilweise**: Die Konversationsansicht zeigt alle Nachrichten des Threads der geöffneten Nachricht (`ConversationModel`). Der Konversationsmodus der Liste ist **in Arbeit (24.11.2026)**. | P1/P2 / JMAP und Web |
+| Threads und Konversationsansicht | **umgesetzt** (R2): Menü Darstellung › „Konversationen anzeigen“ gruppiert die Liste auf eine Zeile je Thread mit Nachrichtenzahl (`MessageListModel.groupsConversations`); der Leser zeigt den ganzen Thread, älteste zuerst, geöffnete und neueste Nachricht aufgeklappt, „Alle aufklappen/zuklappen“ (`ConversationReaderModel`); Nachricht im eigenen Fenster. Tests `ConversationReaderTests`; die UI-Tests `ConversationUITests` laufen erst mit dem Developer-Modus. | **teilweise**: Die Konversationsansicht zeigt alle Nachrichten des Threads der geöffneten Nachricht (`ConversationModel`). Der Konversationsmodus der Liste ist **in Arbeit (24.11.2026)**. | P1/P2 / JMAP und Web |
 | Suche, Filter, Regeln (Labels gibt es im Web nicht, nur Ordner) | **umgesetzt** (M4, M6): Suchfeld mit Filter-Chips, Bereich dieser Ordner oder alle; Regeln je Postfach. | **umgesetzt** (I4, I6): Such-Tab mit Tokens und Bereich; Regeln je Postfach. | P2 / JMAP + REST |
 | Versand, Antwort, Weiterleitung, Cc/Bcc, Senden mit Rückgängig | **umgesetzt** (M5): Composer-Fenster, Outbox, kein Doppelversand bei unklarer Antwort. | **umgesetzt** (I5): Composer-Sheet (iPhone) oder Fenster (iPad), Share Extension. | P1 / EmailSubmission |
-| Entwürfe: Autosave und Konflikte | **teilweise**: Autosave und Wiederaufnahme vorhanden; Konfliktbehandlung bei gleichzeitiger Änderung **in Arbeit (24.11.2026)**. | **umgesetzt** (I5): Autosave im `ComposeVault` (überlebt Beenden, Test `testDraftSurvivesTermination`); bei einer Änderung auf einem anderen Gerät fragt der Composer „Behalten“ oder „Andere Version laden“ (`ComposerConflictTests`). | P1 / JMAP |
-| Anhänge und HTML | **teilweise**: Drag & Drop, Quick Look, geschützter WKWebView mit gesperrten Remote-Bildern. Es fehlen „Original anzeigen“ (Menüeintrag ist ein Platzhalter) und der Versand eines Drive-Links statt eines Anhangs, beides **in Arbeit (24.11.2026)**. | **umgesetzt** (I3, I5): Dateien, Fotos, Kamera, Dokumentenscanner, Quick Look, geschützter WKWebView, „Original anzeigen“ (UI-Test), Drive-Link statt eines großen Anhangs (`ComposerDriveLinkTests`). | P1/P2 / JMAP blobs |
+| Entwürfe: Autosave und Konflikte | **umgesetzt** (M5, R1): Autosave und Wiederaufnahme; bei einer Änderung auf einem anderen Gerät fragt der Composer „Diese Version behalten“ oder „Andere Version laden“ (`resolveConflict`, `ComposerConflictTests`). | **umgesetzt** (I5): Autosave im `ComposeVault` (überlebt Beenden, Test `testDraftSurvivesTermination`); bei einer Änderung auf einem anderen Gerät fragt der Composer „Behalten“ oder „Andere Version laden“ (`ComposerConflictTests`). | P1 / JMAP |
+| Anhänge und HTML | **umgesetzt** (M3, M5, R1, R2): Drag & Drop, Quick Look, geschützter WKWebView mit gesperrten Remote-Bildern; „Original anzeigen“ (⌥⌘U, `OriginalMessageSheet`); große Anhänge als Drive-Link statt Anhang (`ComposerDriveLinkTests`). | **umgesetzt** (I3, I5): Dateien, Fotos, Kamera, Dokumentenscanner, Quick Look, geschützter WKWebView, „Original anzeigen“ (UI-Test), Drive-Link statt eines großen Anhangs (`ComposerDriveLinkTests`). | P1/P2 / JMAP blobs |
 | Signaturen, Templates, Quick Replies | **umgesetzt** (M3.4, M6): Signatur je Postfach, Vorlagen im Composer, Schnellantwort-Feld im Leser. | **umgesetzt** (I6): Signatur je Postfach, Vorlagen im Composer. Ein Schnellantwort-Feld gibt es nicht; geantwortet wird im Sheet. | P2 / Web-API |
 | Snooze, Scheduled Send, Undo Send | **umgesetzt** (M5, M6): braucht den Scope `mail:extras`. | **umgesetzt** (I5, I6): braucht den Scope `mail:extras`. | P2 / Web-API |
 | Auto-Reply, Forwarding, Follow-ups | **umgesetzt** (M6): Einstellungen und fällige Follow-ups; braucht `settings` beziehungsweise `mail:extras`. | **umgesetzt** (I6): wie macOS. | P2 / Web-API |
@@ -65,22 +65,22 @@ Legende Status:
 | Admin Spam-Filter, API-Schlüssel, Branding | **Web-only** (nicht im Plan, Schlüssel und Branding bewusst) | **Web-only** | Web `/spam-filter`, `/api-keys`, `/branding` |
 | Signierung, Installation auf eigenen Geräten, Archiv auf einem zweiten Mac | **blockiert**: braucht Team und Signierung des Projektinhabers; der macOS-UI-Testlauf braucht den Developer-Modus. | **blockiert**: braucht Team und Provisioning Profile. | plans/04 Q5, Q7 |
 
-## Zählung (Stand 24.11.2026)
+## Zählung (Stand 25.11.2026)
 
 Gezählt ist je Zelle der erste Status der Zeile. Zeilen, in denen nur ein Teil fehlt, zählen als **teilweise**, auch wenn dieser Teil **in Arbeit** ist; „in Arbeit“ zählt nur, wenn die ganze Zelle noch nicht existiert. Zellen mit „nicht vorgesehen“ zählen nicht mit. Web-only-Teile innerhalb einer umgesetzten Zeile (zum Beispiel Provider-Zugangsdaten) zählen nicht als eigene Zelle.
 
 | Status | macOS | iOS |
 | --- | --- | --- |
-| umgesetzt | 21 | 27 |
-| teilweise | 4 | 2 |
-| in Arbeit (24.11.2026) | 1 | 0 |
+| umgesetzt | 25 | 27 |
+| teilweise | 1 | 2 |
+| in Arbeit | 0 | 0 |
 | Web-only | 2 | 2 |
 | blockiert (Team, App Group, APNs, Signierung) | 2 | 3 |
 | zurückgestellt | 4 | 4 |
 | verboten (Paymug, Auto-Update; kein Code) | 2 | 2 |
 | Zellen gesamt | 36 | 40 |
 
-Die Zeilen mit einem Rest in Arbeit sind bei macOS Entwürfe und Anhänge, bei iOS nur noch Threads (Konversationsmodus der Liste). Das Zählen von Hand ist anfällig; maßgeblich ist die Tabelle.
+Bei macOS sind keine Zeilen mehr in Arbeit; die einzige teilweise Zeile sind Passkeys und zwei Faktoren. Bei iOS ist nur noch die Threads-Zeile teilweise (Konversationsmodus der Liste), die andere teilweise Zeile sind ebenfalls Passkeys. Der Stand vom 24.11.2026 zählte macOS mit 21 umgesetzten und 4 teilweisen Zellen um eine Zelle zu niedrig; die Tabelle oben ist neu gezählt. Das Zählen von Hand ist anfällig; maßgeblich ist die Tabelle.
 
 ## Offene technische Validierung
 
