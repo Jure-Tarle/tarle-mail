@@ -41,21 +41,25 @@ Every filter is in `verdict(_:screen:)` and `reviewed` of the test, with its rea
 | Contrast and Dynamic Type of the buttons in the navigation bar (Cancel, Done, Edit, Select, Unlock) | The system draws them on Liquid Glass. It does not scale their font with Dynamic Type, and the audit cannot measure contrast against the material behind them. Matched by element type button and a position in the top 130 pt. |
 | Status bar | System. |
 | "Text clipped" on the composer sender, the Settings row "Add Account", the footer of the unlock sheet, one unnamed element of the mailbox list | The audit says "may be clipped at larger Dynamic Type sizes". The screenshots show the text complete at default size, and at AX5 it wraps. Reviewed one by one, keyed by screen and label. |
-| "Text clipped" on the title of the composer sheet ("New Message") | A system label between Cancel and three buttons; the system hides it. Not our layout; see "Open". |
+| "Text clipped" on the title of the composer sheet ("New Message") | The audit's guess: at default size the title is readable between Cancel and `…`/Send. At accessibility sizes the bar title is removed and the form shows it as a heading (fixed 24.11.2026). |
 | "Dynamic Type partially unsupported" on the Settings rows (General, Reading, Compose, Swipe Actions, Add Account) | Plain `NavigationLink` and `Label` rows without a fixed font; at AX5 the same rows are not reported and the screenshot shows them large. |
 | "Hit area too small" and "potentially inaccessible text" in the conversation | They come from the message body, the sender's HTML in a web view laid out by WebKit. |
 | "Contrast failed" on the footer of the unlock sheet | The system draws Form footers in its own secondary color. |
 | "Contrast failed" on the sync status line of the mailbox list | It fails with the primary label color too (Drive's storage line passes with it), so the audit's sample of the background behind the bar (list rows, floating button) is what varies. Check by hand. |
 | "Contrast nearly passed" and "Contrast failed" without an element | See "Open". Listed in the attachment `known contrast findings` of each run, not failed. |
 
+## Fixed after the first audit (24.11.2026)
+
+- Secondary text uses a darker grey on iOS (`TMPalette.secondaryLabelLight` #5F6368, `secondaryLabelDark` #BDC1C6, at least 4.5:1 on every system background, tested in `TMDesignTests`); "contrast nearly passed" no longer appears. macOS keeps the system grey because it adapts to selected rows.
+- The floating compose button sits in a bottom inset above the sync status line and no longer covers it.
+- The composer bar is Cancel, title, `…`, Send (Attach moved into `…`); at accessibility sizes the title is a heading in the form.
+- Administration uses an inline title at accessibility sizes.
+
 ## Open
 
-1. **Secondary label contrast.** `TMColor.secondaryLabel` is the system secondary label (`Color.secondary`). The audit rates it "nearly passed" (below 4.5:1 for small text on white) on about 15 elements: times, "To ...", the composer field names, the settings subtitle, notes text. At AX5 a few elements on bars fail. A fix belongs to the shared `TMDesign` package (a darker custom token, checked with `TMContrast`), which this task may not change, and it changes both apps. Decision for the owner.
-2. **Contrast failures without an element.** The audit reports a few failures it cannot attribute (mailbox list, message list, Drive). They are in the attachment of each run; they probably belong to the floating compose button and to bars. Check them by hand with the Accessibility Inspector.
-3. **Composer title.** "New Message" has no room between Cancel and the three buttons. The title is invisible at every size.
-4. **Floating compose button over the status line.** At AX5 the button covers the end of "Updated 9:12 PM". The list needs a bottom inset that follows the text size.
-5. **Large titles at AX5.** "Administration" is cut to "Administrat..." (a large title does not wrap). Same for other long titles.
-6. **Other screens.** Only the nine above are audited. Not covered: search, contacts, the Drive dialogs and sharing, all admin forms and sheets, Send Later, Templates, folder management, onboarding.
+1. **Contrast failures without an element.** The audit reports a few failures it cannot attribute (mailbox list, message list, Drive). They are in the attachment of each run; they probably belong to the floating compose button and to bars. Check them by hand with the Accessibility Inspector.
+2. **Large titles at AX5 on other screens.** Administration now uses an inline title at accessibility sizes; other long large titles were not checked.
+3. **Other screens.** Only the nine above are audited. Not covered: search, contacts, the Drive dialogs and sharing, all admin forms and sheets, Send Later, Templates, folder management, onboarding.
 
 ## Still manual
 
