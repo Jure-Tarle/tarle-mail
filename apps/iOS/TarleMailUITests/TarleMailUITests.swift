@@ -205,7 +205,9 @@ final class TarleMailUITests: XCTestCase {
 
     func testCommandNOpensTheComposer() {
         let app = launch(signedIn: true)
-        assertMailboxList(app)
+        // The iPhone shows the mailbox list first, the iPad in portrait the empty selection; the shortcut needs neither.
+        let shown = element(app, "mailbox-favorite:inboxes").waitForExistence(timeout: 20) || app.staticTexts["No mailbox selected"].exists
+        XCTAssertTrue(shown, "the Mail tab did not appear")
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(app.textFields["composer-subject"].waitForExistence(timeout: 15), "⌘N did not open the composer")
     }
