@@ -16,6 +16,7 @@ struct MessageCardView: View {
     @Environment(ComposeCoordinator.self) private var composer
     @Environment(LocalPreferences.self) private var preferences
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var reader: ReaderModel
     @State private var webHeight: CGFloat = 24
     @State private var showsDetails = false
@@ -180,7 +181,7 @@ struct MessageCardView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
             Button {
-                withAnimation(.snappy) { showsDetails.toggle() }
+                withAnimation(reduceMotion ? nil : .snappy) { showsDetails.toggle() }
             } label: {
                 Text(showsDetails ? "Hide Details" : "Details")
                     .font(TMTypography.secondary)

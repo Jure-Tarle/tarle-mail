@@ -37,8 +37,10 @@ final class ToastCenter {
     }
 }
 
+/// Laid out inside the safe area of its tab, so the system adds the height of the tab bar or the bottom bar.
 struct ToastOverlay: View {
     let center: ToastCenter
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -51,11 +53,11 @@ struct ToastOverlay: View {
                 }
                 .id(toast.id)
                 .padding(.horizontal, 16)
-                .padding(.bottom, 96)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .padding(.bottom, 12)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.snappy, value: center.current?.id)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy, value: center.current?.id)
     }
 }
 

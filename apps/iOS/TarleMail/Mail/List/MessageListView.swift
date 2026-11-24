@@ -13,6 +13,7 @@ struct MessageListView: View {
     @Environment(ToastCenter.self) private var toasts
     @Environment(ComposeCoordinator.self) private var composer
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: MessageListModel
     @State private var folderName: String?
     @State private var editMode: EditMode = .inactive
@@ -69,7 +70,7 @@ struct MessageListView: View {
                     newMailPill
                 }
             }
-            .animation(.snappy, value: model.newMailCount)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy, value: model.newMailCount)
             .alert(
                 "Action failed", isPresented: Binding(get: { model.lastError != nil }, set: { if !$0 { model.dismissError() } })
             ) {
@@ -224,7 +225,7 @@ struct MessageListView: View {
         if model.state == .loaded {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(isEditing ? "Done" : "Select") {
-                    withAnimation { editMode = isEditing ? .inactive : .active }
+                    withAnimation(reduceMotion ? nil : .default) { editMode = isEditing ? .inactive : .active }
                     model.selectedIDs = []
                 }
                 .accessibilityIdentifier("select-button")
@@ -299,7 +300,7 @@ struct MessageListView: View {
                 .foregroundStyle(TMColor.onAccent)
         }
         .padding(.top, 8)
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
         .accessibilityIdentifier("new-mail-pill")
     }
 

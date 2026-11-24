@@ -8,45 +8,56 @@ device, portrait. Language and region are fixed to English by the scheme.
 | Suite | Result |
 | --- | --- |
 | Unit tests (`TarleMail-iOS-Tests`, Swift Testing) | 86 tests in 20 suites passed |
-| UI tests (`TarleMail-iOS-UITests`) | 52 tests, 0 failures (includes the 5 new ones for links and shortcuts) |
+| UI tests (`TarleMail-iOS-UITests`) | 53 tests: 52 passed in the full run on an erased simulator; `testAccessibilityAuditOfKeyScreensAtLargestDynamicType` reported one contrast finding on the "Shared mailbox ticket" row (4 message list) and passed when run again alone (audit sampling, not reproducible) |
 
 ## iPad Pro 11-inch (M5)
 
-The UI suite was written for the iPhone. A first run of the mail-flow subset (16 tests) on one iPad simulator without
-resetting it between tests gave 5 passes and 11 failures. Run each on its own on a freshly erased simulator, the tests
-that matter for the new work pass:
+Run of 24.11.2026 on a private simulator erased before the run, portrait, English. The UI suite was written for the
+iPhone; the helpers in `TarleMailUITests/DeviceSupport.swift` now know the iPad: the tabs sit in the floating bar at the
+top (found by the symbol identifier and label, `tabBars` does not return it), and in portrait the mailbox list and the
+Drive places are a sidebar that starts collapsed (`revealMailboxList`, `revealSidebar`, `hideSidebar`). With no stored
+selection the Mail tab now opens on All Inboxes, as Mail does (`AppRouter.selectDefaultMailbox`).
 
-| Test | Result on a clean iPad |
+| Suite | Result |
 | --- | --- |
-| `testCommandNOpensTheComposer` (⌘N, hardware keyboard) | passed |
-| `testCommandRRepliesToTheOpenMessage` (⌘R) | passed |
-| `testComposeLinkOpensComposerWithRecipientSubjectAndBody` (`tarlemail://compose?...`) | passed |
-| `testDriveLinkOpensTheFolderFromColdStart` (`tarlemail://drive/item/<folder>`) | passed |
-| `testDriveLinkToAFileOpensItsFolder` (`tarlemail://drive/item/<file>`) | passed |
-| `testDeepLinkOpensMessageFromColdStart`, `testMailtoLinkOpensComposer` | passed in the first run |
+| UI tests (`TarleMail-iOS-UITests`) | 53 tests: 45 passed, 8 failed (below) |
 
-### What failed on the iPad and why (not fixed)
+Before the helpers knew the iPad, 11 of 16 tests of the mail-flow subset failed on a simulator that was not erased between tests.
 
-Failed in the first run: `testMailboxListShowsSharedMailboxBadge`, `testOpenMessageRendersReader`,
-`testContextMenuArchiveIsTheVisibleAlternativeToTheSwipe`, `testSwipeArchiveRemovesRow`, `testComposeSendAndUndo`,
-`testReplyFromConversation`, `testEditModeMovesMessageToFolder`, `testSearchWithTokenFiltersUnread`,
-`testDriveTabBrowsesFolders`, plus the new tests that followed a composer. Two causes:
+### What still fails on the iPad
 
-1. **Test assumptions of the iPhone.** On the iPad in portrait the Mail tab opens on "No mailbox selected" with the
-   sidebar collapsed (`ipad-launch-portrait.png`), so `mailbox-favorite:inboxes` is not on screen, and the tab bar is the
-   floating bar at the top, which `app.tabBars` does not return (`openDrive` looks for it). These tests need an iPad
-   variant of their helpers (open the sidebar first, find the tabs through the top bar). Not small, left as is.
-2. **The composer is a window on the iPad** (plans/02 I5.1). The system keeps the scene session of a composer after the
-   app is terminated and restores it at the next launch, in front of the main window ("1 hidden window"). A test that
-   opens a composer therefore taints the following tests in the same simulator: they see the old composer
-   (`composer-subject` = "Re: Kernel patch review" or empty). A reset of the simulator between tests removes it; the
-   five tests above were run that way. Destroying the scene sessions at launch (tried in `AppDelegate`) ends the app
-   when the main scene goes with them; `-ApplePersistenceIgnoreState` made it worse. Neither is in the code.
+| Test | Cause |
+| --- | --- |
+| `testCommandRRepliesToTheOpenMessage`, `testComposeSendAndUndo`, `testDraftSurvivesTermination` | An old composer window is still in the hierarchy next to the new one ("Multiple matching elements" for `composer-subject`, or the first match is the old, empty one). See "Restored composer windows". |
+| `testOnboardingHappyPath` | After a sign-in the iPad shows the system sheet "Save Password?" over the app. `dismissSavePasswordPrompt` looks for its button in Springboard; the sheet was still there in the full run, so it is not known whether Springboard exposes it. |
+| `testAccessibilityAuditOfKeyScreens` (42 findings), `testGermanKeyScreensDoNotClipText` (7) | The audit now runs through all nine screens on the iPad. The findings are new ones of the iPad layout and are not reviewed: contrast of every row of the sidebar (the audit samples the dimmed list under the glass sidebar), `Search Files` field "may be clipped" and Dynamic Type of the Drive places, contrast of the Drive places, the selected row preview. They need a look against screenshots before they go in the `reviewed` list; nothing was added to it. |
+| `testAccessibilityAuditOfKeyScreensAtLargestDynamicType`, `testGermanKeyScreensAtLargestDynamicType` | "the unlock sheet did not appear": the Administration tab is reached, the unlock sheet is not found at the largest text size on the iPad (not looked at). |
 
-Product observation for the iPad: with no stored selection the Mail tab opens on two empty columns in portrait. Selecting
-All Inboxes by default would make the iPad start like the iPhone's list. Not changed here.
+### Restored composer windows
 
-Screenshot: `screenshots/ipad-launch-portrait.png` (fresh iPad launch, signed in to the fake account).
+The composer is a window on the iPad (plans/02 I5.1). The system keeps the scene session of a window after the app ends
+and restores it at the next launch, in front of the main window. In `-uiTesting` builds `ComposeWindowRoot` now closes a
+restored composer: it brings a main window forward first (at a launch only the front scene is connected, closing it alone
+ends the app, which is what the earlier attempt hit) and then destroys its own scene session. By hand this works: after
+a launch with an old composer the main window shows within a second or two and the old composer is gone. In the suite
+the old window is still found next to a new one in three tests, so the cleanup is not proven there; the cause is not
+found. Not tried: a fresh process per test that wipes `UIApplication` scene sessions through the simulator, or opening the
+composer on the iPad as a sheet in `-uiTesting`.
+
+Closing a composer window also left the app on the Home Screen in the simulator (the main scene was in the background).
+`ComposeWindowRoot.close()` now activates another window before it closes the composer; check this on a device.
+
+### Product changes found on the iPad
+
+- The conversation hid the tab bar on every size (written for the iPhone). The iPad keeps its bar at the top now; the
+  iPhone is unchanged (`ConversationView`, size class).
+- Toasts sit in the safe area of each tab and no longer at a fixed 96 pt (`ToastOverlay`, per tab content).
+- Reduce Motion: the toast, the new-mail pill, the card and detail expansions, the snooze date picker, the Cc/Bcc fold and
+  the edit mode use a cross-fade or no animation when the setting is on.
+- With All Inboxes opened at launch, the notification explanation (plans/02 I7.3) appears on the iPad right after the
+  first launch and not after a tap on a mailbox.
+
+Screenshot: `screenshots/ipad-launch-portrait.png` (earlier run, before the default selection).
 
 ## Hardware keyboard on the iPad (I11.1)
 

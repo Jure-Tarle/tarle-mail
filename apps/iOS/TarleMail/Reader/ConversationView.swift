@@ -12,6 +12,8 @@ struct ConversationView: View {
     @Environment(ComposeCoordinator.self) private var composer
     @Environment(ToastCenter.self) private var toasts
     @Environment(LocalPreferences.self) private var preferences
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var isSnoozing = false
     @State private var isFollowingUp = false
     @State private var model: ConversationModel
@@ -31,8 +33,9 @@ struct ConversationView: View {
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
-            // The bar of the conversation takes the place of the tab bar, as in Mail.
-            .toolbarVisibility(.hidden, for: .tabBar)
+            // On the iPhone the bar of the conversation takes the place of the tab bar, as in Mail. The iPad keeps its tab
+            // bar (at the top of the screen) next to the open message.
+            .toolbarVisibility(sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
             .alert(
                 "Action failed",
                 isPresented: Binding(get: { model.actionFailure != nil }, set: { if !$0 { model.dismissActionFailure() } })
@@ -92,7 +95,7 @@ struct ConversationView: View {
                         MessageCardView(
                             session: session, email: message, isExpanded: model.expanded.contains(message.id)
                         ) {
-                            withAnimation(.snappy) {
+                            withAnimation(reduceMotion ? nil : .snappy) {
                                 if model.expanded.contains(message.id) {
                                     model.expanded.remove(message.id)
                                 } else {

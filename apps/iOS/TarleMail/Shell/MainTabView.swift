@@ -26,28 +26,33 @@ struct MainTabView: View {
                 Tab("Mail", systemImage: "envelope", value: AppTab.mail) {
                     MailTab(session: session)
                         .id(session.id)
+                        .overlay { ToastOverlay(center: toasts) }
                 }
                 if features.drive {
                     Tab("Drive", systemImage: "externaldrive", value: AppTab.drive) {
                         DriveTab(session: session)
                             .id(session.id)
+                            .overlay { ToastOverlay(center: toasts) }
                     }
                 }
                 if features.contacts {
                     Tab("Contacts", systemImage: "person.crop.circle", value: AppTab.contacts) {
                         ContactsTab(session: session)
                             .id(session.id)
+                            .overlay { ToastOverlay(center: toasts) }
                     }
                 }
                 if features.admin {
                     Tab("Administration", systemImage: "gearshape.2", value: AppTab.admin) {
                         AdminTab(session: session)
                             .id(session.id)
+                            .overlay { ToastOverlay(center: toasts) }
                     }
                 }
                 Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                     SearchTabView(session: session)
                         .id(session.id)
+                        .overlay { ToastOverlay(center: toasts) }
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
@@ -82,7 +87,6 @@ struct MainTabView: View {
             ) {
                 Button("Delete", role: .destructive) { keyboard.confirmDelete(router: router, toasts: toasts) }
             }
-            .overlay { ToastOverlay(center: toasts) }
             .onShake(isActive: toasts.current?.action != nil) { toasts.performAction() }
             .onChange(of: features, initial: true) { _, features in
                 // A Drive link that came before the profile did.

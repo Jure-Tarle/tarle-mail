@@ -71,6 +71,7 @@ struct MailTab: View {
                 EmptyStateView(title: "No message selected", systemImage: "envelope.open", message: "Choose a message to read it.")
             }
         }
+        .onAppear { router.selectDefaultMailbox() }
     }
 }
 
