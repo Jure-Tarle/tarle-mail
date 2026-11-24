@@ -74,6 +74,6 @@ How to trigger a background refresh without waiting: pause the app in the debugg
 | Memory footprint | **Allocations**, or Xcode's memory gauge, on the smallest supported iPhone | **open**, no value |
 | Whether the system runs `BGAppRefreshTask` at all and how often | Console logs over days, or MetricKit (`MXMetricManager`, not wired in) | **open**, no value |
 | Push to display latency, decryption in the Notification Service Extension | needs APNs (owner's team and key) | **blocked**, no value |
-| Upload of 1 GiB continuing in the background | needs the background `URLSession`, which is in progress (24.11.2026), and a device | **open**, no value |
+| Upload of 1 GiB continuing in the background | needs a device; the background `URLSession` is built (`DriveBackgroundSession`) | **open**, no value |
 
 Record each value here with the device, iOS version, build configuration and date, the way `docs/perf/macos.md` does, when it exists.

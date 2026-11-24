@@ -42,7 +42,7 @@ Umsetzungsreihenfolge:
 - [Sicherheitsprüfung 24.11.2026](docs/qa/security-review-2026-11-24.md)
 - [Agentenanweisungen](AGENTS.md)
 
-## Stand der Umsetzung (24.11.2026)
+## Stand der Umsetzung (25.11.2026)
 
 Gebaut und im Simulator beziehungsweise in den gehosteten Mac-Tests geprüft, jeweils auf dem Branch `agent/2026-11-22-native-apps` (nichts davon liegt auf `main`):
 
@@ -52,7 +52,7 @@ Gebaut und im Simulator beziehungsweise in den gehosteten Mac-Tests geprüft, je
 - **Server (Web-Repo, eigener Branch):** schlüsselauthentifizierte `/api/v1`-Routen B0–B9 und B11–B14 mit Testdaten; die Routen stehen in `docs/api.md` des Web-Repos.
 - **Sicherheitsprüfung** des Gesamtdiffs vom 24.11.2026: drei Befunde, alle behoben, siehe `docs/qa/security-review-2026-11-24.md`.
 
-Die Matrix je Funktion steht in [docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md). Einige Funktionen sind noch in Arbeit (Konversationsmodus, Thread-Leser, „Original anzeigen“, Konflikte bei Entwürfen, Drive-Link beim Senden, Hintergrund-Uploads und „Teilen nach Drive“ auf iOS, Deep Links für Verfassen und Drive, iPad-Tastaturkürzel).
+Die Matrix je Funktion steht in [docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md). Zusammengeführt sind seit dem 24.11.2026 der Konversationsmodus und Thread-Leser auf macOS, „Original anzeigen“, Konflikte bei Entwürfen, der Drive-Link beim Senden, „Anhang in Drive speichern“ (macOS und iOS), iOS-Hintergrund-Uploads, „Teilen nach Drive“, Deep Links für Verfassen und Drive und die iPad-Tastaturkürzel. In Arbeit ist der Konversationsmodus der Liste auf iOS (25.11.2026).
 
 **Blockiert durch den Projektinhaber** (das kann kein Agent erledigen):
 
