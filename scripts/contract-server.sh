@@ -11,6 +11,9 @@
 #   CONTRACT_PORT             default 3000 (the web dev script fixes it; the fixtures docs assume it)
 #   CONTRACT_START_TIMEOUT    seconds to wait for the port (default 300: a cold Vite dependency scan takes minutes)
 #
+# `seed` also gives the primary admin and the delegated admin the fixture TOTP secret (the admin session needs one; see
+# enable_admin_totp) and writes the admin and Drive fixture values to .contract.env.
+#
 # Everything the script writes lives in the app repo under .contract/ and .contract.env (both gitignored):
 # the server log, the pidfile, a disposable D1/R2 state (so the web repo's own .wrangler state stays untouched)
 # and the seed response. The credentials are the documented test-only fixtures (docs/native-test-fixtures.md
@@ -94,7 +97,23 @@ seed() {
   post_seed "/api/seed?reset=1" "$STATE_DIR/seed-demo.json"
   post_seed "/api/seed/native?reset=1" "$SEED_JSON"
   write_env
+  enable_admin_totp
   echo "contract-server: wrote $ENV_FILE"
+}
+
+# The fixtures give no admin a second factor, but POST /api/v1/me/admin-session needs a TOTP code (403 totp_required
+# otherwise), so no admin route could be called. This gives the primary admin and the delegated admin the documented
+# fixture secret directly in the disposable database; requireSecondFactor stays off, so the device login is unchanged.
+enable_admin_totp() {
+  local db
+  db="$(ls "$PERSIST_DIR"/v3/d1/miniflare-D1DatabaseObject/*.sqlite | grep -v '/metadata.sqlite$' | head -1)"
+  [[ -n "$db" ]] || die "no D1 database under $PERSIST_DIR"
+  local secret
+  secret="$(grep '^TM_MFA_TOTP_SECRET=' "$ENV_FILE" | cut -d= -f2-)"
+  sqlite3 "$db" ".timeout 5000" \
+    "UPDATE users SET totp_secret='$secret', totp_enabled=1, totp_confirmed_at=strftime('%s','now') WHERE email IN ('admin@example.com','delegated-admin@native.test');" \
+    || die "could not enable the admin second factor in $db"
+  echo "TM_ADMIN_TOTP_SECRET=$secret" >>"$ENV_FILE"
 }
 
 # Turns the seed response into KEY=value lines. Node is there anyway (the web repo needs it).
@@ -113,12 +132,28 @@ const account = (name, prefix) => {
   put(`${prefix}_EMAIL`, entry.email);
   if (entry.password) put(`${prefix}_PASSWORD`, entry.password); // the passkey-only account has none
   put(`${prefix}_MAILBOX_ID`, entry.mailboxId);
+  put(`${prefix}_ID`, entry.id);
 };
 account("user", "TM_USER");
 account("delegatedAdmin", "TM_DELEGATED_ADMIN");
 account("mfa", "TM_MFA");
 account("passkeyOnly", "TM_PASSKEY");
 account("disabled", "TM_DISABLED");
+account("drive", "TM_DRIVE");
+account("noDrive", "TM_NODRIVE");
+// The demo admin owns the fixture domains and shared mailboxes; it is the primary admin (admin:users, admin:domains, admin:system).
+put("TM_ADMIN_EMAIL", seed.owner.email);
+put("TM_ADMIN_PASSWORD", seed.owner.password);
+put("TM_ADMIN_ID", seed.owner.id);
+put("TM_DOMAIN_MAIN_ID", seed.domains.main.id);
+put("TM_DOMAIN_ROUTING_ID", seed.domains.routing.id);
+put("TM_SNOOZED_MESSAGE_ID", seed.snoozedMessageId);
+put("TM_SCHEDULED_MESSAGE_ID", seed.scheduledMessageId);
+put("TM_TEMPLATE_IDS", seed.templates.map((template) => template.id).join(","));
+put("TM_ROUTING_CATCHALL_RULE_ID", seed.routing.catchAllRuleId);
+put("TM_DRIVE_BIG_FILE_ID", seed.drive.bigFileId);
+put("TM_DRIVE_PUBLIC_ITEM_ID", seed.drive.publicLink.itemId);
+put("TM_DRIVE_PUBLIC_TOKEN", seed.drive.publicLink.token);
 put("TM_MFA_TOTP_SECRET", seed.totp.secret);
 put("TM_MFA_RECOVERY_CODES", seed.totp.recoveryCodes.join(","));
 for (const box of seed.sharedMailboxes) {

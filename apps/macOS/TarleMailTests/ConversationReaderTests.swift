@@ -7,7 +7,8 @@ import TMModel
 /// Conversations, View Original, Save Attachments, the message window and the View menu on the fake server (plans/01
 /// M1, M3.2, M3.3).
 @MainActor
-@Suite("Conversation reader and message commands")
+// Serialized: `theExpandAllPreferenceOpensEveryMessage` sets a user default that every conversation of the suite reads.
+@Suite("Conversation reader and message commands", .serialized)
 struct ConversationReaderTests {
     private func window(selecting selection: MailSelection = .mailbox("mb1~inbox")) async throws -> (MailWindowModel, AccountSession) {
         let (app, session) = try await signedInApp()
@@ -33,7 +34,7 @@ struct ConversationReaderTests {
         #expect(list.rows.map(\.id) == ["c3", "c2", "c1"])
         model.showsConversations = true
         #expect(await eventually { list.rows.map(\.id) == ["c3"] })
-        #expect(list.rows.first?.threadCount == 3)
+        #expect(await eventually { list.rows.first?.threadCount == 3 })
         model.showsConversations = false
         #expect(await eventually { list.rows.count == 3 })
     }
