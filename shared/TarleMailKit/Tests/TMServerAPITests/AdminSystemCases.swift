@@ -19,15 +19,15 @@ private let deliveryJSON = #"""
 
 private let usageJSON = #"""
 {"timeZone":"Europe/Berlin",
- "billing":{"day":15,"start":"2026-11-15T00:00:00.000Z","end":"2026-12-15T00:00:00.000Z","days":30,"elapsedDays":7},
+ "billing":{"day":15,"start":"2026-11-15T00:00:00.000Z","end":"2026-12-15T00:00:00.000Z","days":30,"elapsedDays":7.5},
  "daily":[{"date":"2026-11-21","received":10,"spam":2,"sent":4,"failed":1}],
  "totals":{"received":300,"spam":20,"sent":100,"failed":3},
  "meters":[{"id":"d1Read","group":"d1","kind":"flow","unit":"count","available":true,"used":1200,"projected":5000,"included":25000000,"level":"ok","cost":0},
            {"id":"provider:resend","group":"sending","kind":"flow","unit":"count","available":true,"used":50,"projected":200,"included":null,"level":null,"cost":0,
             "provider":{"label":"Resend","today":3,"perDay":100}},
            {"id":"r2Storage","group":"r2","kind":"storage","unit":"bytes","available":false,"reason":"No R2 analytics"}],
- "forecast":{"base":5,"overage":1.5,"total":6.5,"lines":[{"id":"workers","cost":1.5}],"curve":[{"day":0,"cost":0},{"day":7,"cost":0.4}]},
- "services":[{"id":"d1","available":true,"cost":1.5,"soFar":0.4,"curve":[{"day":7,"cost":0.4}],"status":{"kind":"expected","day":22},
+ "forecast":{"base":5,"overage":1.5,"total":6.5,"lines":[{"id":"workers","cost":1.5}],"curve":[{"day":0,"cost":0},{"day":7.5,"cost":0.4}]},
+ "services":[{"id":"d1","available":true,"cost":1.5,"soFar":0.4,"curve":[{"day":7.5,"cost":0.4}],"status":{"kind":"expected","day":22},
               "items":[{"id":"d1Read","ratio":0.2,"cost":1.5}]},
              {"id":"r2","available":false,"cost":0,"soFar":0,"curve":[],"status":{"kind":"within"},"items":[]},
              {"id":"worker","available":true,"cost":0,"soFar":0,"curve":[],"status":{"kind":"exceeded","day":3},"items":[]}],
@@ -283,7 +283,7 @@ let adminSystemCases: [APICase] = [
 ]
 
 private func expectUsage(_ usage: UsageOverview) {
-    #expect(usage.timeZone == "Europe/Berlin" && usage.billing.day == 15 && usage.billing.days == 30 && usage.billing.elapsedDays == 7)
+    #expect(usage.timeZone == "Europe/Berlin" && usage.billing.day == 15 && usage.billing.days == 30 && usage.billing.elapsedDays == 7.5)
     #expect(usage.billing.start == date("2026-11-15T00:00:00.000Z") && usage.billing.end == date("2026-12-15T00:00:00.000Z"))
     #expect(usage.daily == [.init(date: "2026-11-21", received: 10, spam: 2, sent: 4, failed: 1)])
     #expect(usage.totals == .init(received: 300, spam: 20, sent: 100, failed: 3))
@@ -296,7 +296,7 @@ private func expectUsage(_ usage: UsageOverview) {
     #expect(provider?.included == nil && provider?.level == nil && provider?.provider == .init(label: "Resend", today: 3, perDay: 100))
     #expect(!usage.meters[2].available && usage.meters[2].figures == nil && usage.meters[2].reason == "No R2 analytics")
     #expect(usage.forecast.base == 5 && usage.forecast.overage == 1.5 && usage.forecast.total == 6.5)
-    #expect(usage.forecast.lines == [.init(id: "workers", cost: 1.5)] && usage.forecast.curve.map(\.day) == [0, 7])
+    #expect(usage.forecast.lines == [.init(id: "workers", cost: 1.5)] && usage.forecast.curve.map(\.day) == [0, 7.5])
     #expect(usage.services.map(\.status) == [.expected(day: 22), .within, .exceeded(day: 3)])
     #expect(usage.services[0].items == [.init(id: "d1Read", ratio: 0.2, cost: 1.5)] && !usage.services[1].available)
     let user = usage.users[0]

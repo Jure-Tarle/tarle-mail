@@ -122,6 +122,10 @@ public final class MessageListModel {
     private var lastAppliedReload = 0
     /// Messages per thread of the last read, for the rows of a grouped list.
     private var threadSizes: [String: Int] = [:]
+    /// The last cached message the list has read, where the next cache page starts.
+    private var readTail: EmailCursor?
+    /// Threads that have a row, while the list is grouped.
+    private var listedThreads: Set<String> = []
 
     public init(session: AccountSession, selection: MailSelection, pageSize: Int = 100, groupsConversations: Bool = false) {
         self.session = session
@@ -204,6 +208,7 @@ public final class MessageListModel {
                     sources: sources ?? [], keyword: selection == .flagged ? .flagged : nil, after: nil, limit: limit + 1)
                 hasMoreLocal = page.count > limit
                 fetched = Array(page.prefix(limit))
+                readTail = fetched.last.map { EmailCursor(receivedAt: $0.receivedAt, id: $0.id) }
             }
             let sizes = groups ? await loadThreadSizes(of: fetched) : [:]
             guard ticket > lastAppliedReload else { return }
@@ -230,6 +235,7 @@ public final class MessageListModel {
         let visible = fetched.filter { !heldIDs.contains($0.id) }
         let listed = groupsConversations && serverView == nil ? Self.newestPerThread(visible) : visible
         rows = listed.map(row(for:))
+        listedThreads = groupsConversations ? Set(listed.map(\.threadId)) : []
         selectedIDs = keepSelection(of: selectedIDs, visible: visible, listed: listed)
         newMailCount = heldIDs.count
         hasMore = serverView != nil ? serverHasMore : (hasMoreLocal || !serverExhausted)
@@ -298,24 +304,54 @@ public final class MessageListModel {
             await reload()
             return
         }
-        if !hasMoreLocal {
-            do {
-                var loaded = 0
-                for source in sources ?? [] {
-                    loaded += try await session.services.engine.loadOlder(mailboxId: source)
-                }
-                if loaded == 0 {
-                    serverExhausted = true
-                    hasMore = false
-                    return
-                }
-            } catch {
-                olderFailure = LoadFailure(error)
+        if hasMoreLocal {
+            await appendCachedPage()
+            return
+        }
+        do {
+            var loaded = 0
+            for source in sources ?? [] {
+                loaded += try await session.services.engine.loadOlder(mailboxId: source)
+            }
+            if loaded == 0 {
+                serverExhausted = true
+                hasMore = false
                 return
             }
+        } catch {
+            olderFailure = LoadFailure(error)
+            return
         }
+        // What the server added can sort between rows already read, so the list is read again from the top.
         limit += pageSize
         await reload()
+    }
+
+    /// Adds the next page of the cache below the rows shown and keeps the rows built so far, so a page costs the same
+    /// at any depth. Falls back to a full read when the cache or the list changed while the page was read.
+    private func appendCachedPage() async {
+        let tail = readTail
+        reloadsStarted += 1
+        let ticket = reloadsStarted
+        do {
+            let feed = MessageFeed(store: session.services.store)
+            let page = try await feed.page(
+                sources: sources ?? [], keyword: selection == .flagged ? .flagged : nil, after: tail, limit: pageSize + 1)
+            let fresh = Array(page.prefix(pageSize))
+            let groups = groupsConversations
+            let sizes = groups ? await loadThreadSizes(of: fresh) : [:]
+            limit += pageSize
+            guard ticket > lastAppliedReload, readTail == tail else { return await reload() }
+            lastAppliedReload = ticket
+            hasMoreLocal = page.count > pageSize
+            readTail = fresh.last.map { EmailCursor(receivedAt: $0.receivedAt, id: $0.id) } ?? tail
+            threadSizes.merge(sizes) { _, new in new }
+            let listed = groups ? fresh.filter { listedThreads.insert($0.threadId).inserted } : fresh
+            rows += listed.map(row(for:))
+            hasMore = hasMoreLocal || !serverExhausted
+        } catch {
+            olderFailure = LoadFailure(error)
+        }
     }
 
     // MARK: Server-side views

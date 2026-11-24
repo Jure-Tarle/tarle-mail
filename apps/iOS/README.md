@@ -16,8 +16,11 @@ I9 hängt an der Rolle `admin` und an einem Geräteschlüssel (`AccountFeatures.
 
 ```bash
 scripts/generate-project.sh
-xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-iOS -destination 'platform=iOS Simulator,OS=latest,name=iPhone 17e'
+xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-iOS -destination 'platform=iOS Simulator,OS=latest,name=iPhone 17e'            # Testplan Unit (Standard)
+xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-iOS -destination 'platform=iOS Simulator,OS=latest,name=iPhone 17e' -testPlan E2E   # UI-Tests
 ```
+
+Der Standardplan `Unit` führt nur die Unit-Tests aus; die UI-Tests laufen mit `-testPlan E2E` (oder `scripts/test-e2e.sh ios '<Ziel>'`, siehe `docs/contract-tests.md`).
 
 Mit dem Startargument `-uiTesting` nutzt ein Debug-Build eine eingebaute Testumgebung ohne Server.
 

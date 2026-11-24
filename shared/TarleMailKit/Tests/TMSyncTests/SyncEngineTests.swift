@@ -346,6 +346,38 @@ func expectSameCache(delta: AccountStore, full: AccountStore, server: FakeMailSe
         #expect(try await device.store.thread(id: "t-p0") != nil)
     }
 
+    @Test func loadOlderFillsTheGapBehindAThreadSibling() async throws {
+        let server = makeServer()
+        // The newest message shares a thread with the oldest one, so the first pass caches the oldest message too.
+        server.addEmail(email("e0", at: 0, thread: "shared"))
+        for i in 1..<7 { server.addEmail(email("e\(i)", at: Double(i))) }
+        server.addEmail(email("e7", at: 7, thread: "shared"))
+        let device = try Harness(server: server, pageSize: 3)
+        #expect(await device.engine.sync().isUpToDate)
+        #expect(try await device.store.emails(inMailbox: inbox, limit: 10).map(\.id) == ["e7", "e6", "e5", "e0"])
+
+        #expect(try await device.engine.loadOlder(mailboxId: inbox) == 3)
+        #expect(try await device.engine.loadOlder(mailboxId: inbox) == 1)
+        #expect(try await device.engine.loadOlder(mailboxId: inbox) == 0)
+        #expect(try await device.store.emails(inMailbox: inbox, limit: 20).map(\.id) == (0..<8).reversed().map { "e\($0)" })
+    }
+
+    @Test func loadOlderRestartsWhenThePageEndMovedAway() async throws {
+        let server = makeServer()
+        for i in 0..<8 { server.addEmail(email("m\(i)", at: Double(i))) }
+        let device = try Harness(server: server, pageSize: 3)
+        #expect(await device.engine.sync().isUpToDate)
+        #expect(try await device.engine.loadOlder(mailboxId: inbox) == 3)
+
+        // The page ended at m2, which now leaves the mailbox.
+        server.updateEmail("m2") { $0.mailboxIds = [archive] }
+        #expect(await device.engine.sync().isUpToDate)
+        #expect(try await device.engine.loadOlder(mailboxId: inbox) == 1)
+        #expect(try await device.engine.loadOlder(mailboxId: inbox) == 1)
+        #expect(try await device.engine.loadOlder(mailboxId: inbox) == 0)
+        #expect(try await device.store.emails(inMailbox: inbox, limit: 20).map(\.id) == ["m7", "m6", "m5", "m4", "m3", "m1", "m0"])
+    }
+
     @Test func manyChangesArriveInPages() async throws {
         let server = makeServer()
         let device = try Harness(server: server, maxChanges: 2)

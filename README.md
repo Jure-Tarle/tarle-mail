@@ -72,7 +72,7 @@ Beide Mechanismen hat der Tarle-Mail-Fork bewusst entfernt; siehe [NOTICE.md](ht
 
 - `apps/macOS/` und `apps/iOS/`: die beiden Apps mit ihren Tests und je einem README (Stand, Bauen, Testen).
 - `shared/TarleMailKit/`: das gemeinsame Swift-Package mit seinen Tests (`swift test --package-path shared/TarleMailKit`).
-- `scripts/`: `generate-project.sh`, `contract-server.sh` (Vertragstests gegen das Web-Repo), `check-localization.sh`, `test-all.sh`.
+- `scripts/`: `generate-project.sh`, `contract-server.sh` und `test-contract.sh` (Vertragstests gegen das Web-Repo), `test-e2e.sh` (UI-Tests, Testplan `E2E`), `check-localization.sh`, `check-test-plans.sh`, `test-all.sh`.
 - `plans/`: Baupläne und Anforderungen.
 - `docs/`: Hintergrunddokumentation, `docs/qa/` (Prüfprotokolle), `docs/perf/` (Messungen), `docs/reference/` (Referenzen zur Web-App und zur iOS-Gestaltung).
 
