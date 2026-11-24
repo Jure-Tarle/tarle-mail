@@ -1495,6 +1495,17 @@
         }
       }
     },
+    "Attachment Actions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anhang-Aktionen"
+          }
+        }
+      }
+    },
     "Attachments": {
       "extractionState": "manual",
       "localizations": {
@@ -8557,6 +8568,17 @@
         }
       }
     },
+    "Save to Drive": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Drive sichern"
+          }
+        }
+      }
+    },
     "Save to Files": {
       "extractionState": "manual",
       "localizations": {
@@ -9268,6 +9290,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vorschau anzeigen"
+          }
+        }
+      }
+    },
+    "Show in Drive": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Drive zeigen"
           }
         }
       }
@@ -10071,6 +10104,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die Verwaltung wurde gesperrt: Die Zeit ist abgelaufen, oder du hast dich anderswo angemeldet."
+          }
+        }
+      }
+    },
+    "The attachment could not be saved to Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Anhang konnte nicht in Drive gesichert werden."
           }
         }
       }
@@ -11135,6 +11179,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese Nachricht existiert nicht mehr."
+          }
+        }
+      }
+    },
+    "This message or attachment does not exist any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Nachricht oder dieser Anhang existiert nicht mehr."
           }
         }
       }
@@ -12216,6 +12271,17 @@
         }
       }
     },
+    "You are offline. Try again when the connection is back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist offline. Versuche es erneut, sobald die Verbindung wieder da ist."
+          }
+        }
+      }
+    },
     "You are on a mobile connection and the upload is %@. It may use a lot of your data plan.": {
       "extractionState": "manual",
       "localizations": {
@@ -12337,6 +12403,17 @@
         }
       }
     },
+    "Your Drive is full. Free up space in Drive, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Drive ist voll. Schaffe Platz in Drive und versuche es dann erneut."
+          }
+        }
+      }
+    },
     "Your access to the mailbox does not allow this.": {
       "extractionState": "manual",
       "localizations": {
@@ -12410,6 +12487,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein Konto darf das nicht."
+          }
+        }
+      }
+    },
+    "Your account is not allowed to save to Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto darf nicht in Drive sichern."
           }
         }
       }
@@ -12711,6 +12799,17 @@
         }
       }
     },
+    "“%@” is already in Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ ist schon in Drive."
+          }
+        }
+      }
+    },
     "“%@” is not an email address.": {
       "extractionState": "manual",
       "localizations": {
@@ -12718,6 +12817,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "„%@“ ist keine E-Mail-Adresse."
+          }
+        }
+      }
+    },
+    "“%@” saved to Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ in Drive gesichert."
           }
         }
       }

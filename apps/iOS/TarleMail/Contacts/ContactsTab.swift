@@ -134,7 +134,7 @@ private struct ContactRow: View {
                 if contact.title != contact.email {
                     Text(verbatim: contact.email)
                         .font(TMTypography.secondary)
-                        .foregroundStyle(TMColor.secondaryLabel)
+                        .foregroundStyle(.tmSecondary)
                         .lineLimit(1)
                 }
             }

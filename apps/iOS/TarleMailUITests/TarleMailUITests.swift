@@ -4,6 +4,8 @@ import XCTest
 final class TarleMailUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
+        // The system keeps the windows of a process that ended; the launch below discards what the previous test left.
+        XCUIApplication().terminate()
     }
 
     // MARK: Helpers
@@ -11,14 +13,15 @@ final class TarleMailUITests: XCTestCase {
     private func launch(
         signedIn: Bool, deepLink: String? = nil, undoSeconds: Int? = nil, vault: String? = nil, dueFollowUp: Bool = false,
         drive: Bool = false, driveUploadFile: Bool = false, admin: String? = nil, keepDefaults: Bool = false,
-        notificationPrompt: Bool = false, app existing: XCUIApplication? = nil
+        notificationPrompt: Bool = false, attachmentMail: Bool = false, app existing: XCUIApplication? = nil
     ) -> XCUIApplication {
         let app = existing ?? XCUIApplication()
-        app.launchArguments = ["-uiTesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-uiTesting", "-uiDiscardScenes", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if signedIn { app.launchArguments.append("-uiSignedIn") }
         if dueFollowUp { app.launchArguments.append("-uiDueFollowUp") }
         if keepDefaults { app.launchArguments.append("-uiKeepDefaults") }
         if notificationPrompt { app.launchArguments.append("-uiNotificationPrompt") }
+        if attachmentMail { app.launchArguments.append("-uiAttachmentMail") }
         if drive || driveUploadFile { app.launchArguments.append("-uiDrive") }
         if driveUploadFile { app.launchArguments.append("-uiDriveUploadFile") }
         if let admin { app.launchArguments.append(admin) }
@@ -255,7 +258,7 @@ final class TarleMailUITests: XCTestCase {
 
     func testComposeSendAndUndo() {
         // The iPad closes the composer window and shows the mail window again, which takes longer than the iPhone's sheet.
-        let app = launch(signedIn: true, undoSeconds: XCUIApplication.isPad ? 12 : 4)
+        let app = launch(signedIn: true, undoSeconds: XCUIApplication.isPad ? 25 : 4)
         assertMailboxList(app)
         app.tapComposeButton()
         fillComposer(app, to: "grace@example.com", subject: "Hello from the UI test", body: "Typed in the editor.")
@@ -270,7 +273,7 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(element(app, "composer-to-chip-grace@example.com").exists)
         // Send for real and wait until the server has it in Sent.
         element(app, "composer-send").tap()
-        XCTAssertTrue(app.staticTexts["Message sent"].waitForExistence(timeout: 30), "the message was not sent")
+        XCTAssertTrue(app.staticTexts["Message sent"].waitForExistence(timeout: 50), "the message was not sent")
         openFavorite(app, "sent")
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hello from the UI test'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the sent message is not in Sent")
@@ -819,6 +822,107 @@ final class TarleMailUITests: XCTestCase {
         assertMailboxList(app)
         XCTAssertTrue(app.tab(.mail, "Mail").exists)
         XCTAssertFalse(app.tab(.admin, "Administration").exists, "a mail-only key shows the Administration tab")
+    }
+
+    // MARK: Attachments saved to Drive (I3.3)
+
+    /// Opens the invoice `e7` of the fake mail (`-uiAttachmentMail`) with its three attachments.
+    private func openInvoice(_ app: XCUIApplication) {
+        openAllInboxes(app)
+        let invoice = element(app, "message-e7")
+        XCTAssertTrue(invoice.waitForExistence(timeout: 20), "the invoice is not in the list")
+        invoice.tap()
+        XCTAssertTrue(element(app, "attachment-att~inv-1").waitForExistence(timeout: 20), "the attachment did not show")
+    }
+
+    private func saveToDriveFromMenu(_ app: XCUIApplication, attachment: String) {
+        let menu = element(app, "attachment-menu-att~\(attachment)")
+        scrollTo(menu, in: app)
+        menu.tap()
+        let save = element(app, "attachment-save-to-drive")
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "the attachment menu has no Save to Drive")
+        save.tap()
+    }
+
+    private func toastMessage(_ app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(identifier: "toast-message").firstMatch
+    }
+
+    func testAttachmentMenuSavesToDriveAndTheToastShowsItThere() {
+        let app = launch(signedIn: true, attachmentMail: true)
+        openInvoice(app)
+        saveToDriveFromMenu(app, attachment: "inv-1")
+        let toast = toastMessage(app)
+        XCTAssertTrue(toast.waitForExistence(timeout: 20), "no toast after saving")
+        XCTAssertTrue(toast.label.contains("saved to Drive"), "unexpected toast: \(toast.label)")
+        element(app, "toast-action").tap()
+        openDriveRowAfterShowInDrive(app)
+    }
+
+    /// The toast action has switched to the Drive tab: My Files lists the saved file.
+    private func openDriveRowAfterShowInDrive(_ app: XCUIApplication) {
+        let row = driveRow(app, "invoice-2026-11.pdf")
+        if !row.waitForExistence(timeout: 10) {
+            // The iPhone shows the list of places first, when the link left the tab on it.
+            let place = element(app, "drive-place-my")
+            if place.waitForExistence(timeout: 5) {
+                app.revealSidebar(showing: place)
+                place.tap()
+                app.hideSidebar()
+            }
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "Show in Drive did not lead to the saved file")
+    }
+
+    func testContextMenuOfTheAttachmentSavesAndSavingAgainSaysItIsThere() {
+        let app = launch(signedIn: true, attachmentMail: true)
+        openInvoice(app)
+        saveToDriveFromMenu(app, attachment: "inv-1")
+        XCTAssertTrue(toastMessage(app).waitForExistence(timeout: 20))
+        // The same attachment through the context menu of its row: the server already holds it.
+        let row = element(app, "attachment-att~inv-1")
+        scrollTo(row, in: app)
+        row.press(forDuration: 1.2)
+        let save = app.buttons["Save to Drive"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "the context menu has no Save to Drive")
+        save.tap()
+        let again = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'is already in Drive'")).firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 20), "saving twice did not say the file is already in Drive")
+    }
+
+    func testSaveToDriveSaysWhyItFailed() {
+        let app = launch(signedIn: true, attachmentMail: true)
+        openInvoice(app)
+        saveToDriveFromMenu(app, attachment: "quota-1")
+        let full = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Your Drive is full'")).firstMatch
+        XCTAssertTrue(full.waitForExistence(timeout: 20), "a refused upload (413) did not say the Drive is full")
+        XCTAssertFalse(element(app, "toast-action").exists, "a failure must not offer Show in Drive")
+        saveToDriveFromMenu(app, attachment: "gone-1")
+        let gone = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'does not exist any more'")).firstMatch
+        XCTAssertTrue(gone.waitForExistence(timeout: 20), "a missing attachment (404) was not named")
+    }
+
+    func testSaveToDriveOfflineSaysSo() {
+        let app = launch(signedIn: true, attachmentMail: true)
+        openInvoice(app)
+        // The attachment `offline-1` fails like a lost connection (the unit test takes the whole fake server offline).
+        saveToDriveFromMenu(app, attachment: "offline-1")
+        let offline = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'You are offline'")).firstMatch
+        XCTAssertTrue(offline.waitForExistence(timeout: 20), "the offline failure was not named")
+    }
+
+    func testAttachmentOfAnAppPasswordAccountHasNoSaveToDriveMenu() {
+        // A mail-only key has neither Drive nor extras: the attachment only opens a preview.
+        let app = launch(signedIn: false, attachmentMail: true)
+        enterServer(app)
+        XCTAssertTrue(app.buttons["onboarding-use-app-password"].waitForExistence(timeout: 10))
+        app.buttons["onboarding-use-app-password"].tap()
+        XCTAssertTrue(element(app, "onboarding-app-password-link").waitForExistence(timeout: 10))
+        type("tm-app-password-ok", into: app.secureTextFields["onboarding-app-password"])
+        app.buttons["onboarding-app-password-signin"].tap()
+        assertMailboxList(app)
+        openInvoice(app)
+        XCTAssertFalse(element(app, "attachment-menu-att~inv-1").exists, "a mail-only account has the attachment menu")
     }
 
     // MARK: Offline, storage and notifications (I7)

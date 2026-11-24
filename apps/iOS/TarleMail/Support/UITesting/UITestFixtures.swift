@@ -58,7 +58,7 @@ enum UITestFixtures {
         let container = FileManager.default.temporaryDirectory.appending(path: "tm-uitest-\(UUID().uuidString)", directoryHint: .isDirectory)
         UITestNetwork.use(mail)
         let http = FakeHTTPClient(
-            extras: FakeExtrasServer(mail: mail, dueFollowUp: dueFollowUp), admin: admin.map(FakeAdminServer.init))
+            extras: FakeExtrasServer(mail: mail, dueFollowUp: dueFollowUp), saves: FakeAttachmentSaves(mail: mail), admin: admin.map(FakeAdminServer.init))
         return AppEnvironmentConfiguration(
             container: container, http: http, authTransport: FakeAuthTransport(), credentials: InMemoryCredentialStore(),
             undoSendDelay: .zero,
@@ -134,6 +134,7 @@ struct FakeAuthTransport: AuthTransport {
 
 struct FakeHTTPClient: HTTPClient {
     let extras: FakeExtrasServer
+    let saves: FakeAttachmentSaves
     let drive = FakeDrive()
     /// Nil for an ordinary account: the administration routes then answer like the real server does to a plain user.
     var admin: FakeAdminServer?
@@ -149,6 +150,9 @@ struct FakeHTTPClient: HTTPClient {
         let isDeviceKey = request.credential?.bearerKey == UITestFixtures.deviceKey
         if request.url.path.hasPrefix("/api/v1/drive/") {
             return try Self.checked(isDeviceKey ? drive.respond(request) : FakeAuthTransport.json(403, ["error": "Forbidden"]))
+        }
+        if let response = try saves.handle(request, isDeviceKey: isDeviceKey, drive: drive) {
+            return try Self.checked(response)
         }
         let path = request.url.path
         if path.hasPrefix("/api/v1/admin/") || path == "/api/v1/me/admin-session" || path == "/api/v1/me/step-up" {

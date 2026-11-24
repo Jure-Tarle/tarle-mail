@@ -32,6 +32,7 @@ struct RootView: View {
                 }
             }
             .onOpenURL { open($0) }
+            .discardingRestoredScenes(container.launch.discardsRestoredScenes)
             .onChange(of: scenePhase, initial: true) {
                 Task { await container.activity.scenePhaseChanged(scene: sceneID, phase: scenePhase) }
             }

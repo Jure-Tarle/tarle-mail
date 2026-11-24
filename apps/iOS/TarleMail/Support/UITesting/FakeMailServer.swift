@@ -35,7 +35,9 @@ final class FakeMailData: Sendable {
     private let offline = Mutex(false)
     private let connections = Mutex(0)
 
-    init() {
+    /// `-uiAttachmentMail` adds an invoice `e7` with four attachments to the inbox, for the tests of Save to Drive: the
+    /// invoice saves, the archive is refused with 413 (quota), `gone` answers 404 and `offline` fails like a lost connection.
+    init(arguments: [String] = ProcessInfo.processInfo.arguments) {
         let now = Date()
         func hours(_ value: Double) -> Date { now.addingTimeInterval(-value * 3600) }
         let grace = EmailAddress(name: "Grace Hopper", email: "grace@example.com")
@@ -82,6 +84,16 @@ final class FakeMailData: Sendable {
         ]
         state.withLock { state in
             for message in messages { state.messages[message.summary.id] = message }
+        }
+        if arguments.contains("-uiTesting"), arguments.contains("-uiAttachmentMail") {
+            deliver(
+                id: "e7", from: grace, subject: "Invoice November", preview: "The invoice and two more files are attached.",
+                attachments: [
+                    Attachment(blobId: BlobRef(kind: .attachment, id: "inv-1"), name: "invoice-2026-11.pdf", type: "application/pdf", size: 48_000),
+                    Attachment(blobId: BlobRef(kind: .attachment, id: "quota-1"), name: "archive.zip", type: "application/zip", size: 2_000),
+                    Attachment(blobId: BlobRef(kind: .attachment, id: "gone-1"), name: "removed.txt", type: "text/plain", size: 100),
+                    Attachment(blobId: BlobRef(kind: .attachment, id: "offline-1"), name: "offline.txt", type: "text/plain", size: 100),
+                ])
         }
     }
 

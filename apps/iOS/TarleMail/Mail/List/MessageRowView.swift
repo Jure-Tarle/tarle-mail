@@ -50,13 +50,13 @@ struct MessageRowView: View {
                     if preferences.previewLines > 0 {
                         Text(verbatim: email.preview)
                             .font(TMTypography.preview)
-                            .foregroundStyle(TMColor.secondaryLabel)
+                            .foregroundStyle(.tmSecondary)
                             .lineLimit(preferences.previewLines)
                     }
                     Spacer(minLength: 0)
                     if email.hasAttachment {
                         Image(systemName: "paperclip")
-                            .foregroundStyle(TMColor.secondaryLabel)
+                            .foregroundStyle(.tmSecondary)
                     }
                     if isFlagged {
                         Image(systemName: "flag.fill")
@@ -85,7 +85,7 @@ struct MessageRowView: View {
             if !isLarge { Spacer(minLength: 4) }
             Text(verbatim: email.receivedAt.rowTimestamp)
                 .font(TMTypography.timestamp)
-                .foregroundStyle(TMColor.secondaryLabel)
+                .foregroundStyle(.tmSecondary)
         }
     }
 

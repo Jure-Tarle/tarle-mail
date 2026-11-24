@@ -14,6 +14,8 @@ struct MessageCardView: View {
 
     @Environment(\.openURL) private var openURL
     @Environment(ComposeCoordinator.self) private var composer
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(AppRouter.self) private var router
     @Environment(LocalPreferences.self) private var preferences
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -24,6 +26,7 @@ struct MessageCardView: View {
     @State private var preview: PreviewItem?
     @State private var attachmentFailure: String?
     @State private var downloading: Set<String> = []
+    @State private var savingToDrive: Set<String> = []
 
     init(session: AccountSession, email: EmailSummary, isExpanded: Bool, toggle: @escaping () -> Void) {
         self.session = session
@@ -270,31 +273,79 @@ struct MessageCardView: View {
         if !files.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(files, id: \.blobId) { attachment in
-                    Button {
-                        open(attachment)
-                    } label: {
-                        HStack {
-                            if downloading.contains(attachment.blobId.encoded) {
-                                ProgressView()
-                            } else {
-                                Image(systemName: "paperclip")
-                            }
-                            VStack(alignment: .leading) {
-                                Text(verbatim: AttachmentLoader.fileName(for: attachment))
-                                    .font(TMTypography.body)
-                                Text(attachment.size.formatted(.byteCount(style: .file)))
-                                    .font(TMTypography.secondary)
-                                    .foregroundStyle(TMColor.secondaryLabel)
-                            }
-                            Spacer()
-                        }
-                        .padding(12)
-                        .background(TMColor.secondaryBackground, in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Opens a preview")
+                    attachmentRow(attachment)
                 }
             }
+        }
+    }
+
+    private func attachmentRow(_ attachment: Attachment) -> some View {
+        let id = attachment.blobId.encoded
+        let canSaveToDrive = AttachmentDriveSave.canSave(attachment, features: session.features)
+        return HStack(spacing: 0) {
+            Button {
+                open(attachment)
+            } label: {
+                HStack {
+                    if downloading.contains(id) || savingToDrive.contains(id) {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "paperclip")
+                    }
+                    VStack(alignment: .leading) {
+                        Text(verbatim: AttachmentLoader.fileName(for: attachment))
+                            .font(TMTypography.body)
+                        Text(attachment.size.formatted(.byteCount(style: .file)))
+                            .font(TMTypography.secondary)
+                            .foregroundStyle(TMColor.secondaryLabel)
+                    }
+                    Spacer()
+                }
+                .padding(12)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens a preview")
+            .accessibilityIdentifier("attachment-\(id)")
+            if canSaveToDrive {
+                Menu {
+                    saveToDriveButton(attachment)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .disabled(savingToDrive.contains(id))
+                .accessibilityLabel("Attachment Actions")
+                .accessibilityIdentifier("attachment-menu-\(id)")
+            }
+        }
+        .background(TMColor.secondaryBackground, in: RoundedRectangle(cornerRadius: 12))
+        .contextMenu {
+            if canSaveToDrive { saveToDriveButton(attachment) }
+        }
+    }
+
+    private func saveToDriveButton(_ attachment: Attachment) -> some View {
+        Button {
+            saveToDrive(attachment)
+        } label: {
+            Label("Save to Drive", systemImage: "externaldrive.badge.plus")
+        }
+        .accessibilityIdentifier("attachment-save-to-drive")
+    }
+
+    private func saveToDrive(_ attachment: Attachment) {
+        let id = attachment.blobId.encoded
+        guard savingToDrive.insert(id).inserted else { return }
+        Task {
+            defer { savingToDrive.remove(id) }
+            let result = await AttachmentDriveSave.save(attachment, ofMessage: email.id, session: session)
+            toasts.show(
+                AttachmentDriveSave.toast(for: result, name: AttachmentLoader.fileName(for: attachment)) { [router, session] itemID in
+                    router.driveItem = itemID
+                    router.openDrive(for: session.features)
+                })
         }
     }
 
