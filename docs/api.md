@@ -145,6 +145,32 @@ alias records are inserted atomically. If Cloudflare routing fails, the new reco
 are removed and routing changes from that attempt are rolled back, preserving existing
 rules. If cleanup itself fails, the response reports that manual checking is needed.
 
+## Native app routes
+
+The native macOS and iOS apps use the routes below. They are thin wrappers around the same handlers as the session routes under `/api/*`, authenticated with a device key (`Authorization: Bearer ep_...`; sign in with `POST /api/auth/device`, which grants `jmap` plus the requested `mail:extras`, `settings`, `contacts` and `drive`). Administration needs the short-lived admin token as well (`X-Tarle-Admin-Token`, from `POST /api/v1/me/admin-session`). `/api/v1/*` and `/api/mobile/*` bypass Cloudflare Access, so every route does its own authentication; `tests/access-bypass.test.mjs` lists example paths. Errors are `401 { error: "Unauthorized" }` without a valid key and `403` for a missing scope, admin token or role. See [native-api.md](native-api.md) for the shared rules (scopes, ids, mailbox-restricted keys, `GET /api/v1/me`).
+
+| Scope | Route | Purpose | Details |
+| --- | --- | --- | --- |
+| `jmap` | `GET /api/v1/me` | Profile, role, capabilities, granted scopes, accessible mailboxes | [native-api.md](native-api.md) |
+| `jmap` | `POST`, `DELETE /api/v1/me/admin-session` | Issue or revoke the 12-hour admin token (password and TOTP or recovery code) | [native-api-b2.md](native-api-b2.md) |
+| `admin:users` | `POST /api/v1/me/step-up` | Step-up proof for `admin.password_reset` and `admin.recovery_link` | [native-api-b2.md](native-api-b2.md) |
+| `jmap` | `GET /api/v1/remote-images` | Image proxy for blocked remote content | [native-api-b4.md](native-api-b4.md) |
+| `jmap` | `PUT`, `DELETE /api/mobile/push` | Register or remove an APNs token and the device's public key; the answer carries `deliverable` | in this file, below |
+| `mail:extras` | `POST`, `DELETE /api/v1/messages/[id]/snooze`; `GET /api/v1/messages?view=snoozed\|scheduled`; `GET /api/v1/scheduled`; `GET /api/v1/messages/counts`; `POST /api/v1/send` with `scheduledAt`; `POST /api/v1/messages/[id]/reschedule`, `cancel-schedule`, `send-now` | Snooze, scheduled send, folder counts | [native-api-b3a.md](native-api-b3a.md) |
+| `mail:extras` | `GET`, `POST /api/v1/follow-ups`; `PATCH`, `DELETE /api/v1/follow-ups/[id]`; `POST /api/v1/messages/[id]/follow-up`; `GET`, `POST /api/v1/templates`; `PATCH`, `DELETE /api/v1/templates/[id]`; `GET`, `POST /api/v1/messages/[id]/notes`; `PATCH`, `DELETE .../notes/[noteId]`; `POST .../unsubscribe`; `GET .../authentication`, `bimi-logo`, `opens`; `POST .../attachments/[attachmentId]/save-to-drive` | Follow-ups, templates, conversation notes, unsubscribe, sender details, open tracking, save to Drive | [native-api-b3b.md](native-api-b3b.md) |
+| `settings` | `GET`, `PATCH /api/v1/settings/profile`, `compose`, `spam`, `trash-retention`, `shortcuts`, `recipient-addresses`, `remote-content`; `GET /api/v1/settings/attachment-policy`, `profile/avatar`; `PATCH .../time-zone`, `forwarding`; `GET`, `DELETE .../devices[/id]`; `GET`, `POST .../routing-rules`, `PATCH`, `DELETE .../routing-rules/[id]`; `GET`, `PATCH .../mailboxes/[id]`; `GET .../mailboxes/preferences`; `PUT .../mailboxes/order`, `colors` | Account and mailbox settings | [native-api-b4.md](native-api-b4.md) |
+| `contacts` | `GET`, `POST`, `PATCH`, `DELETE /api/v1/contacts`; `GET /api/v1/contacts/search`, `avatar`; `POST`, `DELETE /api/v1/contacts/block` | Contacts and block list | [native-api-b5.md](native-api-b5.md) |
+| `drive` | `/api/v1/drive/items` (list, create, bulk), `items/[id]` (rename, move, delete), `items/[id]/content`, `items/[id]/link`, `items/[id]/shares`, `folders`, `upload` (resumable parts), `attachments` | Drive browser, transfers, sharing | [native-api-b6.md](native-api-b6.md) |
+| `admin:users` | `/api/v1/admin/accounts[/id]` (list, create, update, delete, `restore`, `recovery`, `mailboxes`); `/api/v1/admin/mailboxes` (create) and `mailboxes/[id]` (get, update, delete, `access`, `aliases`, `ownership`, `storage`) | Users, mailboxes, sharing, aliases | [native-api-b7.md](native-api-b7.md) |
+| `admin:domains` | `/api/v1/admin/domains[/id]` (list, connect, update, remove, `check`, `dns`, `health`, `sending`, `receiving[/provider]`, `fallback`, `tracking`, `bimi`); `/api/v1/admin/routing-rules[/id]` | Domains, DNS, providers, routing | [native-api-b8.md](native-api-b8.md) |
+| `admin:system` | `/api/v1/admin/system/general`, `providers[/provider]`, `usage`, `ai-usage`, `audit-logs`, `activity`, `branding` (read), `webhooks[/id]` (`deliveries`, `test`, retry), `backups[/id]` (list, create, delete) | System administration (primary administrator) | [native-api-b9.md](native-api-b9.md) |
+
+Left in the web app on purpose: the own password, passkeys, TOTP setup, app passwords and API keys, provider credentials, changing the branding, restoring or downloading a backup and transferring the primary administrator.
+
+### Push registration
+
+`PUT /api/mobile/push` takes `{ platform: "apns", token, environment?, topic, publicKey, previews?, accountRef? }` with a device key that has the `jmap` scope and stores the registration; `DELETE` removes it. The answer is `{ ok: true, deliverable }`: `deliverable` is `true` only when the instance can send a push, either with its own APNs key (`APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`) or through a relay. Without either the server cannot deliver. The payload carries an encrypted preview (`mf.enc`) that only the device's key can read. Verifying delivery with a real device and the second macOS topic is still open (it needs the APNs key of the owner's developer team).
+
 ## Sending email
 
 Send email through `POST /api/v1/send`. `to`, `cc` and `bcc` accept either a comma-separated header string or an array of addresses; each entry may carry a display name (`"Maya Chen" <maya@example.net>`). A message can reach up to 50 recipients across the three fields. Attachments are optional and use Base64-encoded content:
