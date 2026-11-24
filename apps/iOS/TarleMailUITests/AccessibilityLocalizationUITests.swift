@@ -118,6 +118,10 @@ final class AccessibilityLocalizationUITests: XCTestCase {
         // an attachment and in docs/qa/ios/accessibility.md instead of failing. A contrast failure that names its
         // element fails; one without an element (the audit cannot say which) is listed as well.
         if issue.auditType == .contrast, issue.compactDescription.contains("nearly") || element == nil { return .known }
+        // List rows scrolled under the tab bar, the sync status line or the storage bar sit behind translucent material:
+        // the audit samples the material, not the row's background. Such text is not on screen to read (the element
+        // cannot be hit); the same row is audited when it is scrolled into view.
+        if issue.auditType == .contrast, let element, element.exists, !element.isHittable { return .ignore }
         let label = element?.label ?? "no element"
         if reviewed.contains(where: { $0.type == issue.auditType && $0.screen == screen && label.hasPrefix($0.label) }) {
             return .ignore
