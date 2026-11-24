@@ -274,6 +274,8 @@ final class TarleMailUITests: XCTestCase {
         // Send for real and wait until the server has it in Sent.
         element(app, "composer-send").tap()
         XCTAssertTrue(app.staticTexts["Message sent"].waitForExistence(timeout: 50), "the message was not sent")
+        // The closed composer leaves no window behind (a released composer window once showed "Preparing message…").
+        XCTAssertFalse(app.staticTexts["Preparing message…"].exists, "a composer window outlived its message")
         openFavorite(app, "sent")
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hello from the UI test'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the sent message is not in Sent")

@@ -1,6 +1,6 @@
 # iOS device matrix (plans/02 I11.1)
 
-Runs of 24.11.2026 on private simulators of Xcode with iOS 27.2: iPhone 17e and iPad Pro
+Runs of 24.11.2026 (R10: unit tests and both UI suites again) on private simulators of Xcode with iOS 27.2: iPhone 17e and iPad Pro
 11-inch (M5), portrait. Language and region are fixed to English by the scheme. The UI plan is `E2E` (58 tests: 54 in
 `TarleMailUITests`, 4 in `AccessibilityLocalizationUITests`), the unit plan `Unit`.
 
@@ -9,7 +9,7 @@ Runs of 24.11.2026 on private simulators of Xcode with iOS 27.2: iPhone 17e and 
 | Suite | Result |
 | --- | --- |
 | Unit tests (`Unit` plan, Swift Testing) | 91 tests in 21 suites passed (5 new: Save to Drive) |
-| UI tests (`E2E` plan) | Full run on an erased simulator: 58 started, 54 passed, 3 failed, 1 hung. The four were run again alone and passed: `testAccessibilityAuditOfKeyScreensAtLargestDynamicType` (the audit's contrast sample of the "Shared mailbox ticket" row, known flake of the message list), `testAdminUsersSearchAndCreate` ("the search did not take the keyboard", first use of the keyboard on a fresh simulator), `testAppPasswordAccountHidesExtrasContactsAndServerSettings` (hung for 10 minutes in the onboarding, the app never became idle; passed in 33 s alone), and `testSaveToDriveOfflineSaysSo` (a defect of the test, fixed: it went through Settings, which the iPhone reaches from the list only) |
+| UI tests (`E2E` plan) | R10, full run on an erased simulator (1347 s): 58 tests, 56 passed, 2 failed. `testAdminUsersSearchAndCreate` ("the search did not take the keyboard", first use of the keyboard on a fresh simulator) passed when run again alone. `testAccessibilityAuditOfKeyScreensAtLargestDynamicType` (one contrast finding on the "Shared mailbox ticket" row of the message list, the audit's sample) failed again alone and fails the same way on the commit before R10 (checked), so it is not caused by R10; open |
 
 ## iPad Pro 11-inch (M5)
 
@@ -21,14 +21,14 @@ Inboxes, as Mail does (`AppRouter.selectDefaultMailbox`).
 
 | Suite | Result |
 | --- | --- |
-| UI tests (`E2E` plan) | Full run on an erased simulator: 58 tests, 56 passed, 2 failed: `testAccessibilityAuditOfKeyScreens` (one contrast finding on the Settings section header "Mailboxes", sampling; filtered with a reason, then passed alone) and `testComposeSendAndUndo` (below, still failing: three runs, same step). 57 of 58 are green |
+| UI tests (`E2E` plan) | Full run on an erased simulator (R10): 58 tests, 58 passed, 0 failed (1860 s) |
 
 Before R9 the same suite had 8 failures on the iPad (53 tests, 45 passed). What each one was, and what changed:
 
 | Test | Cause | State |
 | --- | --- | --- |
 | `testCommandRRepliesToTheOpenMessage`, `testDraftSurvivesTermination` | A composer window of an earlier test comes back at the next launch (below). | Fixed: pass. |
-| `testComposeSendAndUndo` | Listed with the same cause before; it fails for another reason now (below). | Open. |
+| `testComposeSendAndUndo` | Listed with the same cause before; it failed for other reasons after R9 (below). | Fixed in R10: pass. |
 | `testOnboardingHappyPath` | After a sign-in the iPad shows the system alert "Save Password?" ("Passwort sichern?", in the language of the system, not of the app). It is an alert in the hierarchy of the app, not of Springboard; the helper looked in Springboard. Leaving out the `textContentType` of the fields does not stop it (tried, not kept). | Fixed: `dismissSavePasswordPrompt` looks at `alerts` of the app for "Not Now" or "Später". |
 | `testAccessibilityAuditOfKeyScreens` (42 findings), `testGermanKeyScreensDoNotClipText` (7) | Reviewed one by one against the screenshots, see `docs/qa/ios/accessibility.md`. One real defect: the secondary text of the selected message row (below). The rest are the audit sampling the dimmed list under the glass sidebar, system views, or text behind a form sheet. | Fixed or filtered with a reason: pass. |
 | `testAccessibilityAuditOfKeyScreensAtLargestDynamicType`, `testGermanKeyScreensAtLargestDynamicType` | "the unlock sheet did not appear": at the largest text size the floating tab bar of the iPad is wider than its frame and scrolls. The first tap on Administration (the last tab, half outside the bar) only scrolls the bar, the second selects it. Not an app defect. | Fixed in the test: it taps a second time when the sheet is not there. |
@@ -49,15 +49,30 @@ Verified in the suite, not only by hand: `testCommandNOpensTheComposer` leaves a
 (`testCommandRRepliesToTheOpenMessage`) found two `composer-subject` before and finds one now; `testDraftSurvivesTermination`
 ends the app with an open composer and gets the resumed draft.
 
-`testComposeSendAndUndo` is not green on the iPad (three runs, with the undo delay of the test at 12 and at 25 seconds, and
-with a coordinate tap instead of `tap()`): the Undo toast is found after the send, and gone when the test taps it a few
-seconds later. The failure hierarchy shows the main window with the toast "Message sent" and a second window that says
-"Preparing message…" (a `ComposerView` whose session has no model yet). So the send went through (or Undo ran) before the tap,
-in a test whose undo delay is much longer than that; and a window of the composer is alive at the end. Not understood and
-not fixed; it may be a product defect (a closed composer window that creates its session again after `release`) and needs a
-look at `ComposeWindowRoot` and `ComposeCoordinator.session(for:account:)`. Closing a composer window also left the app on the
-Home Screen in the simulator earlier; `ComposeWindowRoot.close()` activates another window before it closes the composer;
-check this on a device.
+### `testComposeSendAndUndo` on the iPad (R10)
+
+Three runs failed after R9 at the tap on the Undo toast; the toast was gone and the hierarchy showed "Message sent" and a
+second window "Preparing message…". Three causes, found with log lines in the coordinator and the window (the time stamps of one
+run: send 22:24:15, `dismissWindow` at once, "sent" 10 s later, then the composer session was created again):
+
+1. **Product defect: the closed composer window stayed alive.** `ComposeWindowRoot.close()` called `dismissWindow(id:value:)`;
+   the system kept the scene (the composer fields stayed in the accessibility tree for the 10 s of the send, the window was
+   only hidden behind the main window). When the coordinator released the session after "sent", the window rebuilt its body,
+   `session(for:account:)` created a new `ComposeSession` for the released request, and the window showed "Preparing message…"
+   with no way to close it but the window switcher. A person on the iPad would see that window in the window switcher / Stage
+   Manager after every send from a composer window. Fixed: `close()` marks the root as closed (it renders nothing and builds no
+   session) and destroys the scene session with `UIApplication.requestSceneSessionDestruction`; `dismissWindow` stays as the
+   fallback when the session is not known yet. The test now also asserts that no "Preparing message…" is left after the send.
+2. **Test defect: `-uiUndoDelay` was ignored.** `ComposerModel.loadPreferences()` replaces the undo delay with the account's
+   compose setting, which the fake server always answered with 10 s. The launch argument (25 s on the iPad) never reached the
+   composer; the test lost the race against the 10 s (`waitForNonExistence` of the composer took ~9 s because the old window
+   was still alive, see 1). The fake extras server now starts with `-uiUndoDelay` as its `undoSendSeconds`.
+3. **Product defect found on the way: Undo opened the old window.** SwiftUI keeps one window per `ComposeRequest` value; after
+   Undo the request was equal to the one of the closing window, so `openWindow` only activated the closed one (blank) and the
+   composer did not come back. Each reopening now has its own value (`ComposeRequest.reopened`, counted per session).
+
+Closing a composer window left the app on the Home Screen in the simulator earlier; `ComposeWindowRoot.close()` activates
+another window before it closes the composer; still to check on a device.
 
 ### Product changes found on the iPad
 
@@ -73,8 +88,10 @@ check this on a device.
   and Drive rows. Checked on the iPad screenshot of a selected message row.
 - Reader: "Save to Drive" for stored attachments (menu next to the attachment and its context menu; toast with "Show in Drive").
 
-Not covered by the layout of the iPad: the floating "New Message" button shows in the sidebar column over the mailbox rows
-(screenshots of the mailbox list at both text sizes); the plan wanted it in the toolbar on the iPad.
+- "New Message" (plans/02 I5.1: bottom bar on the iPhone, toolbar on the iPad): the floating round button showed on the iPad
+  over the mailbox rows of the sidebar column, because the columns of the split view report the compact size class. The
+  two lists now decide by their `MailRowStyle`: `.push` (iPhone stack) keeps the floating button, `.select` (iPad split view)
+  has a toolbar button (`square.and.pencil`) in the message list column only. The identifier stays `compose-button`.
 
 Screenshot: `screenshots/ipad-launch-portrait.png` (earlier run, before the default selection).
 

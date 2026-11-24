@@ -15,6 +15,8 @@ final class ComposeSession: Identifiable {
     private(set) var failure: LoadFailure?
     /// Days to wait for a reply before a reminder (`mail:extras`); armed on the sent message once it is out.
     var followUpDays: Int?
+    /// How often the composer was brought back into a window after Undo; each window gets a request of its own.
+    private var reopenings = 0
     /// Files of a shared item that are added once the model is ready.
     private var sharedFiles: [URL] = []
     private let undoDelay: Duration
@@ -27,6 +29,14 @@ final class ComposeSession: Identifiable {
         self.account = account
         self.undoDelay = undoDelay
         self.vault = vault
+    }
+
+    /// The request for a window that shows this composer again.
+    func reopeningRequest() -> ComposeRequest {
+        reopenings += 1
+        var reopened = request
+        reopened.reopened = reopenings
+        return reopened
     }
 
     /// Builds the model for the request and prepares it (identities, fields, signature). Safe to call again.
@@ -203,7 +213,7 @@ final class ComposeCoordinator {
         guard let model = session.model else { return }
         if await model.cancelSend() {
             // Back to editing: the composer opens again with everything as it was.
-            if opensInWindow { windowRequest = session.request } else { presented = session }
+            if opensInWindow { windowRequest = session.reopeningRequest() } else { presented = session }
         } else {
             toasts.show(Toast(message: String(localized: "The message was already sent.")))
         }

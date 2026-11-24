@@ -20,6 +20,9 @@ struct ComposeRequest: Codable, Hashable, Identifiable {
     var id = UUID()
     var account: AccountID
     var kind: Kind
+    /// How often the composer of this message was opened in a window again (Undo). SwiftUI keeps one window per value, and
+    /// the window that was closed may still be on its way out: a window for the same value would be that one, not a new one.
+    var reopened: Int?
 }
 
 /// `mailto:` links and `tarlemail://compose?to=&cc=&bcc=&subject=&body=` (plans/02 section 2).

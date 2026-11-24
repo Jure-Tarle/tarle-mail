@@ -94,8 +94,10 @@ final class FakeExtrasServer: Sendable {
     private let state = Mutex(State())
     private let mail: FakeMailData
 
-    init(mail: FakeMailData, dueFollowUp: Bool) {
+    /// `undoSeconds` is the undo-send delay of the account's compose settings (`-uiUndoDelay`); the composer takes it from there.
+    init(mail: FakeMailData, dueFollowUp: Bool, undoSeconds: Int? = nil) {
         self.mail = mail
+        if let undoSeconds { state.withLock { $0.undoSeconds = undoSeconds } }
         if dueFollowUp {
             state.withLock {
                 $0.followUps = [

@@ -75,6 +75,9 @@ struct ComposeWindowRoot: View {
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.scenePhase) private var scenePhase
     @State private var isReady = false
+    /// Set when the composer was closed: the window renders nothing while the system takes it away, and does not build the
+    /// session of its request again (the coordinator has released it).
+    @State private var isClosed = false
     @State private var sceneID = UUID()
     @State private var sceneSession: UISceneSession?
     #if DEBUG
@@ -100,8 +103,9 @@ struct ComposeWindowRoot: View {
 
     var body: some View {
         Group {
-            if isDiscardedForTests {
-                // Blank until the main window has destroyed this restored session: nothing here may match a test's query.
+            if isClosed || isDiscardedForTests {
+                // Blank until the system has taken the window away (and, in a test, until the main window has destroyed a
+                // restored session): nothing here may match a test's query.
                 Color.clear
             } else if !isReady {
                 LoadingStateView()
@@ -130,10 +134,17 @@ struct ComposeWindowRoot: View {
     }
 
     /// Closes the window. Another window of the app is brought forward first: when the front scene goes away alone,
-    /// the system leaves the app for the Home Screen instead of showing the mail window again.
+    /// the system leaves the app for the Home Screen instead of showing the mail window again. The scene session is
+    /// destroyed with UIKit: `dismissWindow` left the scene alive in the background, and once the coordinator released the
+    /// composer it showed "Preparing message…" as a window of its own.
     private func close() {
+        isClosed = true
         bringAnotherSceneForward()
-        dismissWindow(id: "compose", value: request)
+        if let sceneSession {
+            UIApplication.shared.requestSceneSessionDestruction(sceneSession, options: nil, errorHandler: nil)
+        } else {
+            dismissWindow(id: "compose", value: request)
+        }
     }
 
     /// Activates another window of the app: a connected one, else a restored main window that is not connected yet (at

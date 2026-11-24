@@ -33,6 +33,13 @@ enum UITestFixtures {
         if arguments.contains("-uiAdmin") { return .primary }
         return arguments.contains("-uiDelegatedAdmin") ? .delegated : nil
     }
+    /// `-uiUndoDelay <seconds>`: the undo-send delay of the account. The composer reads it from the compose settings, so the
+    /// app's own `undoDelay` does not decide a send.
+    static var undoSeconds: Int? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-uiUndoDelay"), arguments.indices.contains(index + 1) else { return nil }
+        return Int(arguments[index + 1])
+    }
     static var scopes: [String] { ["jmap", "mail:extras", "settings", "contacts", "drive"] }
 
     static var deviceCredential: AccountCredential {
@@ -58,7 +65,7 @@ enum UITestFixtures {
         let container = FileManager.default.temporaryDirectory.appending(path: "tm-uitest-\(UUID().uuidString)", directoryHint: .isDirectory)
         UITestNetwork.use(mail)
         let http = FakeHTTPClient(
-            extras: FakeExtrasServer(mail: mail, dueFollowUp: dueFollowUp), saves: FakeAttachmentSaves(mail: mail), admin: admin.map(FakeAdminServer.init))
+            extras: FakeExtrasServer(mail: mail, dueFollowUp: dueFollowUp, undoSeconds: undoSeconds), saves: FakeAttachmentSaves(mail: mail), admin: admin.map(FakeAdminServer.init))
         return AppEnvironmentConfiguration(
             container: container, http: http, authTransport: FakeAuthTransport(), credentials: InMemoryCredentialStore(),
             undoSendDelay: .zero,
