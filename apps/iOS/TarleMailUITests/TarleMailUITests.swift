@@ -215,6 +215,26 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertEqual(element(app, "reader-subject").label, "Kernel patch review")
     }
 
+    // MARK: Hardware keyboard
+
+    func testCommandNOpensTheComposer() {
+        let app = launch(signedIn: true)
+        // The iPhone shows the mailbox list first, the iPad in portrait the empty selection; the shortcut needs neither.
+        let shown = element(app, "mailbox-favorite:inboxes").waitForExistence(timeout: 20) || app.staticTexts["No mailbox selected"].exists
+        XCTAssertTrue(shown, "the Mail tab did not appear")
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(app.textFields["composer-subject"].waitForExistence(timeout: 15), "⌘N did not open the composer")
+    }
+
+    func testCommandRRepliesToTheOpenMessage() {
+        let app = launch(signedIn: true, deepLink: "tarlemail://account/acct-ada/mailbox/mb-personal~inbox/email/e2")
+        XCTAssertTrue(element(app, "reader-subject").waitForExistence(timeout: 30))
+        app.typeKey("r", modifierFlags: .command)
+        let subject = app.textFields["composer-subject"]
+        XCTAssertTrue(subject.waitForExistence(timeout: 15), "⌘R did not open the reply")
+        XCTAssertEqual(fieldText(subject), "Re: Kernel patch review")
+    }
+
     // MARK: Composer
 
     func testComposeSendAndUndo() {
@@ -258,6 +278,16 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(subject.waitForExistence(timeout: 30), "the mailto link did not open the composer")
         XCTAssertEqual(fieldText(subject), "Hello Grace")
         XCTAssertTrue(element(app, "composer-to-chip-grace@example.com").exists)
+    }
+
+    func testComposeLinkOpensComposerWithRecipientSubjectAndBody() {
+        let app = launch(
+            signedIn: true, deepLink: "tarlemail://compose?to=grace@example.com&subject=Plan%20B&body=Typed%20by%20the%20link")
+        let subject = app.textFields["composer-subject"]
+        XCTAssertTrue(subject.waitForExistence(timeout: 30), "the compose link did not open the composer")
+        XCTAssertEqual(fieldText(subject), "Plan B")
+        XCTAssertTrue(element(app, "composer-to-chip-grace@example.com").exists, "the recipient is not set")
+        XCTAssertTrue((app.textViews["composer-body"].value as? String ?? "").contains("Typed by the link"), "the body is not set")
     }
 
     func testDraftSurvivesTermination() {
@@ -537,6 +567,18 @@ final class TarleMailUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         element(app, "drive-place-shared").tap()
         XCTAssertTrue(driveRow(app, "Team Docs").waitForExistence(timeout: 15), "Shared with Me does not list Team Docs")
+    }
+
+    func testDriveLinkOpensTheFolderFromColdStart() {
+        let app = launch(signedIn: true, deepLink: "tarlemail://drive/item/d-projects", drive: true)
+        XCTAssertTrue(driveRow(app, "plan.txt").waitForExistence(timeout: 40), "the Drive link did not open the folder")
+        XCTAssertFalse(driveRow(app, "Report.pdf").exists, "the link opened My Files, not the folder")
+    }
+
+    func testDriveLinkToAFileOpensItsFolder() {
+        let app = launch(signedIn: true, deepLink: "tarlemail://drive/item/d-plan", drive: true)
+        XCTAssertTrue(driveRow(app, "plan.txt").waitForExistence(timeout: 40), "the Drive link did not open the folder of the file")
+        XCTAssertFalse(driveRow(app, "Report.pdf").exists)
     }
 
     func testDriveCreatesAFolder() {

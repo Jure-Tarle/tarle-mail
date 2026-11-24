@@ -15,18 +15,43 @@ enum DriveRoute: Hashable {
 struct DriveTab: View {
     let session: AccountSession
     @Environment(DriveHub.self) private var hub
+    @Environment(AppRouter.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var path: [DriveRoute] = []
     @State private var place: DriveView? = .my
     @State private var previewed: DriveRow?
+    @State private var keepsPath = false
 
     var body: some View {
         let transfers = hub.transfers(for: session)
-        if sizeClass == .compact {
-            stack(transfers)
-        } else {
-            split(transfers)
+        Group {
+            if sizeClass == .compact {
+                stack(transfers)
+            } else {
+                split(transfers)
+            }
         }
+        .task(id: router.driveItem) {
+            guard let id = router.driveItem else { return }
+            router.driveItem = nil
+            await open(itemID: id)
+        }
+    }
+
+    // MARK: Links
+
+    /// `tarlemail://drive/item/<id>`: shows the folder, or the folder of the file and on the iPad the file's preview.
+    /// An id that is not in Drive leaves the tab as it is.
+    private func open(itemID id: String) async {
+        guard let target = await DriveLinkResolver.resolve(id, api: session.services.api.drive) else { return }
+        if place != target.view {
+            keepsPath = true
+            place = target.view
+        }
+        previewed = nil
+        path = target.trail.map { .folder(view: target.view, id: $0.id, name: $0.name) }
+        if sizeClass == .compact { path.insert(.place(target.view), at: 0) }
+        if let file = target.file, sizeClass != .compact { previewed = DriveRow(entry: file) }
     }
 
     // MARK: iPhone
@@ -69,6 +94,11 @@ struct DriveTab: View {
             }
         }
         .onChange(of: place) {
+            // A link that changed the place has set the path it wants.
+            if keepsPath {
+                keepsPath = false
+                return
+            }
             path = []
             previewed = nil
         }

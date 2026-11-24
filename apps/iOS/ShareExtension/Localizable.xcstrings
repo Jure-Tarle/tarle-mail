@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbrechen"
+          }
+        }
+      }
+    },
     "Close": {
       "extractionState": "manual",
       "localizations": {
@@ -34,6 +45,39 @@
         }
       }
     },
+    "Open Tarle Mail to upload the files to Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne Tarle Mail, um die Dateien nach Drive hochzuladen."
+          }
+        }
+      }
+    },
+    "Save to Drive in %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Drive im Ordner „%@“ sichern"
+          }
+        }
+      }
+    },
+    "Save to Drive in My Files": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Drive unter „Meine Dateien“ sichern"
+          }
+        }
+      }
+    },
     "Saved for Tarle Mail": {
       "extractionState": "manual",
       "localizations": {
@@ -56,6 +100,17 @@
         }
       }
     },
+    "Send by Mail": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per E-Mail senden"
+          }
+        }
+      }
+    },
     "Sharing to Tarle Mail is not set up in this build. It needs the app group of the app.": {
       "extractionState": "manual",
       "localizations": {
@@ -74,6 +129,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "In diesem Objekt gibt es nichts, das Tarle Mail senden kann."
+          }
+        }
+      }
+    },
+    "What do you want to do with this?": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was möchtest du damit tun?"
           }
         }
       }

@@ -84,7 +84,7 @@ final class AppContainer {
         }
         #endif
         environment = AppEnvironment(configuration: configuration)
-        drive = DriveHub(environment: environment)
+        drive = DriveHub(environment: environment, usesBackgroundSession: !launch.isUITesting)
         accountsModel = AccountsModel(environment: environment, deviceName: UIDevice.current.name)
         lock = AppLock(defaults: defaults)
         preferences = LocalPreferences(defaults: defaults)
@@ -169,6 +169,13 @@ final class AppContainer {
             _ = try? await environment.signIn(with: UITestFixtures.deviceCredential)
         }
         #endif
+    }
+
+    /// The system relaunched the app because its background session for Drive uploads has events: opens the accounts and
+    /// starts their upload queues, which pick up the parts that finished meanwhile.
+    func resumeBackgroundUploads() async {
+        await start()
+        drive.resumeUploads(for: environment.sessions)
     }
 
     // MARK: Live configuration

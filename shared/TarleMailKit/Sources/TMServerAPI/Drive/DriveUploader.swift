@@ -24,13 +24,18 @@ public actor DriveUploader {
     private let name: String
     private let contentType: String?
     private let parentID: String?
+    private let transport: any DriveUploadTransport
     private let continuation: AsyncStream<Progress>.Continuation
     private var uploadID: String?
     private var cancelled = false
 
-    /// `name` defaults to the file's name.
-    public init(api: DriveAPI, fileURL: URL, name: String? = nil, contentType: String? = nil, parentID: String? = nil) {
+    /// `name` defaults to the file's name. `transport` sends the parts; the default sends them in the process.
+    public init(
+        api: DriveAPI, fileURL: URL, name: String? = nil, contentType: String? = nil, parentID: String? = nil,
+        transport: (any DriveUploadTransport)? = nil
+    ) {
         self.api = api
+        self.transport = transport ?? DirectDriveUploadTransport(api: api)
         self.fileURL = fileURL
         self.name = name ?? fileURL.lastPathComponent
         self.contentType = contentType
@@ -81,7 +86,7 @@ public actor DriveUploader {
                 throw DriveTransferError.unreadableFile("\(fileURL.lastPathComponent) changed while uploading")
             }
             do {
-                try await api.uploadPart(uploadID: session.id, part: part, data: data)
+                try await transport.send(data, as: api.partTransfer(uploadID: session.id, part: part))
             } catch {
                 // Cancelling aborts the upload under the part that was in flight.
                 try checkCancelled()
