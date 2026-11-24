@@ -33,6 +33,8 @@ final class MailWindowModel {
     private(set) var mailboxes: MailboxListModel?
     private(set) var list: MessageListModel?
     private(set) var reader: ReaderModel?
+    /// The thread of the open message: the other messages and which of them are expanded (plans/01 M3.3).
+    private(set) var conversation: ConversationReaderModel?
     private(set) var search: SearchModel?
     private(set) var outbox: OutboxModel?
     private(set) var selection: MailSelection?
@@ -54,6 +56,19 @@ final class MailWindowModel {
     var snoozeTargetIDs: Set<String>?
     /// The notes inspector of the reader is open (plans/01 M6.4).
     var isNotesShown = false
+    /// The list shows one row per conversation (View > Show Conversations, plans/01 M3.2).
+    var showsConversations = false {
+        didSet {
+            guard showsConversations != oldValue, let list else { return }
+            let groups = showsConversations
+            Task { await list.setGroupsConversations(groups) }
+        }
+    }
+    /// The raw source of a message, shown in a sheet (Message > View Original).
+    var original: OriginalMessage?
+    /// A window that shows one message (Open in New Window) has no list: this is the message it opened.
+    private(set) var pinnedEmailID: String?
+    @ObservationIgnored var originalTask: Task<Void, Never>?
     /// Set by the menu; the window moves the keyboard focus and clears it.
     var focusRequest: MailColumn?
     var isSearchPresented = false
@@ -112,14 +127,29 @@ final class MailWindowModel {
         self.session = session
         let mailboxes = MailboxListModel(session: session)
         self.mailboxes = mailboxes
-        reader = ReaderModel(
-            session: session, markReadPolicy: LocalPreference.markRead().policy, linkPolicy: LinkPolicy(allowsCalls: false),
-            imageScheme: ReaderModel.imageScheme)
+        makeReader(for: session)
         followUps = DueFollowUpsModel(session: session)
         search = SearchModel(session: session, scope: .allMailboxes, recents: recents)
         outbox = OutboxModel(session: session)
         mailboxesTask = Task { await mailboxes.start() }
         select(stored ?? .allInboxes)
+    }
+
+    private func makeReader(for session: AccountSession) {
+        let reader = ReaderModel(
+            session: session, markReadPolicy: LocalPreference.markRead().policy, linkPolicy: LinkPolicy(allowsCalls: false),
+            imageScheme: ReaderModel.imageScheme)
+        self.reader = reader
+        conversation = ConversationReaderModel(
+            primary: reader, expandsAll: UserDefaults.standard.bool(forKey: LocalPreference.expandsAllKey))
+    }
+
+    /// The model of a window that shows one message: the reader and nothing else, with `emailID` always open.
+    func attachMessage(_ emailID: String, to session: AccountSession) {
+        guard self.session == nil else { return }
+        self.session = session
+        makeReader(for: session)
+        pinnedEmailID = emailID
     }
 
     var sidebarSelection: SidebarItem? {
@@ -217,7 +247,7 @@ final class MailWindowModel {
             list = nil
             return
         }
-        let list = MessageListModel(session: session, selection: selection)
+        let list = MessageListModel(session: session, selection: selection, groupsConversations: showsConversations)
         self.list = list
         listTask = Task { await list.start() }
     }
@@ -266,9 +296,14 @@ final class MailWindowModel {
         list?.stop()
         mailboxes?.stop()
         reader?.close()
+        conversation?.close()
+        originalTask?.cancel()
+        original = nil
+        pinnedEmailID = nil
         list = nil
         mailboxes = nil
         reader = nil
+        conversation = nil
         search = nil
         outbox = nil
         selection = nil
@@ -285,6 +320,7 @@ final class MailWindowModel {
 
     /// The message the reader shows: the one selected row of the list, or the selected search result.
     var openEmailID: String? {
+        if let pinnedEmailID { return pinnedEmailID }
         if !showsMail { return nil }
         if isSearching { return searchSelection }
         guard let list, list.selectedIDs.count == 1 else { return nil }
@@ -319,7 +355,7 @@ final class MailWindowModel {
     func composeRequest(_ kind: ComposeRequest.Kind) -> ComposeRequest? {
         guard let session else { return nil }
         if kind == .new { return .new(accountID: session.id.rawValue) }
-        guard let id = openEmailID else { return nil }
+        guard let id = activeEmailID else { return nil }
         return .answering(kind, emailID: id, accountID: session.id.rawValue)
     }
 

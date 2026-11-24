@@ -5026,6 +5026,17 @@
         }
       }
     },
+    "Loading the source…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelltext wird geladen …"
+          }
+        }
+      }
+    },
     "Loading…": {
       "extractionState": "manual",
       "localizations": {
@@ -7090,6 +7101,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reihenfolge"
+          }
+        }
+      }
+    },
+    "Original Message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originalnachricht"
           }
         }
       }
@@ -9213,6 +9235,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die zuletzt geladene Liste. Nach unten ziehen, um es erneut zu versuchen."
+          }
+        }
+      }
+    },
+    "Showing the start of the message (%@ of %@). Share the message to get all of it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Anfang der Nachricht wird gezeigt (%1$@ von %2$@). Teile die Nachricht, um sie ganz zu erhalten."
           }
         }
       }
@@ -11904,6 +11937,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Darstellungsoptionen"
+          }
+        }
+      }
+    },
+    "View Original": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original anzeigen"
           }
         }
       }

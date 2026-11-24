@@ -377,9 +377,20 @@ struct FakeMailBackend: MailBackend {
         return []
     }
 
-    /// A file of the size the attachment claims.
+    /// The raw source of a message (`msg~<id>`), or a file of the size the attachment claims.
     func downloadAttachment(blobId: BlobRef, name: String, type: String, to destination: URL) async throws {
         try data.checkOnline()
+        if blobId.kind == .message {
+            guard let message = data.message(blobId.id) else { throw LoadFailure.notFound }
+            let from = message.summary.from.first.map { "\($0.name ?? "") <\($0.email)>" } ?? ""
+            let source = [
+                "From: \(from)", "To: ada@example.com", "Subject: \(message.summary.subject ?? "")",
+                "Message-ID: <\(message.summary.id)@example.com>", "Content-Type: text/plain; charset=utf-8", "",
+                message.text ?? "",
+            ].joined(separator: "\r\n")
+            try Data(source.utf8).write(to: destination)
+            return
+        }
         let size = data.allMessages.flatMap(\.attachments).first { $0.blobId == blobId }?.size ?? 0
         try Data(repeating: 0x41, count: size).write(to: destination)
     }

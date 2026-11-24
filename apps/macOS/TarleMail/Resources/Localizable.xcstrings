@@ -261,6 +261,88 @@
         }
       }
     },
+    "%lld messages": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachricht"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachrichten"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld message"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld messages"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld messages in the conversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachricht in der Unterhaltung"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachrichten in der Unterhaltung"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld message in the conversation"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld messages in the conversation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld messages per folder": {
       "extractionState": "manual",
       "localizations": {
@@ -1489,6 +1571,17 @@
         }
       }
     },
+    "Attachments saved to “%@”.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anhänge in „%@“ gesichert."
+          }
+        }
+      }
+    },
     "Attempt %lld of %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -2003,6 +2096,17 @@
         }
       }
     },
+    "Choose a folder for the attachments.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle einen Ordner für die Anhänge."
+          }
+        }
+      }
+    },
     "Choose a new password for %@. To confirm it is you, enter your own password and a code.": {
       "extractionState": "manual",
       "localizations": {
@@ -2076,6 +2180,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Code"
+          }
+        }
+      }
+    },
+    "Collapse": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einklappen"
+          }
+        }
+      }
+    },
+    "Collapse All": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle einklappen"
           }
         }
       }
@@ -3793,6 +3919,17 @@
         }
       }
     },
+    "Expand All": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle aufklappen"
+          }
+        }
+      }
+    },
     "Expected %@: %@ base, %@ over the included amounts.": {
       "extractionState": "manual",
       "localizations": {
@@ -5157,6 +5294,17 @@
         }
       }
     },
+    "Loading the source…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelltext wird geladen …"
+          }
+        }
+      }
+    },
     "Loading…": {
       "extractionState": "manual",
       "localizations": {
@@ -5549,6 +5697,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nachricht gesendet."
+          }
+        }
+      }
+    },
+    "Message source": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelltext der Nachricht"
           }
         }
       }
@@ -7343,6 +7502,17 @@
         }
       }
     },
+    "Open in New Window": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In neuem Fenster öffnen"
+          }
+        }
+      }
+    },
     "Open in Window": {
       "extractionState": "manual",
       "localizations": {
@@ -7479,6 +7649,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Optional"
+          }
+        }
+      }
+    },
+    "Original Message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originalnachricht"
           }
         }
       }
@@ -9925,6 +10106,28 @@
         }
       }
     },
+    "Showing the start of the message (%@ of %@). Save the message to get all of it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Anfang der Nachricht wird gezeigt (%1$@ von %2$@). Sichere die Nachricht, um sie ganz zu erhalten."
+          }
+        }
+      }
+    },
+    "Shows the message": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt die Nachricht"
+          }
+        }
+      }
+    },
     "Sign In": {
       "extractionState": "manual",
       "localizations": {
@@ -10174,6 +10377,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zurückstellen …"
+          }
+        }
+      }
+    },
+    "Some attachments could not be saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einige Anhänge konnten nicht gesichert werden."
           }
         }
       }
@@ -11010,6 +11224,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Das Postfach und alle seine Nachrichten werden endgültig gelöscht. Danach gesendete Mail kommt zurück."
+          }
+        }
+      }
+    },
+    "The message could not be saved.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Nachricht konnte nicht gesichert werden."
           }
         }
       }

@@ -20,6 +20,8 @@ struct MailWindow: View {
     /// The address book was open in the last session; it comes back once the profile says the account has contacts.
     @State private var pendingContacts = false
     @AppStorage(LocalPreference.markReadKey) private var markRead = MarkReadSetting.afterOneSecond
+    @AppStorage(ListPreference.showsConversationsKey) private var showsConversations = false
+    @AppStorage(LocalPreference.expandsAllKey) private var expandsAll = false
 
     private let environment: AppEnvironment
 
@@ -31,7 +33,9 @@ struct MailWindow: View {
     }
 
     private var context: CommandContext {
-        CommandContext(openCompose: { openWindow(value: $0) }, openSettings: { openSettings() })
+        CommandContext(
+            openCompose: { openWindow(value: $0) }, openSettings: { openSettings() },
+            openMessage: { openWindow(value: $0) }, chooseFolder: { AttachmentFolderPicker.choose() })
     }
 
     var body: some View {
@@ -60,6 +64,8 @@ struct MailWindow: View {
             }
             .onChange(of: OpenTrigger(request: app.pendingOpen, session: model.session?.id), initial: true) { openPendingMessage() }
             .onChange(of: markRead, initial: true) { _, setting in model.reader?.markReadPolicy = setting.policy }
+            .onChange(of: showsConversations, initial: true) { _, shows in model.showsConversations = shows }
+            .onChange(of: expandsAll, initial: true) { _, expands in model.conversation?.expandsAll = expands }
             .onChange(of: undoManager, initial: true) { _, manager in model.undoManager = manager }
             .onChange(of: model.sidebarSelection) { _, item in
                 // Until the stored Drive place or the address book is back, the mail folder that opened meanwhile must not replace it.
@@ -275,6 +281,9 @@ private struct MailDialogs: ViewModifier {
         content
             .sheet(isPresented: $model.isPaletteShown) {
                 CommandPaletteView(model: model, context: context)
+            }
+            .sheet(item: $model.original) { original in
+                OriginalMessageSheet(model: model, original: original)
             }
             .confirmationDialog(
                 "Delete these messages for good?", isPresented: confirmsDelete, titleVisibility: .visible

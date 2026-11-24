@@ -295,13 +295,14 @@ enum FakeMailbox {
         let now = Date.now
         func mail(
             _ id: String, _ subject: String, from: (String, String), minutesAgo: Double, unread: Bool = false, flagged: Bool = false,
-            attachment: Bool = false, box: String = "mb1~inbox", to: (String, String)? = nil, preview: String
+            attachment: Bool = false, box: String = "mb1~inbox", to: (String, String)? = nil, thread: String? = nil,
+            preview: String
         ) -> EmailSummary {
             var keywords: Set<Keyword> = []
             if !unread { keywords.insert(.seen) }
             if flagged { keywords.insert(.flagged) }
             return EmailSummary(
-                id: id, threadId: "t-\(id)", mailboxIds: [box], keywords: keywords,
+                id: id, threadId: thread ?? "t-\(id)", mailboxIds: [box], keywords: keywords,
                 from: [EmailAddress(name: from.0, email: from.1)], to: [EmailAddress(name: to?.0 ?? "Ada", email: to?.1 ?? owner)], subject: subject,
                 receivedAt: now.addingTimeInterval(-minutesAgo * 60), preview: preview, hasAttachment: attachment, size: 2048)
         }
@@ -316,9 +317,27 @@ enum FakeMailbox {
                  preview: "The plan for the next quarter, with the milestones we discussed."),
             mail("m5", "Sent hello", from: ("Ada", owner), minutesAgo: 3000, box: "mb1~sent", to: ("Grace Hopper", "grace@example.test"),
                  preview: "Hello Grace, are you free to talk about the plan?"),
+            // One conversation of three messages in Archive, for the conversation reader.
+            mail("c1", "Trip planning", from: ("Grace Hopper", "grace@example.test"), minutesAgo: 4000, box: "mb1~archive",
+                 thread: "t-trip", preview: "Which day works for the trip to the lab?"),
+            mail("c2", "Re: Trip planning", from: ("Ada", owner), minutesAgo: 3900, box: "mb1~archive",
+                 to: ("Grace Hopper", "grace@example.test"), thread: "t-trip", preview: "Thursday works for me."),
+            mail("c3", "Re: Trip planning", from: ("Grace Hopper", "grace@example.test"), minutesAgo: 3800, box: "mb1~archive",
+                 thread: "t-trip", preview: "Thursday it is. I will book the train."),
             mail("s1", "Support request 1", from: ("Customer", "customer@example.net"), minutesAgo: 90, unread: true,
                  box: "mb2~inbox", preview: "My order has not arrived yet."),
         ]
+    }
+
+    /// The message as the server stores it: headers, a blank line, the text.
+    static func source(of summary: EmailSummary) -> String {
+        let from = summary.from.first.map { "\($0.name ?? "") <\($0.email)>" } ?? ""
+        return [
+            "Return-Path: <\(summary.from.first?.email ?? "")>", "From: \(from)",
+            "To: \(summary.to.first?.email ?? "")", "Subject: \(summary.subject ?? "")",
+            "Message-ID: <\(summary.id)@\(UITesting.serverHost)>", "Content-Type: text/plain; charset=utf-8", "",
+            "<b>Not rendered</b> \(summary.preview)", "",
+        ].joined(separator: "\r\n")
     }
 
     static func detail(of summary: EmailSummary) -> EmailDetail {
@@ -446,6 +465,16 @@ struct FakeBackend: MailBackend {
 
     func upload(_ data: Data, type: String, name: String) async throws -> BlobRef {
         BlobRef(kind: .upload, id: "up-\(data.count)")
+    }
+
+    /// The raw source of a message (`msg~<id>`), or the bytes `attachment:<blob id>` for an attachment.
+    func downloadAttachment(blobId: BlobRef, name: String, type: String, to destination: URL) async throws {
+        if blobId.kind == .message {
+            guard let summary = FakeMailbox.emails(owner: owner).first(where: { $0.id == blobId.id }) else { throw LoadFailure.notFound }
+            try Data(FakeMailbox.source(of: summary).utf8).write(to: destination)
+        } else {
+            try Data("attachment:\(blobId.encoded)".utf8).write(to: destination)
+        }
     }
 }
 #endif
