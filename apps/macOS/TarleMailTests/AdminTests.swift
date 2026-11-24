@@ -377,6 +377,19 @@ struct AdminTests {
 
     // MARK: Mailboxes (M9.2)
 
+    @Test func theListsCarryMailboxTypeStorageLimitsAndAccountStorage() async throws {
+        let f = try await fixture(.primary, unlocked: true)
+        await f.workspace.users.load()
+        let storage = Dictionary(uniqueKeysWithValues: f.workspace.users.accounts.map { ($0.email, $0.storageUsedBytes) })
+        #expect(storage["ada@example.test"] == 150_000_000 && storage["grace@example.test"] == 25_000_000)
+        let mailboxes = f.workspace.mailboxes
+        await mailboxes.load()
+        let support = try #require(mailboxes.rows.first { $0.address == "support@example.test" })
+        let personal = try #require(mailboxes.rows.first { $0.address == "grace@example.test" })
+        #expect(support.type == .shared && personal.type == .personal)
+        #expect(support.storageUsedBytes == 150_000_000 && support.storageLimitBytes == 5 * 1_073_741_824 && support.dailySendLimit == 500)
+    }
+
     @Test func sharingAMailboxGrantsAndChangesTheRightLevel() async throws {
         let f = try await fixture(.primary, unlocked: true)
         let mailboxes = f.workspace.mailboxes

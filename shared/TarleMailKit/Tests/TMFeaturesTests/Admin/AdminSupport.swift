@@ -76,13 +76,14 @@ struct AdminFixture {
 // MARK: Samples
 
 func accountJSON(
-    _ id: String, name: String, role: String = "user", primary: Bool = false, disabled: Bool = false, deleted: Bool = false
+    _ id: String, name: String, role: String = "user", primary: Bool = false, disabled: Bool = false, deleted: Bool = false,
+    storageUsedBytes: Int? = nil
 ) -> String {
     """
     {"id":"\(id)","email":"\(name.lowercased())@example.com","name":"\(name)","resetEmail":null,"role":"\(role)",
      "isPrimaryAdmin":\(primary),"disabled":\(disabled),"hasAvatar":false,"canManageMailboxes":true,
      "canManageDomains":false,"canManageUsers":false,"calendarEnabled":true,"driveEnabled":true,
-     "createdAt":"2026-11-01T08:00:00.000Z","lastSignInAt":null,"deletedAt":\(deleted ? "\"2026-11-10T08:00:00.000Z\"" : "null")}
+     "createdAt":"2026-11-01T08:00:00.000Z","lastSignInAt":null,"deletedAt":\(deleted ? "\"2026-11-10T08:00:00.000Z\"" : "null")\(storageUsedBytes.map { #","storageUsedBytes":\#($0)"# } ?? "")}
     """
 }
 

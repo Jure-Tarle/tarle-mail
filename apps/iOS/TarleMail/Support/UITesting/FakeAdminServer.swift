@@ -35,6 +35,7 @@ final class FakeAdminServer: Sendable {
         var deletedAt: Date?
         var createdAt = Date(timeIntervalSince1970: 1_700_000_000)
         var lastSignInAt: Date?
+        var storageUsedBytes = 0
     }
 
     struct Box: Sendable {
@@ -107,8 +108,10 @@ final class FakeAdminServer: Sendable {
         var people = [
             Person(
                 id: "acct-ada", email: "ada@example.com", name: "Ada", role: "admin", isPrimary: true,
-                canManageDomains: true, canManageUsers: true, lastSignInAt: Date()),
-            Person(id: "u-grace", email: "grace@example.test", name: "Grace Hopper", role: "user", lastSignInAt: Date().addingTimeInterval(-86400)),
+                canManageDomains: true, canManageUsers: true, lastSignInAt: Date(), storageUsedBytes: 150_000_000),
+            Person(
+                id: "u-grace", email: "grace@example.test", name: "Grace Hopper", role: "user",
+                lastSignInAt: Date().addingTimeInterval(-86400), storageUsedBytes: 25_000_000),
             Person(id: "u-linus", email: "linus@example.test", name: "Linus Torvalds", role: "admin", canManageUsers: true),
             Person(id: "u-old", email: "old@example.test", name: "Old Account", role: "user", deletedAt: Date().addingTimeInterval(-86400 * 3)),
         ]
@@ -278,6 +281,7 @@ final class FakeAdminServer: Sendable {
         } else {
             json["createdAt"] = Self.iso(person.createdAt)
             json["lastSignInAt"] = person.lastSignInAt.map(Self.iso) ?? NSNull()
+            json["storageUsedBytes"] = person.storageUsedBytes
             json["deletedAt"] = person.deletedAt.map(Self.iso) ?? NSNull()
         }
         return json
@@ -347,7 +351,9 @@ final class FakeAdminServer: Sendable {
                         let host = state.domains.first { $0.id == box.domainID }?.hostname ?? ""
                         return [
                             "id": box.id, "localPart": box.localPart, "displayName": box.displayName ?? NSNull(), "domainId": box.domainID,
-                            "hostname": host,
+                            "hostname": host, "type": box.shared ? "shared" : "personal", "storageUsedBytes": 150_000_000,
+                            "storageLimitBytes": (box.storageLimitGb ?? state.general.mailbox).map { Int($0 * 1_073_741_824) } ?? NSNull(),
+                            "dailySendLimit": (box.dailySendLimit ?? state.general.send).map { $0 as Any } ?? NSNull(),
                         ]
                     }
                     return Self.json(200, ["mailboxes": rows])

@@ -74,6 +74,35 @@ struct MailboxesAdminModelTests {
         #expect(model.filteredRows.isEmpty)
     }
 
+    @Test func rowsCarryTypeStorageAndSendLimitWhenTheServerReportsThem() async throws {
+        let f = try await AdminFixture.unlocked()
+        f.http.json("GET", accounts, accountListJSON([accountJSON("u2", name: "Bob")]))
+        f.http.json(
+            "GET", "\(accounts)/u2/mailboxes",
+            """
+            {"mailboxes":[
+             {"id":"mb_1","localPart":"bob","displayName":null,"domainId":"dom_1","hostname":"example.com","type":"personal",
+              "storageUsedBytes":1500,"storageLimitBytes":5368709120,"dailySendLimit":200},
+             {"id":"mb_2","localPart":"team","displayName":"Team","domainId":"dom_1","hostname":"example.com","type":"shared",
+              "storageUsedBytes":0,"storageLimitBytes":null,"dailySendLimit":null}]}
+            """)
+        let model = MailboxesAdminModel(context: f.context)
+        await model.load()
+        let personal = try #require(model.rows.first { $0.id == "mb_1" })
+        #expect(personal.type == .personal && personal.storageUsedBytes == 1500)
+        #expect(personal.storageLimitBytes == 5_368_709_120 && personal.dailySendLimit == 200)
+        // A shared mailbox without limits: used is known, both limits are nil (unlimited).
+        let shared = try #require(model.rows.first { $0.id == "mb_2" })
+        #expect(shared.type == .shared && shared.storageUsedBytes == 0 && shared.storageLimitBytes == nil && shared.dailySendLimit == nil)
+    }
+
+    @Test func rowsFromAnOlderServerHaveNoTypeOrStorage() async throws {
+        let (model, _) = try await make()
+        await model.load()
+        let row = try #require(model.rows.first)
+        #expect(row.type == nil && row.storageUsedBytes == nil && row.storageLimitBytes == nil && row.dailySendLimit == nil)
+    }
+
     @Test func detailCollectsSettingsStorageOwnershipAccessAndAliases() async throws {
         let (model, _) = try await make()
         await model.loadDetail(id: "mb_1")

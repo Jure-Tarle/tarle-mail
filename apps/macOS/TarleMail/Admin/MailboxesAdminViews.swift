@@ -40,6 +40,40 @@ struct MailboxesColumn: View {
                         Text(verbatim: row.ownerName.isEmpty ? row.ownerEmail : row.ownerName).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .width(min: 100, ideal: 150)
+                    TableColumn("Type") { row in
+                        switch row.type {
+                        case .shared: Text("Shared").foregroundStyle(.secondary).lineLimit(1)
+                        case .personal: Text("Personal").foregroundStyle(.secondary).lineLimit(1)
+                        case nil: Text(verbatim: "—").foregroundStyle(.tertiary)
+                        }
+                    }
+                    .width(min: 60, ideal: 80)
+                    TableColumn("Storage") { row in
+                        if let used = row.storageUsedBytes {
+                            Group {
+                                if let limit = row.storageLimitBytes {
+                                    Text("\(Int64(used).fileSizeText) of \(Int64(limit).fileSizeText) used")
+                                } else {
+                                    Text("\(Int64(used).fileSizeText) used, no limit")
+                                }
+                            }
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        } else {
+                            Text(verbatim: "—").foregroundStyle(.tertiary)
+                        }
+                    }
+                    .width(min: 120, ideal: 180)
+                    TableColumn("Messages per day") { row in
+                        if let limit = row.dailySendLimit {
+                            Text(limit, format: .number).foregroundStyle(.secondary)
+                        } else if row.storageUsedBytes != nil {
+                            Text("Unlimited").foregroundStyle(.secondary)
+                        } else {
+                            Text(verbatim: "—").foregroundStyle(.tertiary)
+                        }
+                    }
+                    .width(min: 90, ideal: 110)
                 }
                 .focused(focus, equals: .list)
                 .accessibilityIdentifier("mailboxes.table")

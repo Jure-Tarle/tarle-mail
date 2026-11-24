@@ -18,6 +18,14 @@ public final class MailboxesAdminModel {
 
         public var id: String { mailbox.id }
         public var address: String { mailbox.address }
+        /// Nil from a server that does not report it.
+        public var type: MailboxType? { mailbox.type }
+        /// Nil from a server that does not report it.
+        public var storageUsedBytes: Int? { mailbox.storageUsedBytes }
+        /// Nil is unlimited once `storageUsedBytes` is known.
+        public var storageLimitBytes: Int? { mailbox.storageLimitBytes }
+        /// Nil is unlimited (or not reported).
+        public var dailySendLimit: Int? { mailbox.dailySendLimit }
     }
 
     /// Everything the detail of one mailbox shows. Access and aliases are nil when the server does not show them to this

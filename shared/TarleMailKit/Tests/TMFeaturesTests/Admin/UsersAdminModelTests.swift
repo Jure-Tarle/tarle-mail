@@ -37,6 +37,18 @@ struct UsersAdminModelTests {
         #expect(model.seats?.limit == 10 && model.seats?.used == 5)
     }
 
+    @Test func accountsCarryTheStorageTheServerReports() async throws {
+        let f = try await AdminFixture.unlocked()
+        f.http.json(
+            "GET", accounts,
+            accountListJSON([accountJSON("u2", name: "Bob", storageUsedBytes: 2048), accountJSON("u3", name: "Carla")]))
+        let model = UsersAdminModel(context: f.context)
+        await model.load()
+        #expect(model.accounts.first { $0.id == "u2" }?.storageUsedBytes == 2048)
+        // An older server does not report it.
+        #expect(model.accounts.first { $0.id == "u3" }?.storageUsedBytes == nil)
+    }
+
     @Test func searchAndFilterNarrowTheList() async throws {
         let (model, _) = try await make()
         await model.load()
