@@ -1,6 +1,6 @@
 # iOS device matrix (plans/02 I11.1)
 
-Runs of 24.11.2026 on private simulators of Xcode with iOS 27.2: iPhone 17e and iPad Pro
+Runs of 24.11.2026 (R10: unit tests and both UI suites again) on private simulators of Xcode with iOS 27.2: iPhone 17e and iPad Pro
 11-inch (M5), portrait. Language and region are fixed to English by the scheme. The UI plan is `E2E` (58 tests: 54 in
 `TarleMailUITests`, 4 in `AccessibilityLocalizationUITests`), the unit plan `Unit`.
 
@@ -9,7 +9,7 @@ Runs of 24.11.2026 on private simulators of Xcode with iOS 27.2: iPhone 17e and 
 | Suite | Result |
 | --- | --- |
 | Unit tests (`Unit` plan, Swift Testing) | 91 tests in 21 suites passed (5 new: Save to Drive) |
-| UI tests (`E2E` plan) | Full run on an erased simulator: 58 started, 54 passed, 3 failed, 1 hung. The four were run again alone and passed: `testAccessibilityAuditOfKeyScreensAtLargestDynamicType` (the audit's contrast sample of the "Shared mailbox ticket" row, known flake of the message list), `testAdminUsersSearchAndCreate` ("the search did not take the keyboard", first use of the keyboard on a fresh simulator), `testAppPasswordAccountHidesExtrasContactsAndServerSettings` (hung for 10 minutes in the onboarding, the app never became idle; passed in 33 s alone), and `testSaveToDriveOfflineSaysSo` (a defect of the test, fixed: it went through Settings, which the iPhone reaches from the list only) |
+| UI tests (`E2E` plan) | R10, full run on an erased simulator (1347 s): 58 tests, 56 passed, 2 failed. `testAdminUsersSearchAndCreate` ("the search did not take the keyboard", first use of the keyboard on a fresh simulator) passed when run again alone. `testAccessibilityAuditOfKeyScreensAtLargestDynamicType` (one contrast finding on the "Shared mailbox ticket" row of the message list, the audit's sample) failed again alone and fails the same way on the commit before R10 (checked), so it is not caused by R10; open |
 
 ## iPad Pro 11-inch (M5)
 
