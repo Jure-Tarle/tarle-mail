@@ -2,6 +2,8 @@
 
 **Status:** Bauplan. Umsetzung im Repository `Jure-Tarle/tarle-mail` (lokal `~/VSCode/mail-tarle`) auf einem eigenen Branch, jedes Paket einzeln geprüft und gemergt. Keine Änderung an diesem Planungs-Repo-Code.
 
+**Umsetzungsstand 24.11.2026:** B0–B9 und B11–B14 sind im Web-Repo gebaut; von B10 sind Dokumentation (`docs/api.md`) und der Bypass-Test erledigt, der Push-Versand ist offen und braucht APNs-Schlüssel und Team des Projektinhabers. Siehe `docs/ROADMAP.md`. Dieser Plan bleibt die Anforderung.
+
 **Entscheidung des Projektinhabers (22.11.2026):** Der Server wird erweitert, damit Drive, Nutzerverwaltung und die Tarle-spezifischen Mailfunktionen mit dem Geräteschlüssel nutzbar werden. Cloudflare Access ist auf der Instanz aktiv.
 
 ## 1. Ausgangslage

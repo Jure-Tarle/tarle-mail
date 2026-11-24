@@ -2,6 +2,8 @@
 
 **Status:** Bauplan, freigabebereit. Noch kein Code. Umsetzung erst nach gesondertem Auftrag (Gate D in `plans/04-tests-und-release.md`).
 
+**Umsetzungsstand 24.11.2026:** Das Package `shared/TarleMailKit` ist gebaut (S0–S12, Push-Betrieb ausgenommen). Siehe `docs/ROADMAP.md`. Dieser Plan bleibt die Anforderung.
+
 **Grundlage:** Code-Inventar von Tarle Mail Web, Commit `23a2df6100047846dd4869b7db96c5ae6100d324` (lokal `~/VSCode/mail-tarle`), Mailflare macOS `7f9ef24` als Bedienreferenz, Entscheidungen des Projektinhabers vom 22.11.2026.
 
 ## 1. Getroffene Entscheidungen

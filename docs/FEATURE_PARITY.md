@@ -1,37 +1,91 @@
 # Feature-Matrix: Tarle Mail Web zu macOS und iOS
 
-**Quelle:** Tarle Mail Web Commit `23a2df6100047846dd4869b7db96c5ae6100d324`, README, NOTICE, docs/api.md und relevante Routen. Diese Matrix ist ein *Planungsinventar*, keine Aussage über implementierte native Funktionen.
+**Quelle:** Tarle Mail Web Commit `23a2df6100047846dd4869b7db96c5ae6100d324`, README, NOTICE, docs/api.md und relevante Routen. Die Matrix war ein Planungsinventar; seit 22.11.2026 trägt sie den Umsetzungsstand.
 
-Legende: P1 Kern für erste native Mail-Nutzung, P2 ausgebaute Mail, P3 Tarle-Mail-Suite, P4 Administration oder optional. Status aller nativen Funktionen: **geplant**.
+**Stand 24.11.2026**, Branch `agent/2026-11-22-native-apps`. Jede Zeile ist gegen den Code geprüft (`apps/macOS`, `apps/iOS`, `shared/TarleMailKit`), nicht gegen Aufgabenvermerke. „Umgesetzt“ heißt: im Code vorhanden und von Tests im Simulator oder in den gehosteten Mac-Tests abgedeckt. Es heißt nicht: auf einem echten Gerät mit dem Produktivserver abgenommen.
 
-| Web-Funktion | Geplante macOS-Umsetzung | Geplante iOS-Umsetzung | Prio / Quelle |
+Legende Priorität: P1 Kern für erste native Mail-Nutzung, P2 ausgebaute Mail, P3 Tarle-Mail-Suite, P4 Administration oder optional.
+
+Legende Status:
+
+- **umgesetzt**: Funktion vorhanden.
+- **teilweise**: Kern vorhanden, der genannte Teil fehlt.
+- **in Arbeit (24.11.2026)**: wird gerade von einem anderen Agenten gebaut, noch nicht gemergt. Der Head aktualisiert die Zeile nach dem Merge.
+- **Web-only**: bewusst nur in der Web-App, die Apps verlinken dorthin.
+- **blockiert**: braucht etwas, das nur der Projektinhaber liefern kann (Developer-Team, App Group, APNs-Schlüssel, Signierung).
+- **zurückgestellt** und **verboten**: Entscheid vom 22.11.2026 beziehungsweise NOTICE.
+
+## Web-Funktionen
+
+| Web-Funktion | macOS | iOS | Prio / Quelle |
 | --- | --- | --- | --- |
-| Kontoanmeldung, App-Passwörter, MFA | Native Kontoanlage, Schlüsselverwaltung | Native Geräteanmeldung, MFA, Schlüsselwiderruf | P1 / auth/device, JMAP |
-| Mehrere Domains und Accounts | Account- und Identitätsumschaltung | Kompakte Kontoauswahl | P1 / JMAP |
-| Persönliche, gemeinsame Postfächer, Rechte | Sidebar, geteilte Accounts mit Rechten | Ordner- und Rechteauswahl | P1 / Mailbox/get |
-| Inbox, Sent, Drafts, Trash, Spam, Archive | Drei-Spalten-Mail | Liste und Detailansicht | P1 / Email, Mailbox |
-| Threads, Markierungen, Verschieben | Conversation-Ansicht, Mehrfachauswahl | Conversation-Ansicht, Gesten | P1/P2 / JMAP und Web |
-| Suche, Filter, Labels, Regeln | Suchfeld und native Filteroberfläche | Suchscreen und Filterchips | P2 / JMAP + REST prüfen |
-| Versand, Antwort, Weiterleitung, Cc/Bcc | Vollständiger Composer | Sheet mit Empfängerauswahl | P1 / EmailSubmission |
-| Anhänge und HTML | Drag & Drop, Quick Look, sichere Ansicht | Files Picker, Share Sheet, Vorschau | P1/P2 / JMAP blobs |
-| Signaturen, Templates, Quick Replies | Menü- und Composer-Aktionen | Kompakte Vorlagenauswahl | P2 / Web-API prüfen |
-| Snooze, Scheduled Send, Undo Send | Message- und Composer-Aktionen | Swipe, Sheet und Hinweis | P2 / Web-API prüfen |
-| Auto-Reply, Forwarding, Follow-ups | Native Einstellungs- und Aufgabenansicht | Mobile Konfiguration und Status | P2 / Web-API prüfen |
-| BIMI und Bildschutz | Vertrauenswürdige Absenderhinweise | Absenderhinweise, Bildschutz | P2 / serverseitig |
-| Kontakte, Aliases, Catch-all | Identitätsmanagement | Konto und Alias-Auswahl | P2 / Web-API prüfen |
-| Kalender, Zeitzonen, Einladungen | Zurückgestellt | Zurückgestellt | ZURÜCKGESTELLT (Entscheid 22.11.2026) / api/calendar |
-| Öffentliche Booking-Seiten und Hosts | Zurückgestellt | Zurückgestellt | ZURÜCKGESTELLT (Entscheid 22.11.2026) / api/booking |
-| Drive, Ordner, Upload, Sharing | Datei-Browser mit Drag & Drop (M8) | Datei-Browser mit Files-Integration (I8) | P3, Pflicht / B6 `/api/v1/drive` |
-| KI-Agenten, MCP, Entwürfe | Optional M10, eigenes B-Paket nötig | Nach macOS | P3, optional / agent, mcp |
-| Nutzerverwaltung, Postfächer, Freigaben, Aliase | Verwaltung › Nutzer/Postfächer (M9.1–M9.2) | Verwaltung-Tab (I9) | P3, Pflicht / B7 |
-| Cloudflare-Domains, DNS, Routing | Verwaltung › Domains/Routing (M9.3) | Verwaltung-Tab (I9) | P4 / B8 |
-| Versandprovider, Limits, Fallbacks | Status und Einstellungen nach API-Vertrag | Status und Einstellungen nach API-Vertrag | P4 / docs/providers.md |
-| Audit, Backups, Usage, Webhooks | Verwaltung › System (M9.4), Restore Web-only | Verwaltung-Tab (I9), Restore Web-only | P4 / B9 |
-| Passkeys und zwei Faktoren | Plattformkonforme Anmeldung nach Serververtrag | Plattformkonforme Anmeldung nach Serververtrag | P1/P2 / auth |
-| Mehrsprachigkeit, Branding, Dark Mode | Tarle Mail + macOS Konventionen | Tarle Mail + iOS Konventionen | P2 |
-| Paymug-Aktivierung | Nicht integrieren | Nicht integrieren | VERBOTEN / NOTICE |
-| Destruktives Upstream-Auto-Update | Nicht integrieren | Nicht integrieren | VERBOTEN / NOTICE |
+| Kontoanmeldung, App-Passwörter, MFA | **umgesetzt** (M2): Gerätelogin mit Passwort, TOTP- oder Recovery-Code, App-Passwort-Anmeldung; App-Passwörter und Schlüssel anlegen bleibt Web-only (Link). | **umgesetzt** (I2): wie macOS, dazu Passwort-AutoFill und optionale Face-ID-Sperre. | P1 / auth/device, JMAP |
+| Mehrere Domains und Accounts | **umgesetzt**: Konten in Einstellungen › Konten, Kontowechsel im Menü der Sidebar. | **umgesetzt**: Konten im Einstellungen-Sheet, aktives Konto wählbar. | P1 / JMAP |
+| Persönliche, gemeinsame Postfächer, Rechte | **umgesetzt**: Sidebar mit Rechte-Anzeige; Aktionen nach Berechtigung gesperrt. | **umgesetzt**: Postfachgruppen mit Rechte-Symbol; Aktionen nach Berechtigung gesperrt. | P1 / Mailbox/get |
+| Inbox, Sent, Drafts, Trash, Spam, Archive, Markiert, Zurückgestellt, Geplant, eigene Ordner | **umgesetzt** (M3, M4). | **umgesetzt** (I3, I4). | P1 / Email, Mailbox |
+| Markierungen, Verschieben, Mehrfachauswahl, Ordner verwalten | **umgesetzt** (M4): ⌘/⇧-Klick, Drag & Drop von Nachrichten, Befehlspalette ⌘K. | **umgesetzt** (I4): Bearbeiten-Modus, Wischaktionen, Kontextmenü, Ordnerverwaltung. | P1 / JMAP |
+| Threads und Konversationsansicht | **in Arbeit (24.11.2026)**: Konversationsmodus der Liste und Thread-Leser. Heute zeigt der Leser eine einzelne Nachricht. | **teilweise**: Die Konversationsansicht zeigt alle Nachrichten des Threads der geöffneten Nachricht (`ConversationModel`). Der Konversationsmodus der Liste ist **in Arbeit (24.11.2026)**. | P1/P2 / JMAP und Web |
+| Suche, Filter, Regeln (Labels gibt es im Web nicht, nur Ordner) | **umgesetzt** (M4, M6): Suchfeld mit Filter-Chips, Bereich dieser Ordner oder alle; Regeln je Postfach. | **umgesetzt** (I4, I6): Such-Tab mit Tokens und Bereich; Regeln je Postfach. | P2 / JMAP + REST |
+| Versand, Antwort, Weiterleitung, Cc/Bcc, Senden mit Rückgängig | **umgesetzt** (M5): Composer-Fenster, Outbox, kein Doppelversand bei unklarer Antwort. | **umgesetzt** (I5): Composer-Sheet (iPhone) oder Fenster (iPad), Share Extension. | P1 / EmailSubmission |
+| Entwürfe: Autosave und Konflikte | **teilweise**: Autosave und Wiederaufnahme vorhanden; Konfliktbehandlung bei gleichzeitiger Änderung **in Arbeit (24.11.2026)**. | **teilweise**: Autosave im `ComposeVault` (überlebt Beenden); Konfliktbehandlung **in Arbeit (24.11.2026)**. | P1 / JMAP |
+| Anhänge und HTML | **teilweise**: Drag & Drop, Quick Look, geschützter WKWebView mit gesperrten Remote-Bildern. Es fehlen „Original anzeigen“ (Menüeintrag ist ein Platzhalter) und der Versand eines Drive-Links statt eines Anhangs, beides **in Arbeit (24.11.2026)**. | **teilweise**: Dateien, Fotos, Kamera, Dokumentenscanner, Quick Look, geschützter WKWebView. Es fehlen „Original anzeigen“ und der Drive-Link statt eines Anhangs, beides **in Arbeit (24.11.2026)**. | P1/P2 / JMAP blobs |
+| Signaturen, Templates, Quick Replies | **umgesetzt** (M3.4, M6): Signatur je Postfach, Vorlagen im Composer, Schnellantwort-Feld im Leser. | **umgesetzt** (I6): Signatur je Postfach, Vorlagen im Composer. Ein Schnellantwort-Feld gibt es nicht; geantwortet wird im Sheet. | P2 / Web-API |
+| Snooze, Scheduled Send, Undo Send | **umgesetzt** (M5, M6): braucht den Scope `mail:extras`. | **umgesetzt** (I5, I6): braucht den Scope `mail:extras`. | P2 / Web-API |
+| Auto-Reply, Forwarding, Follow-ups | **umgesetzt** (M6): Einstellungen und fällige Follow-ups; braucht `settings` beziehungsweise `mail:extras`. | **umgesetzt** (I6): wie macOS. | P2 / Web-API |
+| BIMI und Bildschutz | **umgesetzt**: Absenderprüfung mit BIMI-Logo, Remote-Bilder gesperrt und über den Server-Proxy geladen. | **umgesetzt**: wie macOS. | P2 / serverseitig |
+| Kontakte, Aliases, Catch-all | **umgesetzt** (M6, M9): Kontakte mit Scope `contacts`; Aliase und Catch-all in der Verwaltung (nur Admin). | **umgesetzt** (I6, I9): wie macOS. | P2 / Web-API |
+| Kalender, Zeitzonen, Einladungen | **zurückgestellt** (Entscheid 22.11.2026) | **zurückgestellt** (Entscheid 22.11.2026) | api/calendar |
+| Öffentliche Booking-Seiten und Hosts | **zurückgestellt** (Entscheid 22.11.2026) | **zurückgestellt** (Entscheid 22.11.2026) | api/booking |
+| Drive, Ordner, Upload, Sharing | **teilweise** (M8): Browser, Dateiaktionen, Upload und Download, Vorschau, Teilen sind da. „Anhang in Drive speichern“ ist im Server-Client (`saveToDrive`), aber in keiner Oberfläche verdrahtet. | **teilweise** (I8): Orte, Ordner, Liste und Raster, Aktionen, Upload-Warteschlange, Vorschau, Freigaben sind da. Uploads laufen nur im App-Prozess; Hintergrund-Uploads, „Teilen nach Drive“ aus der Share Extension und der Deep Link `drive/item/<id>` sind **in Arbeit (24.11.2026)**. | P3, Pflicht / B6 `/api/v1/drive` |
+| KI-Agenten, MCP, Entwürfe | **zurückgestellt** (optional, M10 nicht begonnen) | **zurückgestellt** (optional, nach macOS, nicht begonnen) | P3, optional / agent, mcp |
+| Nutzerverwaltung, Postfächer, Freigaben, Aliase | **umgesetzt** (M9.1, M9.2): Entsperren mit Passwort und Code. Passwort, Passkey und Primär-Admin übertragen sind Web-only. | **umgesetzt** (I9): wie macOS. | P3, Pflicht / B7 |
+| Cloudflare-Domains, DNS, Routing | **umgesetzt** (M9.3): Domains, DNS, Gesundheit, Routing-Regeln. Zugangsdaten der Provider sind Web-only. | **umgesetzt** (I9): wie macOS. | P4 / B8 |
+| Versandprovider, Limits, Fallbacks | **umgesetzt**: Provider-Status, Limits und Auswahl in Verwaltung › System und Domains. Zugangsdaten (Resend, AWS, SMTP) sind Web-only. | **umgesetzt**: wie macOS. | P4 / docs/providers.md |
+| Audit, Backups, Usage, Webhooks | **umgesetzt** (M9.4): Audit-Log, Aktivität, Nutzung, KI-Nutzung, Webhooks, Backups (Liste, Erstellen, Löschen). Backup-Wiederherstellung und -Download sind Web-only. | **umgesetzt** (I9): wie macOS. | P4 / B9 |
+| Passkeys und zwei Faktoren | **teilweise**: Anmeldung mit TOTP und Recovery-Code umgesetzt. Passkey-only-Konten melden sich mit einem App-Passwort an (der Gerätelogin des Servers lehnt sie ab). Passkeys und TOTP einrichten ist Web-only. | **teilweise**: wie macOS. | P1/P2 / auth |
+| Mehrsprachigkeit, Branding, Dark Mode | **umgesetzt**: Deutsch und Englisch mit geprüftem Katalog (`scripts/check-localization.sh`), Dark Mode, Markenakzent. Branding ändern ist Web-only. | **umgesetzt**: wie macOS; Barrierefreiheit siehe `docs/qa/ios/accessibility.md`. | P2 |
+| Paymug-Aktivierung | **verboten**: kein Code; Suche nach `paymug` in `apps`, `shared`, `scripts` ohne Treffer (24.11.2026). | **verboten**: wie macOS. | NOTICE |
+| Destruktives Upstream-Auto-Update | **verboten**: kein Updater-Code. | **verboten**: wie macOS. | NOTICE |
 
-**Offene technische Validierung:** Nicht alle Features sind über JMAP erreichbar. Besondere Web-Routen sind zum Teil sessionbasiert, deshalb vor Umsetzung zwingend API-Scopes und einen zulässigen nativen Auth-Pfad prüfen. Alle fehlenden oder inkompatiblen Routen als Backend-Aufgabe dokumentieren, nicht umgehungsweise über Admin-Keys lösen.
+## Native Funktionen ohne Web-Zeile
 
-**Stand 22.11.2026:** Die Zuordnung zu Arbeitspaketen (M…, I…, B…) steht in `plans/01`, `plans/02` und `plans/05`. Web-only bleiben bewusst: Passwort, Passkeys, TOTP, App-Passwörter, API-Schlüssel, Provider-Zugangsdaten, Branding ändern, Backup-Wiederherstellung, Primär-Admin übertragen.
+| Funktion | macOS | iOS | Quelle |
+| --- | --- | --- | --- |
+| Offline-Cache, Outbox, Sync-Status, Speichergrenzen | **umgesetzt** (M7.1) | **umgesetzt** (I7.1) | plans/01 M7, plans/02 I7 |
+| Live-Updates (EventSource) | **umgesetzt**: dauerhaft, pausiert bei Schlaf und Netzverlust. | **umgesetzt**: nur im Vordergrund. | M7.2, I7.2 |
+| Lokale Mitteilungen mit Aktionen | **umgesetzt**: Antworten, Archivieren, Als gelesen; Dock-Badge. | **umgesetzt**: gleiche Aktionen, nur mit entsperrtem Gerät; Badge. | M7.3, I7.3 |
+| Push (APNs) mit Notification Service Extension | **blockiert**: Extension nicht gebaut; braucht Developer-Team, `aps-environment`, APNs-Schlüssel und den Push-Betrieb im Web-Repo (B10). | **blockiert**: Registrierung, Extension und Entschlüsselung sind gebaut, aber ausgeschaltet (`TMPushRegistration` = `NO`). Braucht Team, App Group, Keychain-Gruppe und APNs-Schlüssel. | M7.3, I7.3, B10 |
+| Hintergrundaktualisierung | nicht nötig (App läuft weiter) | **umgesetzt**: `BGAppRefreshTask`, nicht auf einem Gerät geprüft. | I7.4 |
+| Share Extension | nicht vorgesehen | **blockiert**: Code und Übergabeformat fertig; die App Group `group.com.tarle.mail` braucht das Team, sonst zeigt die Extension „nicht eingerichtet“. | I5 |
+| Befehlspalette und Tastaturkürzel | **umgesetzt**: ⌘K, Web-Einzeltasten optional. | Kürzel am iPad mit Hardware-Tastatur **in Arbeit (24.11.2026)** | M4, I11.1 |
+| Deep Links (`tarlemail://`), `mailto:` | nicht vorgesehen | **teilweise**: `account/<id>/mailbox/<id>[/email/<id>]` und `mailto:` umgesetzt; `compose` und `drive/item/<id>` **in Arbeit (24.11.2026)**. Ob iOS die App für `mailto:` als Standard zulässt, ist offen. | plans/02 Abschnitt 2 |
+| App-Sperre (Face ID, Touch ID) | nicht vorgesehen | **umgesetzt** | I2 |
+| Handoff, App Intents, Widget, File Provider | **zurückgestellt** (optional) | **zurückgestellt** (optional, I10, nicht begonnen) | I10 |
+| Import und Export von Nachrichten | **Web-only** (nicht im Plan) | **Web-only** (nicht im Plan) | Web `/settings/import`, `/settings/export` |
+| Admin Spam-Filter, API-Schlüssel, Branding | **Web-only** (nicht im Plan, Schlüssel und Branding bewusst) | **Web-only** | Web `/spam-filter`, `/api-keys`, `/branding` |
+| Signierung, Installation auf eigenen Geräten, Archiv auf einem zweiten Mac | **blockiert**: braucht Team und Signierung des Projektinhabers; der macOS-UI-Testlauf braucht den Developer-Modus. | **blockiert**: braucht Team und Provisioning Profile. | plans/04 Q5, Q7 |
+
+## Zählung (Stand 24.11.2026)
+
+Gezählt ist je Zelle der erste Status der Zeile. Zeilen, in denen nur ein Teil fehlt, zählen als **teilweise**, auch wenn dieser Teil **in Arbeit** ist; „in Arbeit“ zählt nur, wenn die ganze Zelle noch nicht existiert. Zellen mit „nicht vorgesehen“ zählen nicht mit. Web-only-Teile innerhalb einer umgesetzten Zeile (zum Beispiel Provider-Zugangsdaten) zählen nicht als eigene Zelle.
+
+| Status | macOS | iOS |
+| --- | --- | --- |
+| umgesetzt | 21 | 22 |
+| teilweise | 4 | 6 |
+| in Arbeit (24.11.2026) | 1 | 1 |
+| Web-only | 2 | 2 |
+| blockiert (Team, App Group, APNs, Signierung) | 2 | 3 |
+| zurückgestellt | 4 | 4 |
+| verboten (Paymug, Auto-Update; kein Code) | 2 | 2 |
+| Zellen gesamt | 36 | 40 |
+
+Die Zeilen mit einem Rest in Arbeit sind bei macOS Entwürfe und Anhänge, bei iOS Threads, Entwürfe, Anhänge, Drive und Deep Links. Das Zählen von Hand ist anfällig; maßgeblich ist die Tabelle.
+
+## Offene technische Validierung
+
+Nicht alle Features sind über JMAP erreichbar. Die besonderen Web-Routen sind als schlüsselauthentifizierte `/api/v1`-Routen im Web-Repo gebaut (B-Pakete, `docs/native-api*.md` dort); die Apps nutzen sie mit dem Geräteschlüssel. Fehlende oder inkompatible Routen bleiben Backend-Aufgaben und werden nicht über Admin-Schlüssel umgangen.
+
+**Web-only bleiben bewusst:** Passwort, Passkeys, TOTP, App-Passwörter, API-Schlüssel, Provider-Zugangsdaten, Branding ändern, Backup-Wiederherstellung und -Download, Primär-Admin übertragen.
+
+Die Zuordnung zu Arbeitspaketen (M…, I…, B…) steht in `plans/01`, `plans/02` und `plans/05`.
