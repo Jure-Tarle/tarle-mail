@@ -7,6 +7,13 @@ struct WindowNotice: Identifiable {
     var message: String
     var isError = false
     var undo: (@MainActor () -> Void)?
+    /// A button next to the message that takes the user further, like "Show in Drive".
+    var action: Action?
+
+    struct Action {
+        var title: String
+        var run: @MainActor () -> Void
+    }
 
     static func failure(_ message: String) -> WindowNotice {
         WindowNotice(message: message, isError: true)
@@ -31,6 +38,14 @@ struct WindowNoticeBanner: View {
                     }
                     .controlSize(.small)
                     .accessibilityIdentifier("notice.undo")
+                }
+                if let action = notice.action {
+                    Button(action.title) {
+                        model.dismissNotice()
+                        action.run()
+                    }
+                    .controlSize(.small)
+                    .accessibilityIdentifier("notice.action")
                 }
                 Button("Dismiss", systemImage: "xmark") { model.dismissNotice() }
                     .labelStyle(.iconOnly)

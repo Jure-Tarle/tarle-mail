@@ -77,6 +77,10 @@ enum UITesting {
 final class FakeServer: Sendable {
     let drive = FakeDrive()
     let extras: FakeExtrasServer
+    /// The Drive items `save-to-drive` made, by attachment id: saving twice answers with the same item and `alreadySaved`.
+    private let savedToDrive = Mutex<[String: Data]>([:])
+    /// Set by a test to see the connection lost: every request then fails like a missing network.
+    let isOffline = Mutex(false)
     /// Nil for an ordinary account: the administration routes then answer like the real server does to a plain user.
     let admin: FakeAdminServer?
 
@@ -96,10 +100,45 @@ final class FakeServer: Sendable {
         HTTPResponse(status: status, headers: headers, body: Data(text.utf8))
     }
 
+    /// `POST /api/v1/messages/<message>/attachments/<attachment>/save-to-drive`: the attachment becomes a file in the top
+    /// level of My Files. An attachment whose id contains `quota` is refused with 413, an unknown one with 404.
+    private func saveToDrive(_ request: HTTPRequest, isDeviceKey: Bool) -> HTTPResponse? {
+        let parts = request.url.pathComponents.filter { $0 != "/" }
+        guard request.method == .post, parts.count == 7, parts[2] == "messages", parts[4] == "attachments", parts[6] == "save-to-drive"
+        else { return nil }
+        guard isDeviceKey else { return json(403, #"{"error":"Forbidden"}"#) }
+        let attachmentID = parts[5]
+        if let item = savedToDrive.withLock({ $0[attachmentID] }) { return Self.saved(item, alreadySaved: true) }
+        if attachmentID.contains("quota") { return json(413, #"{"error":"Storage quota exceeded"}"#) }
+        let known = FakeMailbox.emails(owner: UITesting.signedInEmail)
+            .flatMap { FakeMailbox.detail(of: $0).attachments }
+            .first { $0.blobId.id == attachmentID }
+        guard let known else { return json(404, #"{"error":"Attachment not found"}"#) }
+        let upload: [String: Any] = ["name": known.name ?? attachmentID, "size": 0, "contentType": known.type]
+        let created = drive.respond(
+            HTTPRequest(
+                method: .post, url: URL(string: "https://\(UITesting.serverHost)/api/v1/drive/upload")!,
+                body: try? JSONSerialization.data(withJSONObject: upload)))
+        guard created.status == 200 else { return created }
+        savedToDrive.withLock { $0[attachmentID] = created.body }
+        return Self.saved(created.body, alreadySaved: false)
+    }
+
+    /// `{ "item": … }` as the Drive route made it, with `alreadySaved` when the attachment was in Drive before.
+    private static func saved(_ item: Data, alreadySaved: Bool) -> HTTPResponse {
+        var body = (try? JSONSerialization.jsonObject(with: item)) as? [String: Any] ?? [:]
+        if alreadySaved { body["alreadySaved"] = true }
+        let data = (try? JSONSerialization.data(withJSONObject: body)) ?? Data()
+        return HTTPResponse(status: 200, headers: ["Content-Type": "application/json"], body: data)
+    }
+
     func respond(_ request: HTTPRequest) throws -> HTTPResponse {
+        if isOffline.withLock({ $0 }) { throw HTTPError.transport(.notConnectedToInternet) }
         let host = request.url.host() ?? ""
         let path = request.url.path
         if path.hasPrefix("/api/v1/drive/") { return drive.respond(request) }
+        let isDeviceKey = request.credential?.bearerKey.hasPrefix("ep_fake_") == true
+        if let response = saveToDrive(request, isDeviceKey: isDeviceKey) { return response }
         if path.hasPrefix("/api/v1/admin/") || path == "/api/v1/me/admin-session" || path == "/api/v1/me/step-up" {
             let isDevice = request.credential?.bearerKey.hasPrefix("ep_fake_") == true
             if let admin, let response = admin.handle(request, isDeviceKey: isDevice) { return response }
