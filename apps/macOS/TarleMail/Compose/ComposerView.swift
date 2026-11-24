@@ -44,7 +44,7 @@ struct ComposerView: View {
                 .accessibilityLabel("Message body")
                 .accessibilityIdentifier("composer.body")
             ComposerAttachmentsView(model: model, intake: intake)
-            SendStatusBar(model: model)
+            SendStatusBar(model: model, showsConflict: false)
             if let reminderStatus {
                 Label(reminderStatus, systemImage: "bell")
                     .font(.footnote)
@@ -82,6 +82,16 @@ struct ComposerView: View {
             // The model changed the body itself (a new sender swaps the signature).
             guard html != pushedHTML else { return }
             load(html: html)
+        }
+        .alert("Draft Changed on Another Device", isPresented: Binding(get: { model.conflict != nil }, set: { _ in })) {
+            Button("Keep This Version") { Task { await model.resolveConflict(.keepMine) } }
+                .accessibilityIdentifier("composer.conflict.keep")
+            Button("Load Other Version") { Task { await model.resolveConflict(.loadTheirs) } }
+                .accessibilityIdentifier("composer.conflict.load")
+        } message: {
+            if let conflict = model.conflict {
+                Text("This draft was changed on another device at \(conflict.savedAt.formatted(date: .abbreviated, time: .shortened)). Keep the version in this window, or load the other one?")
+            }
         }
         .onChange(of: model.sendState) { _, state in
             switch state {

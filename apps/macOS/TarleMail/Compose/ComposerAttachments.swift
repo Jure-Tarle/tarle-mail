@@ -166,9 +166,11 @@ private struct AttachmentCardView: View {
             }
         case .overLimit(let canUseDrive):
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(size) is over the limit for attachments.")
-                    .font(.caption)
-                    .foregroundStyle(TMColor.danger)
+                if !attachment.sendAsDriveLink {
+                    Text("\(size) is over the limit for attachments.")
+                        .font(.caption)
+                        .foregroundStyle(TMColor.danger)
+                }
                 if canUseDrive {
                     Toggle("Send as Drive link", isOn: Binding(
                         get: { attachment.sendAsDriveLink },
@@ -176,6 +178,7 @@ private struct AttachmentCardView: View {
                         .toggleStyle(.checkbox)
                         .font(.caption)
                         .accessibilityIdentifier("composer.driveLink")
+                    if attachment.sendAsDriveLink { driveLinkStatus(size: size) }
                 } else {
                     Text("Drive is not available for this account. Remove the file.")
                         .font(.caption)
@@ -186,6 +189,39 @@ private struct AttachmentCardView: View {
             Text(verbatim: failure.message)
                 .font(.caption)
                 .foregroundStyle(TMColor.danger)
+        }
+    }
+
+    /// The upload to Drive that follows the choice, and the link it ends in.
+    @ViewBuilder
+    private func driveLinkStatus(size: String) -> some View {
+        switch attachment.driveLink {
+        case .none:
+            EmptyView()
+        case .uploading(let fraction):
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Uploading \(size) to Drive…")
+                    .font(.caption)
+                    .foregroundStyle(TMColor.secondaryLabel)
+                ProgressView(value: fraction)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("composer.driveLink.progress")
+            }
+        case .ready:
+            Label("Drive link ready", systemImage: "checkmark.circle.fill")
+                .font(.caption)
+                .foregroundStyle(TMColor.secondaryLabel)
+                .accessibilityIdentifier("composer.driveLink.ready")
+        case .failed(let failure):
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: failure.message)
+                    .font(.caption)
+                    .foregroundStyle(TMColor.danger)
+                Button("Try Again") { model.retryDriveLink(for: attachment.id) }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                    .accessibilityIdentifier("composer.driveLink.retry")
+            }
         }
     }
 }
