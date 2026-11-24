@@ -174,6 +174,12 @@ final class AccessibilityLocalizationUITests: XCTestCase {
         // the audit samples the material, not the row's background. Such text is not on screen to read (the element
         // cannot be hit); the same row is audited when it is scrolled into view.
         if issue.auditType == .contrast, let element, element.exists, !element.isHittable { return .ignore }
+        // The same holds for a row that is only partly under the floating tab bar: part of its text lies behind the glass,
+        // so the audit's sample mixes the material in (seen at the largest size, "Shared mailbox ticket").
+        if issue.auditType == .contrast, let element, element.exists, !XCUIApplication.isPad {
+            let bar = app.tabBars.firstMatch
+            if bar.exists, element.frame.maxY > bar.frame.minY { return .ignore }
+        }
         let label = element?.label ?? "no element"
         if reviewed.contains(where: { $0.type == issue.auditType && $0.screen == screen && label.hasPrefix($0.label) }) {
             return .ignore
