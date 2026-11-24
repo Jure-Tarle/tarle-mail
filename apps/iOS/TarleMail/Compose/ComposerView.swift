@@ -80,6 +80,14 @@ private struct ComposerForm: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // At accessibility sizes the bar has no room for the title between Cancel and the buttons: it moves here.
+                if typeSize.isAccessibilitySize {
+                    Text(titleKey)
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.vertical, 10)
+                    Divider()
+                }
                 fromRow
                 Divider()
                 RecipientFieldView(title: "To", field: .to, model: model, identifier: "composer-to")
@@ -112,6 +120,7 @@ private struct ComposerForm: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(titleKey)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(removing: typeSize.isAccessibilitySize ? .title : nil)
         .toolbar { toolbar }
         .interactiveDismissDisabled(hasContent)
         .onDismissAttempt(isActive: hasContent) { isConfirmingClose = true }
@@ -311,42 +320,43 @@ private struct ComposerForm: View {
             .accessibilityIdentifier("composer-cancel")
         }
         ToolbarItemGroup(placement: .primaryAction) {
+            // One menu for the secondary actions: Cancel, the title and the Send button then fit in the bar.
             Menu {
-                Button {
-                    isPickingPhoto = true
-                } label: {
-                    Label("Photo Library", systemImage: "photo")
-                }
-                Button {
-                    isImportingFile = true
-                } label: {
-                    Label("Choose File", systemImage: "doc")
-                }
-                .accessibilityIdentifier("attach-file")
-                if CameraPicker.isAvailable {
+                Menu {
                     Button {
-                        isShowingCamera = true
+                        isPickingPhoto = true
                     } label: {
-                        Label("Take Photo", systemImage: "camera")
+                        Label("Photo Library", systemImage: "photo")
                     }
-                }
-                if DocumentScanner.isAvailable {
                     Button {
-                        isScanning = true
+                        isImportingFile = true
                     } label: {
-                        Label("Scan Document", systemImage: "doc.viewfinder")
+                        Label("Choose File", systemImage: "doc")
                     }
-                }
-                Button {
-                    Task { await pasteFromClipboard() }
+                    .accessibilityIdentifier("attach-file")
+                    if CameraPicker.isAvailable {
+                        Button {
+                            isShowingCamera = true
+                        } label: {
+                            Label("Take Photo", systemImage: "camera")
+                        }
+                    }
+                    if DocumentScanner.isAvailable {
+                        Button {
+                            isScanning = true
+                        } label: {
+                            Label("Scan Document", systemImage: "doc.viewfinder")
+                        }
+                    }
+                    Button {
+                        Task { await pasteFromClipboard() }
+                    } label: {
+                        Label("Paste", systemImage: "doc.on.clipboard")
+                    }
                 } label: {
-                    Label("Paste", systemImage: "doc.on.clipboard")
+                    Label("Attach", systemImage: "paperclip")
                 }
-            } label: {
-                Label("Attach", systemImage: "paperclip")
-            }
-            .accessibilityIdentifier("composer-attach")
-            Menu {
+                .accessibilityIdentifier("composer-attach")
                 if session.account.features.extras {
                     Button {
                         isScheduling = true
@@ -374,7 +384,6 @@ private struct ComposerForm: View {
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
             }
-            .disabled(!session.account.features.extras)
             .accessibilityIdentifier("composer-more")
             Button {
                 send()

@@ -68,7 +68,9 @@ final class AccessibilityLocalizationUITests: XCTestCase {
         (.textClipped, "5 conversation", "Notizen"),
         (.textClipped, "5 conversation", "Notiz hinzufügen"),
         (.textClipped, "5 conversation", "Noch keine Notizen"),
-        // The title of the composer sheet is a UILabel the system squeezes between Cancel and the three buttons.
+        // The title of the composer sheet is readable between Cancel and the two buttons (checked on the screenshots); the audit
+        // still guesses "may be clipped at larger sizes" for the system's title label, which at the largest size is not in the
+        // bar at all but a heading in the form.
         (.textClipped, "2 composer", "New Message"),
         (.textClipped, "2 composer", "Neue Nachricht"),
         // Plain NavigationLink and Label rows of the settings; they carry no fixed font and grow at the largest size.

@@ -102,6 +102,7 @@ private struct AdminHome: View {
             }
         }
         .navigationTitle("Administration")
+        .inlineTitleAtAccessibilitySize()
         .toolbar {
             if workspace.gate == .open {
                 ToolbarItem(placement: .topBarTrailing) {

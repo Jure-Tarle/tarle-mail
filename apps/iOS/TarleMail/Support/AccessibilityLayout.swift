@@ -19,3 +19,19 @@ extension View {
         modifier(TitleOnlyAtAccessibilitySize())
     }
 }
+
+private struct InlineTitleAtAccessibilitySize: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content.navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
+    }
+}
+
+extension View {
+    /// Shows a large navigation title inline at the accessibility text sizes: the large title does not wrap and a long
+    /// word such as "Administration" would be cut off.
+    func inlineTitleAtAccessibilitySize() -> some View {
+        modifier(InlineTitleAtAccessibilitySize())
+    }
+}
