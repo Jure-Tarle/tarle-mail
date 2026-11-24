@@ -97,6 +97,47 @@
         }
       }
     },
+    "%lld attachments saved to Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Anhang in Drive gesichert."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Anhänge in Drive gesichert."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld attachment saved to Drive."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld attachments saved to Drive."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld contacts selected": {
       "extractionState": "manual",
       "localizations": {
@@ -5844,6 +5885,17 @@
         }
       }
     },
+    "More": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr"
+          }
+        }
+      }
+    },
     "Move": {
       "extractionState": "manual",
       "localizations": {
@@ -9116,6 +9168,17 @@
         }
       }
     },
+    "Save All Attachments to Drive": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Anhänge in Drive sichern"
+          }
+        }
+      }
+    },
     "Save Attachments…": {
       "extractionState": "manual",
       "localizations": {
@@ -9160,6 +9223,17 @@
         }
       }
     },
+    "Save to Drive": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Drive sichern"
+          }
+        }
+      }
+    },
     "Saved": {
       "extractionState": "manual",
       "localizations": {
@@ -9167,6 +9241,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gesichert"
+          }
+        }
+      }
+    },
+    "Saved %lld of %lld to Drive. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld von %lld in Drive gesichert. %@"
           }
         }
       }
@@ -9189,6 +9274,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entwurf „%@“ wird gesichert"
+          }
+        }
+      }
+    },
+    "Saving to Drive…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichere in Drive …"
           }
         }
       }
@@ -10003,6 +10099,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notizen einblenden"
+          }
+        }
+      }
+    },
+    "Show in Drive": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Drive zeigen"
           }
         }
       }
@@ -10938,6 +11045,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Anhang konnte nicht geladen werden."
+          }
+        }
+      }
+    },
+    "The attachment could not be saved to Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Anhang konnte nicht in Drive gesichert werden."
           }
         }
       }
@@ -12060,6 +12178,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese Nachricht stammt möglicherweise nicht vom Absender"
+          }
+        }
+      }
+    },
+    "This message or attachment does not exist any more.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Nachricht oder dieser Anhang existiert nicht mehr."
           }
         }
       }
@@ -13251,6 +13380,17 @@
         }
       }
     },
+    "You are offline. Try again when the connection is back.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist offline. Versuche es erneut, sobald die Verbindung wieder da ist."
+          }
+        }
+      }
+    },
     "You can add items to My Files and to shared folders you may edit.": {
       "extractionState": "manual",
       "localizations": {
@@ -13335,6 +13475,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du bekommst keine Nachrichten mehr von %@."
+          }
+        }
+      }
+    },
+    "Your Drive is full. Free up space in Drive, then try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Drive ist voll. Schaffe Platz in Drive und versuche es dann erneut."
           }
         }
       }
@@ -13467,6 +13618,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein Konto darf diese Nachricht nicht lesen."
+          }
+        }
+      }
+    },
+    "Your account is not allowed to save to Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto darf nicht in Drive sichern."
           }
         }
       }
@@ -13768,6 +13930,17 @@
         }
       }
     },
+    "“%@” is already in Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ ist schon in Drive."
+          }
+        }
+      }
+    },
     "“%@” is not a valid address.": {
       "extractionState": "manual",
       "localizations": {
@@ -13797,6 +13970,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "„%@“ ist zu groß. Entferne die Datei oder sende sie als Drive-Link."
+          }
+        }
+      }
+    },
+    "“%@” saved to Drive.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ in Drive gesichert."
           }
         }
       }

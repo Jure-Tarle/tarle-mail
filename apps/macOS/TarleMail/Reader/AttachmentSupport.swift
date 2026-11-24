@@ -109,9 +109,12 @@ final class QuickLookPreview: NSObject, @preconcurrency QLPreviewPanelDataSource
     }
 }
 
-/// One attachment of the open message: name, size, Quick Look and Save.
+/// One attachment of the open message: name, size, Quick Look, Save and Save to Drive.
 struct AttachmentCard: View {
     let attachment: Attachment
+    /// The message the attachment belongs to.
+    let messageID: String
+    let model: MailWindowModel
     let loader: AttachmentLoader
     @State private var isWorking = false
     @State private var failure: String?
@@ -139,12 +142,37 @@ struct AttachmentCard: View {
             Button("Save…", systemImage: "square.and.arrow.down") { Task { await save() } }
                 .labelStyle(.iconOnly)
                 .help("Save…")
+            if canSaveToDrive {
+                Menu {
+                    driveButton
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .labelStyle(.iconOnly)
+                .fixedSize()
+                .help("More")
+                .accessibilityIdentifier("reader.attachment.more")
+            }
         }
         .disabled(isWorking)
+        .contextMenu {
+            Button("Quick Look", systemImage: "eye") { Task { await preview() } }
+            Button("Save…", systemImage: "square.and.arrow.down") { Task { await save() } }
+            if canSaveToDrive { driveButton }
+        }
         .padding(10)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reader.attachment")
+    }
+
+    private var canSaveToDrive: Bool { !model.driveSavable([attachment]).isEmpty }
+
+    private var driveButton: some View {
+        Button("Save to Drive", systemImage: "icloud.and.arrow.up") { Task { await saveToDrive() } }
+            .accessibilityIdentifier("reader.attachment.saveToDrive")
     }
 
     private var symbol: String {
@@ -155,6 +183,13 @@ struct AttachmentCard: View {
 
     private func preview() async {
         await run { QuickLookPreview.shared.show(try await loader.downloadForPreview(attachment)) }
+    }
+
+    /// The window's notice says how it went, with "Show in Drive" on success.
+    private func saveToDrive() async {
+        isWorking = true
+        defer { isWorking = false }
+        await model.saveToDrive([attachment], ofMessage: messageID)
     }
 
     private func save() async {

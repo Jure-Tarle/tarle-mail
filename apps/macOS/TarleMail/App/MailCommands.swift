@@ -54,6 +54,8 @@ struct MailCommands: Commands {
             Button("Add Account…") { app.isAddingAccount = true }
             Button("Save Attachments…") { run(.saveAttachments) }
                 .disabled(!enabled(.saveAttachments))
+            Button("Save All Attachments to Drive") { window?.saveAttachmentsToDrive() }
+                .disabled(window?.canSaveAttachmentsToDrive != true)
         }
 
         CommandGroup(after: .textEditing) {

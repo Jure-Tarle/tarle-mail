@@ -178,7 +178,8 @@ private struct MessageContent: View {
                 Text("Attachments")
                     .font(TMTypography.sectionTitle)
                 ForEach(files, id: \.blobId) { attachment in
-                    AttachmentCard(attachment: attachment, loader: AttachmentLoader(session: reader.session))
+                    AttachmentCard(
+                        attachment: attachment, messageID: detail.id, model: model, loader: AttachmentLoader(session: reader.session))
                 }
             }
         }
