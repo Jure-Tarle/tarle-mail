@@ -178,7 +178,13 @@ private struct AttachmentCardView: View {
                         .toggleStyle(.checkbox)
                         .font(.caption)
                         .accessibilityIdentifier("composer.driveLink")
-                    if attachment.sendAsDriveLink { driveLinkStatus(size: size) }
+                    if attachment.sendAsDriveLink {
+                        Text("Anyone who has the link can open the file. The link does not expire.")
+                            .font(.caption)
+                            .foregroundStyle(TMColor.secondaryLabel)
+                            .accessibilityIdentifier("composer.driveLink.notice")
+                        driveLinkStatus(size: size)
+                    }
                 } else {
                     Text("Drive is not available for this account. Remove the file.")
                         .font(.caption)
@@ -207,6 +213,11 @@ private struct AttachmentCardView: View {
                     .controlSize(.small)
                     .accessibilityIdentifier("composer.driveLink.progress")
             }
+        case .uploaded:
+            Label("Uploaded to Drive, private until you send", systemImage: "icloud.and.arrow.up")
+                .font(.caption)
+                .foregroundStyle(TMColor.secondaryLabel)
+                .accessibilityIdentifier("composer.driveLink.uploaded")
         case .ready:
             Label("Drive link ready", systemImage: "checkmark.circle.fill")
                 .font(.caption)

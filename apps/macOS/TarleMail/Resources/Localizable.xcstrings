@@ -1447,6 +1447,17 @@
         }
       }
     },
+    "Anyone who has the link can open the file. The link does not expire.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder, der den Link hat, kann die Datei öffnen. Der Link läuft nicht ab."
+          }
+        }
+      }
+    },
     "Anyone with the link can open this": {
       "extractionState": "manual",
       "localizations": {
@@ -10884,6 +10895,17 @@
         }
       }
     },
+    "The Drive link for “%@” could not be created. %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Drive-Link für „%@“ konnte nicht erstellt werden. %@"
+          }
+        }
+      }
+    },
     "The Drive link for “%@” is not ready.": {
       "extractionState": "manual",
       "localizations": {
@@ -12969,6 +12991,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hochgeladen"
+          }
+        }
+      }
+    },
+    "Uploaded to Drive, private until you send": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Drive hochgeladen, privat bis zum Senden"
           }
         }
       }

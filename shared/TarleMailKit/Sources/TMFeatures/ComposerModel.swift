@@ -682,7 +682,8 @@ public final class ComposerModel {
         }
         do {
             guard let token = try await session.services.api.drive.setLink(id: itemID, enabled: true) else {
-                return .failed(String(localized: "The Drive link for “\(name)” could not be created. The server did not create a link."))
+                let reason = String(localized: "The server did not create a link for this file.")
+                return .failed(String(localized: "The Drive link for “\(name)” could not be created. \(reason)"))
             }
             guard let index = attachments.firstIndex(where: { $0.id == id }), attachments[index].sendAsDriveLink else {
                 // Taken back while the link was being made: it goes off with the file.

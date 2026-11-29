@@ -646,7 +646,13 @@ private struct AttachmentRow: View {
                     )
                     .font(TMTypography.secondary)
                     .accessibilityIdentifier("drive-link-toggle")
-                    if attachment.sendAsDriveLink { driveLinkStatus }
+                    if attachment.sendAsDriveLink {
+                        Text("Anyone who has the link can open the file. The link does not expire.")
+                            .font(TMTypography.secondary)
+                            .foregroundStyle(TMColor.secondaryLabel)
+                            .accessibilityIdentifier("drive-link-notice")
+                        driveLinkStatus
+                    }
                 } else {
                     Text("This file is larger than the account allows. Remove it or share it another way.")
                         .font(TMTypography.secondary)
@@ -682,6 +688,11 @@ private struct AttachmentRow: View {
                 ProgressView(value: fraction)
                     .accessibilityIdentifier("drive-link-progress")
             }
+        case .uploaded:
+            Label("Uploaded to Drive, private until you send", systemImage: "icloud.and.arrow.up")
+                .font(TMTypography.secondary)
+                .foregroundStyle(TMColor.secondaryLabel)
+                .accessibilityIdentifier("drive-link-uploaded")
         case .ready:
             Label("Drive link ready", systemImage: "checkmark.circle.fill")
                 .font(TMTypography.secondary)

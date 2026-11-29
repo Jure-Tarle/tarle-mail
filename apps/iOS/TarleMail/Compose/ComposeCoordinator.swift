@@ -120,6 +120,19 @@ final class ComposeCoordinator {
         self.undoDelay = undoDelay
     }
 
+    /// The composer for the sheet. Nothing while the app is locked: a sheet would be shown above the lock screen, so the
+    /// composer waits and appears after the unlock.
+    func presentedSession(isLocked: Bool) -> ComposeSession? {
+        isLocked ? nil : presented
+    }
+
+    /// The request for a composer window, taken once; it stays while the app is locked.
+    func takeWindowRequest(isLocked: Bool) -> ComposeRequest? {
+        guard !isLocked, let request = windowRequest else { return nil }
+        windowRequest = nil
+        return request
+    }
+
     var opensInWindow: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     // MARK: Opening
