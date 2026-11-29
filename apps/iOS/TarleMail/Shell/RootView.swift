@@ -89,8 +89,7 @@ struct RootView: View {
     private func importSharedDriveItems() async {
         guard let directory = SharedHandoff.directory(createIfNeeded: false) else { return }
         await sharedDrive.run(in: directory) { files, account, folder in
-            let session = account.flatMap { environment.session(for: AccountID(rawValue: $0)) } ?? environment.activeSession
-            guard let session, session.account.scopes.contains(AccountFeatures.Scope.drive) else { return false }
+            guard let session = SharedDriveImporter.session(for: account, in: environment), session.account.scopes.contains(AccountFeatures.Scope.drive) else { return false }
             let transfers = container.drive.transfers(for: session)
             guard let staged = try? await transfers.stage(files) else { return false }
             await transfers.upload(staged, into: folder)

@@ -74,8 +74,7 @@ final class ComposeSession: Identifiable {
             guard let directory = SharedHandoff.directory(createIfNeeded: false),
                 let item = SharedHandoff.pending(in: directory).first(where: { $0.id == id })
             else { throw LoadFailure.notFound }
-            let folder = SharedHandoff.folder(for: id, in: directory)
-            sharedFiles = item.files.map { folder.appending(path: $0) }
+            sharedFiles = SharedHandoff.files(of: item, in: directory)
             var body = [item.text].compactMap { $0 } + item.urls
             body = body.filter { !$0.isEmpty }
             var components = URLComponents()

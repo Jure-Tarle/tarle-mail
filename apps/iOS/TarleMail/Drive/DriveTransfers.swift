@@ -49,7 +49,8 @@ final class DriveTransfers {
         // Staged files are stored relative to the staging folder, so the queue survives a move of the app container.
         var transport: UploadQueueModel.TransportFactory?
         if usesBackgroundSession {
-            transport = { BackgroundPartTransport(bearer: $0.bearerKey, partsDirectory: partsFolder) }
+            let account = session.id.rawValue
+            transport = { BackgroundPartTransport(account: account, bearer: $0.bearerKey, partsDirectory: partsFolder) }
             Task { await DriveBackgroundSession.shared.removeStrayFiles(in: partsFolder) }
         }
         uploads = UploadQueueModel(
@@ -294,9 +295,16 @@ final class DriveHub {
         for transfers in accounts.values { transfers.scenePhaseChanged(phase) }
     }
 
-    /// Stops the transfers of a signed-out account and forgets them.
+    /// Stops the transfers of a signed-out account and forgets them. Part uploads the system already holds (also those an
+    /// earlier launch started) are cancelled by ``cancelBackgroundTasks(of:)``.
     func shutDown(account: AccountID) {
         accounts.removeValue(forKey: account)?.shutDown()
         try? FileManager.default.removeItem(at: Self.scratchFolder(of: account, in: scratch))
+    }
+
+    /// Cancels the background part uploads of the account; the system upload service holds the key of a task until it ends.
+    func cancelBackgroundTasks(of account: AccountID) async {
+        guard usesBackgroundSession else { return }
+        await DriveBackgroundSession.shared.cancelTasks(ofAccount: account.rawValue)
     }
 }
