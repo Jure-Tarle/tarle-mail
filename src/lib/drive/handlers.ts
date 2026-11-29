@@ -131,6 +131,8 @@ export async function updateItem({ db, user }: DriveContext, id: string, request
 	const item = await getDriveItem(db, id);
 	if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
 	const body = await readJson(request) as { name?: unknown; trashed?: unknown };
+	// An empty or unreadable body would change nothing and still answer 200; it is a broken request.
+	if (body.name === undefined && typeof body.trashed !== "boolean") return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 	const restoring = body.trashed === false && !!item.trashedAt;
 	const role = await getDriveRole(db, user.id, item, restoring);
 	if (!canEditDrive(role)) return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -386,6 +388,8 @@ export async function setLink(context: DriveContext, id: string, request: Reques
 	if (owned.error) return owned.error;
 	const { item } = owned;
 	const body = await readJson(request) as { enabled?: unknown };
+	// Without a boolean an empty or unreadable body used to switch a public link off.
+	if (typeof body.enabled !== "boolean") return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 	const linkToken = body.enabled ? item.linkToken ?? `${newId()}${newId()}`.replace(/[^A-Za-z0-9]/g, "").slice(0, 32) : null;
 	await context.db.update(driveItems).set({ linkToken }).where(eq(driveItems.id, id));
 	return NextResponse.json({ linkToken });

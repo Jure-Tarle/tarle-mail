@@ -550,7 +550,21 @@ test("public link toggle: owner only, stable token, off invalidates it", async (
 	assert.equal((await pub(on.linkToken)).status, 404);
 	const second = await (await link({ enabled: true })).json();
 	assert.notEqual(second.linkToken, on.linkToken);
-	assert.deepEqual(await (await link({})).json(), { linkToken: null });
+	// A body without a boolean `enabled` (empty or unreadable) is refused and leaves the link as it is.
+	assert.equal((await link({})).status, 400);
+	const broken = new Request(`https://mail.example/api/v1/drive/items/${file.id}/link`, {
+		method: "POST", headers: { Authorization: `Bearer ${owner}`, "Content-Type": "application/json" }, body: "{",
+	});
+	assert.equal((await m.linkV1.POST(broken, ctx(file.id))).status, 400);
+	assert.equal((await (await m.sharesV1.GET(call(owner, `/api/v1/drive/items/${file.id}/shares`), ctx(file.id))).json()).linkToken, second.linkToken);
+	assert.deepEqual(await (await link({ enabled: false })).json(), { linkToken: null });
+
+	// Changing an item needs a name or a trash state; an empty or unreadable body is refused.
+	assert.equal((await m.itemV1.PATCH(call(owner, `/api/v1/drive/items/${file.id}`, "PATCH", {}), ctx(file.id))).status, 400);
+	const brokenPatch = new Request(`https://mail.example/api/v1/drive/items/${file.id}`, {
+		method: "PATCH", headers: { Authorization: `Bearer ${owner}`, "Content-Type": "application/json" }, body: "{",
+	});
+	assert.equal((await m.itemV1.PATCH(brokenPatch, ctx(file.id))).status, 400);
 
 	// A trashed item cannot have its link changed.
 	await m.itemV1.PATCH(call(owner, `/api/v1/drive/items/${file.id}`, "PATCH", { trashed: true }), ctx(file.id));
