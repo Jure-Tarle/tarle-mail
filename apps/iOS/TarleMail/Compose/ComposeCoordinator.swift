@@ -126,6 +126,13 @@ final class ComposeCoordinator {
         isLocked ? nil : presented
     }
 
+    /// What the sheet binding writes back. While the app is locked the binding reads nil, so SwiftUI dismisses the sheet
+    /// and writes nil: that is not the user closing the composer, which comes back after the unlock.
+    func setPresentedSession(_ session: ComposeSession?, isLocked: Bool) {
+        if session == nil, isLocked { return }
+        presented = session
+    }
+
     /// The request for a composer window, taken once; it stays while the app is locked.
     func takeWindowRequest(isLocked: Bool) -> ComposeRequest? {
         guard !isLocked, let request = windowRequest else { return nil }

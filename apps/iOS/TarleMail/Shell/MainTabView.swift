@@ -55,18 +55,19 @@ struct MainTabView: View {
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
-            // Sheets are presented above the lock screen, so they wait while the app is locked.
-            .sheet(isPresented: Binding(get: { router.isSettingsPresented && !lock.isLocked }, set: { router.isSettingsPresented = $0 })) {
+            // Sheets are presented above the lock screen, so they wait while the app is locked; the dismissal the lock causes is
+            // not written back, so an open sheet comes back after the unlock.
+            .sheet(isPresented: Binding(get: { router.isSettingsPresented && !lock.isLocked }, set: { if $0 || !lock.isLocked { router.isSettingsPresented = $0 } })) {
                 SettingsView(accountsModel: accountsModel)
             }
-            .sheet(isPresented: Binding(get: { notificationPrompt.isPresented && !lock.isLocked }, set: { notificationPrompt.isPresented = $0 })) {
+            .sheet(isPresented: Binding(get: { notificationPrompt.isPresented && !lock.isLocked }, set: { if $0 || !lock.isLocked { notificationPrompt.isPresented = $0 } })) {
                 NotificationPromptView(prompt: notificationPrompt)
             }
             .onChange(of: router.selection) { _, selection in
                 // The first time an inbox opens, the app explains what notifications are for (plans/02 I7.3).
                 if selection?.isInbox == true { Task { await notificationPrompt.inboxOpened() } }
             }
-            .sheet(item: Binding(get: { composer.presentedSession(isLocked: lock.isLocked) }, set: { composer.presented = $0 })) { session in
+            .sheet(item: Binding(get: { composer.presentedSession(isLocked: lock.isLocked) }, set: { composer.setPresentedSession($0, isLocked: lock.isLocked) })) { session in
                 ComposerView(session: session) { composer.presented = nil }
                     .presentationDetents([.large])
             }

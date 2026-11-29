@@ -36,4 +36,23 @@ struct LockedPresentationTests {
             #expect(coordinator.presentedSession(isLocked: false) === coordinator.presented)
         }
     }
+
+    /// When the app locks while a composer sheet is open, the binding reads nil and SwiftUI dismisses the sheet and writes
+    /// nil back. That write must not throw the composer away: it comes back after the unlock.
+    @Test func lockingWhileTheComposerIsOpenKeepsTheComposer() async throws {
+        let (_, session, _) = try await signedInEnvironment()
+        let coordinator = ComposeCoordinator(
+            toasts: ToastCenter(), vault: ComposeVault(directory: FileManager.default.temporaryDirectory.appending(path: "tm-lock-\(UUID().uuidString)")))
+        coordinator.open(.new, in: session)
+        guard !coordinator.opensInWindow else { return }
+        let open = try #require(coordinator.presented)
+
+        coordinator.setPresentedSession(nil, isLocked: true)
+        #expect(coordinator.presented === open)
+        #expect(coordinator.presentedSession(isLocked: false) === open)
+
+        // Without the lock a dismissal (swipe down, Cancel) closes the sheet as before.
+        coordinator.setPresentedSession(nil, isLocked: false)
+        #expect(coordinator.presented == nil)
+    }
 }
