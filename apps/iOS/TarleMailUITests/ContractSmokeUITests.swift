@@ -45,11 +45,15 @@ final class ContractSmokeUITests: XCTestCase {
         app.revealMailboxList()
         let inboxes = element(app, "mailbox-favorite:inboxes")
         XCTAssertTrue(inboxes.waitForExistence(timeout: 60), "the sign-in did not reach the mailbox list")
-        inboxes.tap()
-        app.hideSidebar()
-
         let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'message-' AND identifier != 'message-list'"))
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 90), "the inbox shows no seeded message")
+        // The first sync rebuilds the mailbox list while it runs; a tap that lands in between is lost (seen live: the app
+        // stayed on the mailbox list with 116 unread). It is repeated until the message list opens.
+        for _ in 0..<3 where !rows.firstMatch.exists {
+            if inboxes.exists { inboxes.tap() }
+            app.hideSidebar()
+            _ = rows.firstMatch.waitForExistence(timeout: 30)
+        }
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the inbox shows no seeded message")
         // The first sync keeps inserting rows for a moment; a tap that lands in between is lost, so it is repeated once.
         let subject = element(app, "reader-subject")
         for _ in 0..<2 where !subject.exists {
