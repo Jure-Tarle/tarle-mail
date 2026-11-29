@@ -71,6 +71,7 @@ final class LocalPreferences {
         static let markRead = "tm.pref.markRead"
         static let previewLines = "tm.pref.previewLines"
         static let expandsAll = "tm.pref.expandsAll"
+        static let showsConversations = "tm.pref.showsConversations"
         static let composeFormat = "tm.pref.composeFormat"
         static let leading = "tm.pref.swipe.leading"
         static let trailing = "tm.pref.swipe.trailing"
@@ -86,6 +87,10 @@ final class LocalPreferences {
     /// Open every message of a conversation, not only the opened and the newest one.
     var expandsAllMessages: Bool {
         didSet { defaults.set(expandsAllMessages, forKey: Key.expandsAll) }
+    }
+    /// The message lists show one row per conversation, with the size of the conversation (as View > Show Conversations on the Mac).
+    var showsConversations: Bool {
+        didSet { defaults.set(showsConversations, forKey: Key.showsConversations) }
     }
     var composeFormat: ComposeFormat {
         didSet { defaults.set(composeFormat.rawValue, forKey: Key.composeFormat) }
@@ -104,6 +109,7 @@ final class LocalPreferences {
         markRead = defaults.string(forKey: Key.markRead).flatMap(MarkRead.init(rawValue:)) ?? .afterOneSecond
         previewLines = defaults.object(forKey: Key.previewLines) == nil ? 2 : min(max(defaults.integer(forKey: Key.previewLines), 0), 3)
         expandsAllMessages = defaults.bool(forKey: Key.expandsAll)
+        showsConversations = defaults.bool(forKey: Key.showsConversations)
         composeFormat = defaults.string(forKey: Key.composeFormat).flatMap(ComposeFormat.init(rawValue:)) ?? .rich
         leadingSwipes = Self.slots(defaults, Key.leading, count: Self.leadingSlots, fallback: [.archive, .snooze])
         trailingSwipes = Self.slots(defaults, Key.trailing, count: Self.trailingSlots, fallback: [.toggleRead, .toggleFlag, .delete])

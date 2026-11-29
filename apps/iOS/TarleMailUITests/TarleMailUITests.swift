@@ -228,6 +228,24 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(element(app, "message-e2").waitForNonExistence(timeout: 10), "the archived row is still listed")
     }
 
+    // MARK: Conversation mode
+
+    func testShowConversationsGroupsAThreadIntoOneRowWithACount() {
+        let app = launch(signedIn: true)
+        openAllInboxes(app)
+        XCTAssertTrue(element(app, "message-e4").waitForExistence(timeout: 10), "the thread starts with one row per message")
+        element(app, "list-more").tap()
+        let toggle = element(app, "list-conversations")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the More menu has no Show Conversations")
+        toggle.tap()
+        XCTAssertTrue(element(app, "message-e4").waitForNonExistence(timeout: 10), "the older message of the thread still has its own row")
+        let newest = element(app, "message-e5")
+        XCTAssertTrue(newest.waitForExistence(timeout: 5), "the thread has no row for its newest message")
+        XCTAssertTrue(newest.label.contains("2 messages in the conversation"), "the row shows no count: \(newest.label)")
+        newest.tap()
+        XCTAssertTrue(element(app, "reader-subject").waitForExistence(timeout: 20), "the grouped row did not open the conversation")
+    }
+
     // MARK: Deep links
 
     func testDeepLinkOpensMessageFromColdStart() {
