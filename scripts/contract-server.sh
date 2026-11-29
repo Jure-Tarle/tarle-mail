@@ -10,6 +10,8 @@
 #   WEB_DIR                   web repo with the /api/v1 routes (default ~/VSCode/mail-tarle-native)
 #   CONTRACT_PORT             default 3000 (the web dev script fixes it; the fixtures docs assume it)
 #   CONTRACT_START_TIMEOUT    seconds to wait for the port (default 300: a cold Vite dependency scan takes minutes)
+#   CONTRACT_PERSIST_DIR      the disposable D1/R2 state (default .contract/state); set it with CONTRACT_PORT when `seed`
+#                             targets a server started by hand on another port against another state
 #
 # `seed` also gives the primary admin and the delegated admin the fixture TOTP secret (the admin session needs one; see
 # enable_admin_totp) and writes the admin and Drive fixture values to .contract.env.
@@ -29,7 +31,7 @@ BASE_URL="http://localhost:$PORT"
 STATE_DIR="$ROOT/.contract"
 PIDFILE="$STATE_DIR/server.pid"
 LOGFILE="$STATE_DIR/server.log"
-PERSIST_DIR="$STATE_DIR/state"
+PERSIST_DIR="${CONTRACT_PERSIST_DIR:-$STATE_DIR/state}"
 SEED_JSON="$STATE_DIR/seed-native.json"
 ENV_FILE="$ROOT/.contract.env"
 
