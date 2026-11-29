@@ -64,6 +64,8 @@ Fast alle UI-Tests der Pläne laufen gegen den eingebauten Fake-Server (`-uiTest
 
 Ablauf: `scripts/contract-server.sh start`, dann `TM_CONTRACT_SERVER=http://localhost:3000 scripts/test-e2e.sh ios 'platform=iOS Simulator,name=iPhone 17e'`, danach `scripts/contract-server.sh stop`. Der Plan `Unit` (Standard beider Schemata) braucht keinen Server; `scripts/test-all.sh` führt weder `Unit` der Apps noch `E2E` aus (es erzeugt das Projekt, führt die Paket-Tests aus und baut beide Apps; `SWIFT_TEST_ARGS` und `XCODEBUILD_ARGS` reichen Argumente durch).
 
+Letzter Lauf am 29.11.2026: `ContractSmokeUITests` zweimal grün gegen einen lokalen Server (iPhone 17e, iOS 27.2; 102 s und 80 s). Weil auf Port 3000 ein anderer Server lief, lief dieser Server auf Port 3100: Migrationen mit `wrangler d1 migrations apply DB --local --persist-to <Zustand>`, dann im Web-Repo `TARLE_MAIL_TEST_STATE_PATH=<Zustand> npx vp dev --port 3100 --strictPort`, dann `CONTRACT_PORT=3100 scripts/contract-server.sh seed` und `TM_CONTRACT_SERVER=http://localhost:3100 scripts/test-e2e.sh ios …`. Das Dev-Skript des Web-Repos legt Port 3000 fest, daher genügt `CONTRACT_PORT` allein für `start` nicht.
+
 ## Bekannte Abweichungen des Servers
 
 Ein Fall ist mit `withKnownIssue` festgehalten und bewusst so entschieden (plans/05, B13):
