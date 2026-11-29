@@ -34,7 +34,7 @@ struct SignOutDataTests {
         let vault = ComposeVault(directory: root.appending(path: "ComposeDrafts"))
         let compose = ComposeCoordinator(toasts: ToastCenter(), vault: vault)
         let cache = AttachmentCache(directory: root.appending(path: "Attachments"))
-        environment.onSignOut = { SignOutCleanup(drive: drive, compose: compose, attachments: cache).run($0) }
+        environment.onSignOut = { await SignOutCleanup(drive: drive, compose: compose, attachments: cache).run($0) }
         let directory = environment.configuration.directory(for: session.id)
 
         // Drive: queue file, staged copy, a download in the scratch folder.
@@ -74,6 +74,40 @@ struct SignOutDataTests {
 
         #expect(vault.read(theirs) != nil)
         #expect(cache.cached(account: other, blob: blob, name: "plan.pdf") != nil)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    @Test func signOutRemovesTheSharedItemsAndTheLastDriveFolderOfTheAccount() async throws {
+        let (environment, session, _) = try await signedInEnvironment()
+        let root = folder()
+        let shared = root.appending(path: "Shared", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+        let mine = "0B000000-0000-4000-8000-000000000001"
+        let theirs = "0B000000-0000-4000-8000-000000000002"
+        for (id, account) in [(mine, session.id.rawValue), (theirs, "acct-other")] {
+            let incoming = SharedHandoff.incomingFolder(for: id, in: shared)
+            try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: incoming.appending(path: "a.pdf"))
+            let manifest = SharedManifest(id: id, createdAt: .now, title: nil, text: nil, urls: [], files: ["a.pdf"])
+            try SharedHandoff.commit(manifest.addressed(to: .drive(account: account, folder: nil)), in: shared)
+        }
+        let defaults = isolatedDefaults()
+        SharedDriveFolder(account: session.id.rawValue, id: "d1", name: "Projects").remember(in: defaults)
+        let drive = DriveHub(environment: environment, scratch: root.appending(path: "scratch"))
+        let compose = ComposeCoordinator(toasts: ToastCenter(), vault: ComposeVault(directory: root.appending(path: "ComposeDrafts")))
+        var cleanup = SignOutCleanup(drive: drive, compose: compose, attachments: AttachmentCache(directory: root.appending(path: "Attachments")))
+        cleanup.sharedDirectory = shared
+        cleanup.sharedDefaults = defaults
+        cleanup.hasOtherAccounts = { true }
+        await cleanup.run(session.id)
+
+        #expect(SharedHandoff.pendingDrive(in: shared).map(\.id) == [theirs])
+        #expect(SharedDriveFolder.last(in: defaults) == nil)
+
+        // The folder of another account stays.
+        SharedDriveFolder(account: "acct-other", id: "d2", name: "Other").remember(in: defaults)
+        await cleanup.run(session.id)
+        #expect(SharedDriveFolder.last(in: defaults)?.account == "acct-other")
         try? FileManager.default.removeItem(at: root)
     }
 

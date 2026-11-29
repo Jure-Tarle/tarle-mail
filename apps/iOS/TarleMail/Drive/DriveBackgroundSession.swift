@@ -12,8 +12,10 @@ import TMServerAPI
 /// server holds is the truth: after a restart ``DriveUploader`` asks the server which parts it has, and a part that
 /// finished while the app was dead is not sent again.
 ///
-/// One session for the whole app: a task is named by the key of its part (`<upload id>#<part>`), which is unique on the
-/// server. The delegate callbacks arrive on the session's own queue, so the state is behind a lock.
+/// One session for the whole app: a task is named by its account and the key of its part (`<account>|<upload id>#<part>`,
+/// the key is unique on the server; no secret is part of the name). The account in the name lets sign-out cancel the
+/// tasks of that account, also those an earlier launch started. The delegate callbacks arrive on the session's own
+/// queue, so the state is behind a lock.
 final class DriveBackgroundSession: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     static let shared = DriveBackgroundSession()
 
@@ -66,9 +68,10 @@ final class DriveBackgroundSession: NSObject, URLSessionDataDelegate, @unchecked
 
     /// Sends one part and returns when the server has answered. A task of the same part that an earlier launch started
     /// and that is still running is joined, not started a second time (and its file is left alone).
-    func send(_ data: Data, as transfer: DrivePartTransfer, bearer: String, partsDirectory: URL) async throws {
+    func send(_ data: Data, as transfer: DrivePartTransfer, account: String, bearer: String, partsDirectory: URL) async throws {
         state.withLock { _ = $0.directories.insert(partsDirectory) }
-        let running = await session.allTasks.first { $0.taskDescription == transfer.key && $0.state != .completed }
+        let description = Self.description(account: account, key: transfer.key)
+        let running = await session.allTasks.first { $0.taskDescription == description && $0.state != .completed }
         let task: URLSessionTask
         if let running {
             task = running
@@ -80,7 +83,7 @@ final class DriveBackgroundSession: NSObject, URLSessionDataDelegate, @unchecked
             for (name, value) in transfer.headers { request.setValue(value, forHTTPHeaderField: name) }
             request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
             task = session.uploadTask(with: request, fromFile: file)
-            task.taskDescription = transfer.key
+            task.taskDescription = description
         }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
@@ -94,10 +97,21 @@ final class DriveBackgroundSession: NSObject, URLSessionDataDelegate, @unchecked
         }
     }
 
+    /// The account signed out: its tasks stop, those of this launch and those an earlier launch left in the system. The
+    /// system upload service holds the key of a task until the task ends, so this and the revoking of the key belong together.
+    func cancelTasks(ofAccount account: String) async {
+        for task in await Self.tasks(ofAccount: account, in: session.allTasks) { task.cancel() }
+    }
+
+    /// The tasks among `tasks` whose name carries `account`.
+    static func tasks(ofAccount account: String, in tasks: [URLSessionTask]) -> [URLSessionTask] {
+        tasks.filter { $0.taskDescription.flatMap(Self.parse)?.account == Self.escape(account) }
+    }
+
     /// Removes the part files no running task needs: what a crash or a part that finished while the app was dead left
     /// behind. A file younger than a minute is left alone, it may belong to a task that is just being created.
     func removeStrayFiles(in directory: URL) async {
-        let live = Set(await session.allTasks.compactMap(\.taskDescription).map(Self.fileName))
+        let live = Set(await session.allTasks.compactMap(\.taskDescription).compactMap(Self.parse).map { Self.fileName(for: $0.key) })
         let files = (try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         for file in files where !live.contains(file.lastPathComponent) {
@@ -105,6 +119,22 @@ final class DriveBackgroundSession: NSObject, URLSessionDataDelegate, @unchecked
             if let written, Date.now.timeIntervalSince(written) < 60 { continue }
             try? FileManager.default.removeItem(at: file)
         }
+    }
+
+    // MARK: Task names
+
+    /// The account is escaped so that the first `|` ends it.
+    static func description(account: String, key: String) -> String {
+        escape(account) + "|" + key
+    }
+
+    private static func escape(_ account: String) -> String {
+        account.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+    }
+
+    private static func parse(_ description: String) -> (account: String, key: String)? {
+        guard let bar = description.firstIndex(of: "|") else { return nil }
+        return (String(description[..<bar]), String(description[description.index(after: bar)...]))
     }
 
     // MARK: Part files
@@ -144,7 +174,7 @@ final class DriveBackgroundSession: NSObject, URLSessionDataDelegate, @unchecked
         let (continuation, body, directories) = state.withLock { state in
             (state.waiters.removeValue(forKey: task.taskIdentifier), state.bodies.removeValue(forKey: task.taskIdentifier), state.directories)
         }
-        if let key = task.taskDescription {
+        if let key = task.taskDescription.flatMap(Self.parse)?.key {
             for directory in directories { try? FileManager.default.removeItem(at: Self.file(for: key, in: directory)) }
         }
         guard let continuation else { return }
@@ -166,10 +196,12 @@ final class DriveBackgroundSession: NSObject, URLSessionDataDelegate, @unchecked
 /// Sends the parts of one account's uploads through the background session. Built with the account's key; the part
 /// files go to `partsDirectory` in the account's folder, which sign-out removes with everything else of the account.
 struct BackgroundPartTransport: DriveUploadTransport {
+    let account: String
     let bearer: String
     let partsDirectory: URL
 
-    init(bearer: String, partsDirectory: URL) {
+    init(account: String, bearer: String, partsDirectory: URL) {
+        self.account = account
         self.bearer = bearer
         self.partsDirectory = partsDirectory
         try? FileManager.default.createDirectory(
@@ -178,6 +210,7 @@ struct BackgroundPartTransport: DriveUploadTransport {
     }
 
     func send(_ data: Data, as transfer: DrivePartTransfer) async throws {
-        try await DriveBackgroundSession.shared.send(data, as: transfer, bearer: bearer, partsDirectory: partsDirectory)
+        try await DriveBackgroundSession.shared.send(
+            data, as: transfer, account: account, bearer: bearer, partsDirectory: partsDirectory)
     }
 }

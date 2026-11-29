@@ -1,6 +1,7 @@
 import SwiftUI
 import TMDesign
 import TMFeatures
+import TMModel
 import UniformTypeIdentifiers
 
 /// View Original: the raw RFC 5322 source of a message as plain monospaced text, with Copy and Share. The source is
@@ -23,6 +24,7 @@ struct OriginalMessageView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .task(id: emailID) { await load() }
+            .onDisappear { OriginalFile.remove(session: session, emailID: emailID) }
     }
 
     @ViewBuilder
@@ -112,13 +114,26 @@ private struct OriginalFile: Transferable {
     let session: AccountSession
     let emailID: String
 
+    /// The file lives in the attachment cache of the account, so "Delete local data" and sign-out remove it, and under
+    /// complete file protection. It is removed again when the view closes, after the share sheet is over.
+    static func url(session: AccountSession, emailID: String) -> URL {
+        AttachmentCache().url(account: session.id, blob: BlobRef(kind: .message, id: "share-\(emailID)"), name: fileName)
+    }
+
+    static func remove(session: AccountSession, emailID: String) {
+        try? FileManager.default.removeItem(at: url(session: session, emailID: emailID).deletingLastPathComponent())
+    }
+
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .emailMessage) { item in
-            let folder = FileManager.default.temporaryDirectory.appending(path: "TarleMailShare-\(UUID().uuidString)", directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let file = folder.appending(path: fileName)
+            remove(session: item.session, emailID: item.emailID)
+            let file = url(session: item.session, emailID: item.emailID)
+            try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.complete])
             try await MainActor.run { ReaderModel(session: item.session) }.saveOriginalSource(emailId: item.emailID, to: file)
-            return SentTransferredFile(file)
+            try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: file.path)
+            return SentTransferredFile(file, allowAccessingOriginalFile: false)
         }
     }
 }

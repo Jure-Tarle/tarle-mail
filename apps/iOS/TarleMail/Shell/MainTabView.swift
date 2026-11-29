@@ -9,6 +9,7 @@ struct MainTabView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(AppRouter.self) private var router
     @Environment(ComposeCoordinator.self) private var composer
+    @Environment(AppLock.self) private var lock
     @Environment(ToastCenter.self) private var toasts
     @Environment(DriveHub.self) private var drive
     @Environment(NotificationPrompt.self) private var notificationPrompt
@@ -18,8 +19,6 @@ struct MainTabView: View {
 
     var body: some View {
         @Bindable var router = router
-        @Bindable var composer = composer
-        @Bindable var notificationPrompt = notificationPrompt
         if let session = environment.activeSession {
             let features = session.features
             TabView(selection: $router.tab) {
@@ -56,25 +55,23 @@ struct MainTabView: View {
                 }
             }
             .tabViewStyle(.sidebarAdaptable)
-            .sheet(isPresented: $router.isSettingsPresented) {
+            // Sheets are presented above the lock screen, so they wait while the app is locked.
+            .sheet(isPresented: Binding(get: { router.isSettingsPresented && !lock.isLocked }, set: { router.isSettingsPresented = $0 })) {
                 SettingsView(accountsModel: accountsModel)
             }
-            .sheet(isPresented: $notificationPrompt.isPresented) {
+            .sheet(isPresented: Binding(get: { notificationPrompt.isPresented && !lock.isLocked }, set: { notificationPrompt.isPresented = $0 })) {
                 NotificationPromptView(prompt: notificationPrompt)
             }
             .onChange(of: router.selection) { _, selection in
                 // The first time an inbox opens, the app explains what notifications are for (plans/02 I7.3).
                 if selection?.isInbox == true { Task { await notificationPrompt.inboxOpened() } }
             }
-            .sheet(item: $composer.presented) { session in
+            .sheet(item: Binding(get: { composer.presentedSession(isLocked: lock.isLocked) }, set: { composer.presented = $0 })) { session in
                 ComposerView(session: session) { composer.presented = nil }
                     .presentationDetents([.large])
             }
-            .onChange(of: composer.windowRequest, initial: true) { _, request in
-                guard let request else { return }
-                composer.windowRequest = nil
-                openWindow(id: "compose", value: request)
-            }
+            .onChange(of: composer.windowRequest, initial: true) { openPendingComposerWindow() }
+            .onChange(of: lock.isLocked) { openPendingComposerWindow() }
             .task(id: features.drive ? session.id : nil) {
                 // The upload queue of the account comes back and runs at launch, whichever tab is open.
                 if features.drive { _ = drive.transfers(for: session) }
@@ -102,6 +99,12 @@ struct MainTabView: View {
     }
 
     /// What the hardware keyboard can do in this scene (``MailCommands``). The actions on a message need one to be open.
+    /// A composer window waits for the unlock too.
+    private func openPendingComposerWindow() {
+        guard let request = composer.takeWindowRequest(isLocked: lock.isLocked) else { return }
+        openWindow(id: "compose", value: request)
+    }
+
     private func shortcuts(for session: AccountSession) -> MailShortcuts {
         let hasMessage = router.tab == .mail && router.emailID != nil
         func onMessage(_ action: @escaping () -> Void) -> (() -> Void)? { hasMessage ? action : nil }

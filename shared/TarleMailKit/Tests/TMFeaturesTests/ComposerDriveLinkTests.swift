@@ -6,13 +6,15 @@ import TMNetworking
 import TMServerAPI
 @testable import TMFeatures
 
-/// Attachments over the limit that go as Drive links (plans/01 M5.2, plans/02 I5.2): the file is uploaded to Drive, its
-/// public link goes into both bodies of the message, and nothing is sent without it.
+/// Attachments over the limit that go as Drive links (plans/01 M5.2, M8.4, plans/02 I5.2, I8.4): the file is uploaded to
+/// Drive, its public link is created only when the message is sent or scheduled and goes into both bodies of the message,
+/// nothing is sent without it, and a file that never goes out is deleted from Drive again.
 @MainActor
 struct ComposerDriveLinkTests {
     private let start = "\(driveBase)/upload"
     private let part = "\(driveBase)/upload/up1"
     private let link = "\(driveBase)/items/file1/link"
+    private let item = "\(driveBase)/items/file1"
     private let linkURL = "https://mail.example.test/d/tok1"
     private let sendRoute = "/api/v1/send"
     private let huge = Data(count: 1_048_577)
@@ -23,6 +25,8 @@ struct ComposerDriveLinkTests {
         f.http.json("PUT", part, #"{"etag":"e1"}"#)
         f.http.json("POST", part, #"{"item":\#(entryJSON("file1", "huge.bin", size: 1_048_577))}"#)
         f.http.json("POST", link, #"{"linkToken":"tok1"}"#)
+        f.http.json("PATCH", item, #"{"item":\#(entryJSON("file1", "huge.bin", size: 1_048_577))}"#)
+        f.http.json("DELETE", item, "{}")
         return f
     }
 
@@ -46,18 +50,19 @@ struct ComposerDriveLinkTests {
 
     // MARK: Upload and link
 
-    @Test func choosingTheLinkUploadsTheFileAndTurnsTheLinkOn() async throws {
+    @Test func choosingTheLinkUploadsTheFileAndCreatesNoLink() async throws {
         let f = try await fixture()
         let (model, _) = try await chosen(f)
         #expect(model.attachments[0].driveLink == .uploading(0))
         await model.waitForDriveLinks()
 
-        #expect(model.attachments[0].driveLink == .ready(URL(string: linkURL)!))
+        #expect(model.attachments[0].driveLink == .uploaded)
         let started = try jsonBody(try #require(f.http.requests("POST", start).first))
         #expect(started["name"] as? String == "huge.bin" && started["size"] as? Int == 1_048_577)
         #expect(started["parentId"] == nil || started["parentId"] is NSNull)
         #expect(f.http.requests("PUT", part).count == 1)
-        #expect(try jsonBody(try #require(f.http.requests("POST", link).first))["enabled"] as? Bool == true)
+        // The file is in Drive and private: no link exists before the send.
+        #expect(f.http.requests("POST", link).isEmpty)
         #expect(f.backend.uploads.isEmpty)
         // The file left the device's temporary folder once it is in Drive.
         let directory = FileManager.default.temporaryDirectory.appending(path: "tarle-mail-compose-\(model.draftID.uuidString)")
@@ -65,13 +70,15 @@ struct ComposerDriveLinkTests {
         model.close()
     }
 
-    @Test func theLinkGoesIntoBothBodiesAndNoAttachmentBlobIsSent() async throws {
+    @Test func theLinkGoesIntoBothBodiesOfTheSentMessageAndNoAttachmentBlobIsSent() async throws {
         let f = try await fixture()
         let (model, _) = try await chosen(f)
         model.setBody(html: "<p>Hello</p>", text: "Hello")
         await model.waitForDriveLinks()
+        await model.send()
+        await f.session.services.outbox.process()
 
-        let draft = try #require(model.makeDraft())
+        let draft = try #require(f.service.drafts.first?.draft)
         #expect(draft.attachments.isEmpty)
         let html = try #require(draft.htmlBody)
         #expect(html.hasPrefix("<p>Hello</p>"))
@@ -80,6 +87,22 @@ struct ComposerDriveLinkTests {
         #expect(draft.textBody == "Hello\n\nFiles shared through Tarle Mail:\n\nhuge.bin (1.0 MB): \(linkURL)")
         // The editor's own content is untouched.
         #expect(model.htmlBody == "<p>Hello</p>" && model.textBody == "Hello")
+    }
+
+    @Test func theLinkIsCreatedWhenTheMessageIsSentNotBefore() async throws {
+        let f = try await fixture()
+        let (model, _) = try await chosen(f)
+        model.setBody(html: "<p>Hello</p>", text: "Hello")
+        await model.waitForDriveLinks()
+        #expect(f.http.requests("POST", link).isEmpty)
+        // What the composer holds before the send has no link, also as a draft.
+        let draft = try #require(model.makeDraft())
+        #expect(draft.attachments.isEmpty && draft.textBody == "Hello" && draft.htmlBody == "<p>Hello</p>")
+
+        await model.send()
+        #expect(model.attachments[0].driveLink == .ready(URL(string: linkURL)!))
+        #expect(try jsonBody(try #require(f.http.requests("POST", link).first))["enabled"] as? Bool == true)
+        #expect(f.http.requests("POST", link).count == 1)
     }
 
     @Test func sendSubmitsTheLinkAndNotTheFile() async throws {
@@ -106,8 +129,10 @@ struct ComposerDriveLinkTests {
         let (model, _) = try await chosen(f)
         model.setBody(html: "", text: "Hello")
         await model.waitForDriveLinks()
-        let draft = try #require(model.makeDraft())
-        #expect(draft.htmlBody == nil && draft.textBody.contains(linkURL))
+        await model.send()
+        await f.session.services.outbox.process()
+        let draft = try #require(f.service.drafts.first?.draft)
+        #expect(draft.htmlBody == nil && draft.textBody?.contains(linkURL) == true)
     }
 
     @Test func fileNamesAreEscapedInTheHTMLBlock() {
@@ -166,7 +191,7 @@ struct ComposerDriveLinkTests {
         f.http.json("POST", start, #"{"id":"up1","partSize":2000000,"parts":1,"uploaded":[],"resumed":false}"#)
         model.retryDriveLink(for: id)
         await model.waitForDriveLinks()
-        #expect(model.attachments[0].driveLink == .ready(URL(string: linkURL)!))
+        #expect(model.attachments[0].driveLink == .uploaded)
     }
 
     @Test func aLinkTheServerDoesNotCreateIsAFailureThatNamesTheFile() async throws {
@@ -182,6 +207,8 @@ struct ComposerDriveLinkTests {
         }
         #expect(message.contains("huge.bin"))
         #expect(try await f.store.outbox().isEmpty)
+        // The file stays in Drive, private, for the next try.
+        #expect(model.attachments[0].driveLink == .uploaded)
     }
 
     @Test func theSendWaitsWhileTheLinkIsStillUploading() async throws {
@@ -203,15 +230,75 @@ struct ComposerDriveLinkTests {
         let draft = try #require(model.makeDraft())
         #expect(!draft.textBody.contains(linkURL) && draft.attachments.isEmpty)
         #expect(model.issues == [.attachmentOverLimit("huge.bin")])
+        // Whatever the stopped upload put into Drive is deleted again.
+        await model.waitForDriveCleanup()
+        #expect(f.http.requests("POST", link).allSatisfy { (try? jsonBody($0))?["enabled"] as? Bool == false })
+        #expect(f.http.requests("DELETE", item).count <= 1)
     }
 
-    @Test func aRemovedAttachmentLeavesNoLink() async throws {
+    @Test func aRemovedAttachmentLeavesNoLinkAndNoFileInDrive() async throws {
         let f = try await fixture()
         let (model, id) = try await chosen(f)
         await model.waitForDriveLinks()
         model.removeAttachment(id)
+        await model.waitForDriveCleanup()
         let draft = try #require(model.makeDraft())
         #expect(!draft.textBody.contains(linkURL))
+        #expect(f.http.requests("PATCH", item).count == 1 && f.http.requests("DELETE", item).count == 1)
+        #expect(f.http.requests("POST", link).allSatisfy { (try? jsonBody($0))?["enabled"] as? Bool == false })
+    }
+
+    @Test func takingTheChoiceBackAfterTheUploadDeletesTheFileFromDrive() async throws {
+        let f = try await fixture()
+        let (model, id) = try await chosen(f)
+        await model.waitForDriveLinks()
+        model.setDriveLink(false, for: id)
+        await model.waitForDriveCleanup()
+        #expect(model.attachments[0].driveLink == .none)
+        #expect(f.http.requests("PATCH", item).count == 1 && f.http.requests("DELETE", item).count == 1)
+        #expect(f.http.requests("POST", link).allSatisfy { (try? jsonBody($0))?["enabled"] as? Bool == false })
+    }
+
+    @Test func closingTheComposerWithoutSendingDeletesTheUploadedFile() async throws {
+        let f = try await fixture()
+        let (model, _) = try await chosen(f)
+        await model.waitForDriveLinks()
+        model.close()
+        await model.waitForDriveCleanup()
+        #expect(f.http.requests("PATCH", item).count == 1 && f.http.requests("DELETE", item).count == 1)
+        #expect(f.http.requests("POST", link).allSatisfy { (try? jsonBody($0))?["enabled"] as? Bool == false })
+    }
+
+    @Test func closingAfterTheSendKeepsTheFileAndItsLink() async throws {
+        let f = try await fixture()
+        let (model, _) = try await chosen(f)
+        await model.waitForDriveLinks()
+        await model.send()
+        await f.session.services.outbox.process()
+        #expect(try await eventually { model.sendState == .sent })
+        model.close()
+        await model.waitForDriveCleanup()
+        #expect(f.http.requests("DELETE", item).isEmpty && f.http.requests("PATCH", item).isEmpty)
+        #expect(f.http.requests("POST", link).count == 1)
+    }
+
+    @Test func takingTheSendBackSwitchesTheLinkOffUntilTheNextSend() async throws {
+        let f = try await fixture()
+        let (model, _) = try await chosen(f)
+        await model.waitForDriveLinks()
+        // A long undo delay keeps the message in the outbox.
+        model.undoDelay = .seconds(60)
+        await model.send()
+        #expect(model.attachments[0].driveLink == .ready(URL(string: linkURL)!))
+        #expect(await model.cancelSend())
+        #expect(model.attachments[0].driveLink == .uploaded)
+        let calls = f.http.requests("POST", link).compactMap { try? jsonBody($0)["enabled"] as? Bool }
+        #expect(calls == [true, false])
+        // Back in the composer: neither the saved draft nor discarding it leaves the link public.
+        #expect(model.makeDraft()?.textBody.contains(linkURL) == false)
+        model.close()
+        await model.waitForDriveCleanup()
+        #expect(f.http.requests("DELETE", item).count == 1)
     }
 
     @Test func theServerUploadLimitAlsoOffersTheLink() async throws {
@@ -223,19 +310,21 @@ struct ComposerDriveLinkTests {
         #expect(model.attachments[0].state == .overLimit(canUseDrive: true))
         model.setDriveLink(true, for: id)
         await model.waitForDriveLinks()
-        #expect(model.attachments[0].driveLink == .ready(URL(string: linkURL)!))
+        #expect(model.attachments[0].driveLink == .uploaded)
     }
 
     // MARK: Autosave and schedule
 
-    @Test func autosaveStoresTheLinkOnceItExists() async throws {
+    @Test func autosaveNeverStoresALinkBeforeTheSend() async throws {
         let f = try await fixture()
         let (model, _) = try await chosen(f)
+        model.setBody(html: "<p>Hello</p>", text: "Hello")
         await model.waitForDriveLinks()
         await model.autosaveIfNeeded()
         await f.session.services.outbox.process()
         let saved = try #require(f.service.drafts.first?.draft)
-        #expect(saved.attachments.isEmpty && saved.textBody?.contains(linkURL) == true)
+        #expect(saved.attachments.isEmpty && saved.textBody == "Hello" && saved.htmlBody == "<p>Hello</p>")
+        #expect(f.http.requests("POST", link).isEmpty)
     }
 
     @Test func scheduledSendCarriesTheLinkAndNoFile() async throws {

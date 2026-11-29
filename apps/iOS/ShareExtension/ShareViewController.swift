@@ -56,7 +56,8 @@ final class ShareState {
             return
         }
         let id = UUID().uuidString
-        let folder = SharedHandoff.folder(for: id, in: directory)
+        // The item is written to an incoming folder and moved into place with its manifest (`SharedHandoff.commit`).
+        let folder = SharedHandoff.incomingFolder(for: id, in: directory)
         var manifest = SharedManifest(id: id, createdAt: .now, title: nil, text: nil, urls: [], files: [])
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -83,7 +84,7 @@ final class ShareState {
     func choose(_ destination: SharedDestination) {
         guard let (manifest, directory) = pending else { return }
         do {
-            try SharedHandoff.write(manifest.addressed(to: destination), in: directory)
+            try SharedHandoff.commit(manifest.addressed(to: destination), in: directory)
             pending = nil
             phase = .saved(destination)
         } catch {
@@ -123,8 +124,10 @@ final class ShareState {
                     return
                 }
                 // The system removes its copy when this closure returns, so the copy happens here.
-                var name = url.lastPathComponent
-                if FileManager.default.fileExists(atPath: folder.appending(path: name).path) { name = UUID().uuidString.prefix(8) + "-" + name }
+                // A shared file may not take the name of the manifest or leave the folder.
+                let name = SharedHandoff.storageName(for: url.lastPathComponent) {
+                    FileManager.default.fileExists(atPath: folder.appending(path: $0).path)
+                }
                 do {
                     try FileManager.default.copyItem(at: url, to: folder.appending(path: name))
                     continuation.resume(returning: name)

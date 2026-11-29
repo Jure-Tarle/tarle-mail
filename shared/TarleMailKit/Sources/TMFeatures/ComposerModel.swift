@@ -58,15 +58,18 @@ public struct ComposerAttachment: Identifiable, Equatable, Sendable {
 }
 
 /// Where the Drive link of an attachment stands. The composer uploads the file to Drive as soon as the user chooses the
-/// link, turns the link on for it and puts the link into the message; a message with such an attachment goes out
-/// only when ``ready(_:)`` (plans/01 M5.2, plans/02 I5.2).
+/// link, but the public link is only turned on when the message is sent or scheduled, and goes into the message then;
+/// a message with such an attachment goes out only when ``ready(_:)`` (plans/01 M5.2, M8.4, plans/02 I5.2, I8.4). A file
+/// that never goes out is deleted from Drive again.
 public enum DriveLinkState: Equatable, Sendable {
-    /// Nothing started: not chosen, or the choice was taken back during the upload.
+    /// Nothing started: not chosen, or the choice was taken back.
     case none
     /// Uploading to Drive; the fraction is 0 to 1.
     case uploading(Double)
+    /// In Drive, private: the link is created at send time.
+    case uploaded
     case ready(URL)
-    /// The upload or the link failed; sending again repeats it.
+    /// The upload failed; sending again repeats it.
     case failed(LoadFailure)
 }
 
@@ -138,6 +141,10 @@ public final class ComposerModel {
     /// Over-limit files kept on disk (not in memory) until their Drive upload is done.
     private var driveFiles: [UUID: URL] = [:]
     private var driveLinkTasks: [UUID: (token: UUID, task: Task<Void, Never>)] = [:]
+    /// Drive items this composer uploaded for its Drive-link attachments, by attachment. They are deleted again unless the
+    /// message goes out.
+    private var driveItems: [UUID: String] = [:]
+    private var driveCleanups: [Task<Void, Never>] = []
     /// Server ids of the drafts this composer saved or loaded; any other draft with the same Message-ID is foreign.
     private var knownServerEmailIds: Set<String> = []
     private var mustSave = false
@@ -481,13 +488,15 @@ public final class ComposerModel {
 
     public func removeAttachment(_ id: UUID) {
         stopDriveLink(id)
+        deleteDriveItem(of: id)
         attachments.removeAll { $0.id == id }
         attachmentData[id] = nil
         forgetDriveFile(id)
     }
 
     /// Sends an over-limit attachment as a Drive link. Only offered when the account has Drive. Choosing it starts the
-    /// upload to Drive; the message goes out once the link exists. Taking the choice back stops a running upload.
+    /// upload to Drive (private); the link is turned on when the message is sent. Taking the choice back stops a running
+    /// upload and deletes the file from Drive again.
     public func setDriveLink(_ enabled: Bool, for id: UUID) {
         guard let index = attachments.firstIndex(where: { $0.id == id }),
             case .overLimit(let canUseDrive) = attachments[index].state, canUseDrive || !enabled
@@ -495,8 +504,9 @@ public final class ComposerModel {
         attachments[index].sendAsDriveLink = enabled
         if enabled {
             startDriveLink(id)
-        } else if case .uploading = attachments[index].driveLink {
+        } else {
             stopDriveLink(id)
+            deleteDriveItem(of: id)
             attachments[index].driveLink = .none
         }
     }
@@ -512,6 +522,12 @@ public final class ComposerModel {
     /// Waits for the Drive uploads that are running.
     public func waitForDriveLinks() async {
         for run in Array(driveLinkTasks.values) { await run.task.value }
+    }
+
+    /// Waits for the deletions of Drive files that are running (a removed attachment, a taken-back choice, a closed composer).
+    public func waitForDriveCleanup() async {
+        for task in driveCleanups { await task.value }
+        driveCleanups = []
     }
 
     // MARK: Drive links
@@ -545,11 +561,31 @@ public final class ComposerModel {
         driveLinkTasks.removeValue(forKey: id)?.task.cancel()
     }
 
-    /// Uploads the file to the top level of Drive, turns its public link on and records the link. A running upload
-    /// is left alone; a link that exists is kept.
+    /// Deletes the Drive file this composer uploaded for the attachment, with its link: the link goes off, the file to the
+    /// trash and out of it. A failure is not retried; the file is private then, as no link exists before the send.
+    private func deleteDriveItem(of id: UUID) {
+        guard let itemID = driveItems.removeValue(forKey: id) else { return }
+        deleteDriveItems([itemID])
+    }
+
+    private func deleteDriveItems(_ itemIDs: [String]) {
+        let api = session.services.api.drive
+        driveCleanups.append(Task {
+            for itemID in itemIDs {
+                _ = try? await api.setLink(id: itemID, enabled: false)
+                if (try? await api.trash(id: itemID)) != nil { try? await api.deletePermanently(id: itemID) }
+            }
+        })
+    }
+
+    /// Uploads the file to the top level of Drive and records the item. The public link is not created here
+    /// (``createDriveLink(for:)``). A running upload is left alone; a file that is in Drive already is kept.
     private func startDriveLink(_ id: UUID) {
         guard driveLinkTasks[id] == nil, let index = attachments.firstIndex(where: { $0.id == id }) else { return }
-        if case .ready = attachments[index].driveLink { return }
+        switch attachments[index].driveLink {
+        case .ready, .uploaded: return
+        case .none, .uploading, .failed: break
+        }
         guard let file = driveFiles[id] else {
             attachments[index].driveLink = .failed(.failed(String(localized: "The file is no longer available. Add it again.")))
             return
@@ -557,7 +593,6 @@ public final class ComposerModel {
         attachments[index].driveLink = .uploading(0)
         let attachment = attachments[index]
         let api = session.services.api.drive
-        let serverURL = session.account.serverURL
         let run = UUID()
         let task = Task { [weak self] in
             let uploader = DriveUploader(api: api, fileURL: file, name: attachment.name, contentType: attachment.type)
@@ -566,17 +601,14 @@ public final class ComposerModel {
                     self?.recordDriveProgress(Double(progress.sentBytes) / Double(progress.totalBytes), for: id)
                 }
             }
-            let result: Result<URL, any Error>
+            let result: Result<String, any Error>
             do {
                 let entry = try await withTaskCancellationHandler {
                     try await uploader.upload()
                 } onCancel: {
                     Task { await uploader.cancel() }
                 }
-                guard let token = try await api.setLink(id: entry.id, enabled: true) else {
-                    throw LoadFailure.failed(String(localized: "The server did not create a link for this file."))
-                }
-                result = .success(serverURL.appending(components: "d", token))
+                result = .success(entry.id)
             } catch {
                 result = .failure(error)
             }
@@ -592,24 +624,28 @@ public final class ComposerModel {
         attachments[index].driveLink = .uploading(fraction)
     }
 
-    /// A run that was stopped or replaced meanwhile has no say any more.
-    private func finishDriveLink(_ id: UUID, run: UUID, _ result: Result<URL, any Error>) {
-        guard driveLinkTasks[id]?.token == run else { return }
+    /// A run that was stopped or replaced meanwhile has no say any more; a file it uploaded anyway is deleted again.
+    private func finishDriveLink(_ id: UUID, run: UUID, _ result: Result<String, any Error>) {
+        guard driveLinkTasks[id]?.token == run, let index = attachments.firstIndex(where: { $0.id == id }),
+            attachments[index].sendAsDriveLink, case .uploading = attachments[index].driveLink
+        else {
+            if driveLinkTasks[id]?.token == run { driveLinkTasks[id] = nil }
+            if case .success(let itemID) = result { deleteDriveItems([itemID]) }
+            return
+        }
         driveLinkTasks[id] = nil
-        guard let index = attachments.firstIndex(where: { $0.id == id }), attachments[index].sendAsDriveLink,
-            case .uploading = attachments[index].driveLink
-        else { return }
         switch result {
-        case .success(let url):
-            attachments[index].driveLink = .ready(url)
+        case .success(let itemID):
+            driveItems[id] = itemID
+            attachments[index].driveLink = .uploaded
             forgetDriveFile(id)
         case .failure(let error):
             attachments[index].driveLink = .failed(LoadFailure(error))
         }
     }
 
-    /// Before a send or a schedule: waits for the Drive uploads, repeats failed ones and answers whether every link
-    /// exists. If not, ``sendFailure`` says why and the message stays in the composer.
+    /// Before a send or a schedule: waits for the Drive uploads, repeats failed ones, turns the public links on (only
+    /// now) and answers whether every link exists. If not, ``sendFailure`` says why and the message stays in the composer.
     private func prepareDriveLinks() async -> Bool {
         let chosen = attachments.filter(\.sendAsDriveLink)
         guard !chosen.isEmpty else { return true }
@@ -618,17 +654,51 @@ public final class ComposerModel {
         for attachment in chosen {
             switch attachment.driveLink {
             case .none, .failed: startDriveLink(attachment.id)
-            case .uploading, .ready: break
+            case .uploading, .uploaded, .ready: break
             }
         }
         await waitForDriveLinks()
         for attachment in attachments where attachment.sendAsDriveLink {
-            guard case .ready = attachment.driveLink else {
+            switch attachment.driveLink {
+            case .ready:
+                continue
+            case .uploaded:
+                if let failure = await createDriveLink(for: attachment.id) {
+                    sendFailure = failure
+                    return false
+                }
+            case .none, .uploading, .failed:
                 sendFailure = Self.driveFailure(for: attachment)
                 return false
             }
         }
         return true
+    }
+
+    /// Turns the public link of an uploaded file on. Nil when it worked, else why not.
+    private func createDriveLink(for id: UUID) async -> LoadFailure? {
+        guard let itemID = driveItems[id], let name = attachments.first(where: { $0.id == id })?.name else {
+            return .failed(String(localized: "The file is no longer available. Add it again."))
+        }
+        do {
+            guard let token = try await session.services.api.drive.setLink(id: itemID, enabled: true) else {
+                let reason = String(localized: "The server did not create a link for this file.")
+                return .failed(String(localized: "The Drive link for “\(name)” could not be created. \(reason)"))
+            }
+            guard let index = attachments.firstIndex(where: { $0.id == id }), attachments[index].sendAsDriveLink else {
+                // Taken back while the link was being made: it goes off with the file.
+                deleteDriveItem(of: id)
+                return .failed(String(localized: "The Drive link for “\(name)” is not ready."))
+            }
+            attachments[index].driveLink = .ready(session.account.serverURL.appending(components: "d", token))
+            return nil
+        } catch {
+            let failure = LoadFailure(error)
+            if case .failed(let message) = failure {
+                return .failed(String(localized: "The Drive link for “\(name)” could not be created. \(message)"))
+            }
+            return failure
+        }
     }
 
     private static func driveFailure(for attachment: ComposerAttachment) -> LoadFailure {
@@ -653,7 +723,6 @@ public final class ComposerModel {
         hasher.combine(htmlBody)
         hasher.combine(textBody)
         for attachment in attachments where !attachment.sendAsDriveLink { hasher.combine(attachment.id) }
-        for entry in driveLinkBlock.entries { hasher.combine(entry.url) }
         return hasher.finalize()
     }
 
@@ -686,6 +755,11 @@ public final class ComposerModel {
         for id in Array(driveLinkTasks.keys) { stopDriveLink(id) }
         try? FileManager.default.removeItem(at: driveDirectory)
         driveFiles = [:]
+        // A composer closed before the message went out leaves nothing in Drive; one that is sending keeps its files.
+        if sendState == .editing, !driveItems.isEmpty {
+            deleteDriveItems(Array(driveItems.values))
+            driveItems = [:]
+        }
     }
 
     /// Queues a draft save when something changed since the last one (every 5 s, and when the window closes).
@@ -726,8 +800,13 @@ public final class ComposerModel {
         return cancelled
     }
 
-    /// The draft as it would be saved or sent now; nil without a sender.
+    /// The draft as it would be saved now; nil without a sender. It never holds a Drive link: the links exist only for the
+    /// message that goes out (``send()``, ``schedule(at:followUpDays:)``).
     public func makeDraft() -> Draft? {
+        makeDraft(withDriveLinks: false)
+    }
+
+    private func makeDraft(withDriveLinks: Bool) -> Draft? {
         guard let identity = selectedIdentity else { return nil }
         if messageID == nil {
             let domain = identity.email.split(separator: "@").last.map(String.init) ?? "localhost"
@@ -737,17 +816,17 @@ public final class ComposerModel {
             guard case .uploaded(let blob) = attachment.state, !attachment.sendAsDriveLink else { return nil }
             return Attachment(blobId: blob, name: attachment.name, type: attachment.type, size: attachment.size)
         }
-        let bodies = bodiesWithLinks
+        let bodies = bodies(withDriveLinks: withDriveLinks)
         return Draft(
             id: draftID, emailId: serverEmailId, identityId: identity.id, to: to.map(\.address), cc: cc.map(\.address),
             bcc: bcc.map(\.address), subject: subject, textBody: bodies.text, htmlBody: bodies.html, inReplyTo: inReplyTo,
             references: references, attachments: sent, messageId: messageID ?? "", updatedAt: now())
     }
 
-    /// The bodies as they are saved and sent: the editor content plus the Drive links. A plain text message gets no
-    /// HTML part just for the links.
-    private var bodiesWithLinks: (html: String?, text: String) {
-        let links = driveLinkBlock
+    /// The bodies as they are saved or sent: the editor content, plus the Drive links for the message that goes out. A
+    /// plain text message gets no HTML part just for the links.
+    private func bodies(withDriveLinks: Bool) -> (html: String?, text: String) {
+        let links = withDriveLinks ? driveLinkBlock : DriveLinkBlock(entries: [])
         return (htmlBody.isEmpty ? nil : links.appendingHTML(to: htmlBody), links.appendingText(to: textBody))
     }
 
@@ -841,7 +920,7 @@ public final class ComposerModel {
         guard canSend, makeDraft() != nil else { return }
         sendFailure = nil
         // Never without the file: a Drive attachment needs its link first.
-        guard await prepareDriveLinks(), issues.isEmpty, sendState == .editing, let draft = makeDraft() else { return }
+        guard await prepareDriveLinks(), issues.isEmpty, sendState == .editing, let draft = makeDraft(withDriveLinks: true) else { return }
         do {
             let id = try await session.services.outbox.send(draft, undoDelay: undoDelay)
             messageIDLocked = true
@@ -862,6 +941,7 @@ public final class ComposerModel {
         sendOutboxID = nil
         sendState = .editing
         savedFingerprint = nil
+        await withdrawDriveLinks()
         await startBackgroundWork()
         return true
     }
@@ -881,6 +961,16 @@ public final class ComposerModel {
         if let id = sendOutboxID { try? await session.services.outbox.discard(id: id) }
         sendOutboxID = nil
         sendState = .editing
+        await withdrawDriveLinks()
+    }
+
+    /// Back to editing: a Drive link made for the send goes off again and is made anew when the message is sent.
+    private func withdrawDriveLinks() async {
+        for index in attachments.indices {
+            guard case .ready = attachments[index].driveLink, let itemID = driveItems[attachments[index].id] else { continue }
+            attachments[index].driveLink = .uploaded
+            _ = try? await session.services.api.drive.setLink(id: itemID, enabled: false)
+        }
     }
 
     /// Schedules the message on the server (`mail:extras`). The server sends it at `date`; until then it is in the
@@ -900,7 +990,7 @@ public final class ComposerModel {
             }
             scheduled.append(.init(filename: attachment.name, type: attachment.type, contentBase64: data.base64EncodedString()))
         }
-        let bodies = bodiesWithLinks
+        let bodies = bodies(withDriveLinks: true)
         let request = ScheduledSend(
             from: identity.email, to: to.map(\.address.email), cc: cc.isEmpty ? nil : cc.map(\.address.email),
             bcc: bcc.isEmpty ? nil : bcc.map(\.address.email), subject: subject, text: bodies.text,

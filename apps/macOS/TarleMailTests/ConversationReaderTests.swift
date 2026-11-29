@@ -125,6 +125,15 @@ struct ConversationReaderTests {
         #expect(restored == request)
     }
 
+    @Test func aMessageWindowLosesItsAccountWhenItSignsOut() async throws {
+        let (app, session) = try await signedInApp()
+        let request = MessageWindowRequest(accountID: session.id.rawValue, emailID: "c3")
+        #expect(MessageWindow.session(for: request, in: app.environment) === session)
+        // The window reads the sessions of the observable environment, so this change reaches its body.
+        _ = try await app.environment.signOut(session.id)
+        #expect(MessageWindow.session(for: request, in: app.environment) == nil)
+    }
+
     @Test func thePreviewLinesMenuUsesTheSettingOfTheList() {
         #expect(ListPreference.previewLineChoices == [0, 1, 2, 3])
         #expect(LocalPreference.previewLinesKey == "list.previewLines")

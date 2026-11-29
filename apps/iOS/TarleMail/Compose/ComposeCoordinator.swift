@@ -74,8 +74,7 @@ final class ComposeSession: Identifiable {
             guard let directory = SharedHandoff.directory(createIfNeeded: false),
                 let item = SharedHandoff.pending(in: directory).first(where: { $0.id == id })
             else { throw LoadFailure.notFound }
-            let folder = SharedHandoff.folder(for: id, in: directory)
-            sharedFiles = item.files.map { folder.appending(path: $0) }
+            sharedFiles = SharedHandoff.files(of: item, in: directory)
             var body = [item.text].compactMap { $0 } + item.urls
             body = body.filter { !$0.isEmpty }
             var components = URLComponents()
@@ -119,6 +118,19 @@ final class ComposeCoordinator {
         self.toasts = toasts
         self.vault = vault
         self.undoDelay = undoDelay
+    }
+
+    /// The composer for the sheet. Nothing while the app is locked: a sheet would be shown above the lock screen, so the
+    /// composer waits and appears after the unlock.
+    func presentedSession(isLocked: Bool) -> ComposeSession? {
+        isLocked ? nil : presented
+    }
+
+    /// The request for a composer window, taken once; it stays while the app is locked.
+    func takeWindowRequest(isLocked: Bool) -> ComposeRequest? {
+        guard !isLocked, let request = windowRequest else { return nil }
+        windowRequest = nil
+        return request
     }
 
     var opensInWindow: Bool { UIDevice.current.userInterfaceIdiom == .pad }

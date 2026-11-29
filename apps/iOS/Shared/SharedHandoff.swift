@@ -72,6 +72,10 @@ struct SharedDriveFolder: Codable, Equatable {
     func remember(in defaults: UserDefaults? = SharedHandoff.defaults) {
         defaults?.set(try? JSONEncoder().encode(self), forKey: Self.key)
     }
+
+    static func forget(in defaults: UserDefaults? = SharedHandoff.defaults) {
+        defaults?.removeObject(forKey: key)
+    }
 }
 
 enum SharedHandoff {
@@ -104,18 +108,54 @@ enum SharedHandoff {
         return directory
     }
 
+    static let manifestName = "manifest.json"
+    /// Items still being written; the extension moves one to its final folder once the manifest is in it.
+    static let incomingPrefix = ".incoming-"
+    /// How long a half-written item may lie around before the app removes it.
+    static let staleAfter: TimeInterval = 24 * 3600
+
+    /// An item id is the UUID the extension generated: nothing the app builds a path from may contain more.
+    static func isValid(id: String) -> Bool {
+        UUID(uuidString: id) != nil
+    }
+
+    /// A file name that stays a single path component inside the item folder and cannot replace the manifest.
+    static func isSafe(fileName name: String) -> Bool {
+        !name.isEmpty && name.utf8.count <= 255 && !name.contains("/") && !name.contains("\0") && name != "." && name != ".."
+            && !name.hasPrefix(".") && name.lowercased() != manifestName
+    }
+
+    /// The name a shared file is stored under: its own name when that is safe, else a generated one that keeps the
+    /// extension. `taken` tells whether the name is already used in the folder.
+    static func storageName(for proposed: String, taken: (String) -> Bool) -> String {
+        var name = proposed
+        if !isSafe(fileName: name) {
+            let tail = URL(fileURLWithPath: proposed).pathExtension
+            name = "file-" + UUID().uuidString.prefix(8) + (tail.isEmpty ? "" : "." + tail)
+        }
+        if taken(name) { name = UUID().uuidString.prefix(8) + "-" + name }
+        return name
+    }
+
+    /// The final folder of an item. Callers pass a validated id.
     static func folder(for id: String, in directory: URL) -> URL {
         directory.appending(path: id, directoryHint: .isDirectory)
     }
 
-    /// Writes the manifest of an item whose files are already in its folder.
-    static func write(_ manifest: SharedManifest, in directory: URL) throws {
-        let folder = folder(for: manifest.id, in: directory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    /// Where the extension writes an item until it is complete.
+    static func incomingFolder(for id: String, in directory: URL) -> URL {
+        directory.appending(path: incomingPrefix + id, directoryHint: .isDirectory)
+    }
+
+    /// Writes the manifest of an item whose files are already in its incoming folder, then moves the folder to its final
+    /// place in one step: the app never sees an item without its manifest.
+    static func commit(_ manifest: SharedManifest, in directory: URL) throws {
+        guard isValid(id: manifest.id) else { throw CocoaError(.fileWriteInvalidFileName) }
+        let incoming = incomingFolder(for: manifest.id, in: directory)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        // Written last and atomically: an item without a manifest is a half-written one and is ignored.
-        try encoder.encode(manifest).write(to: folder.appending(path: "manifest.json"), options: .atomic)
+        try encoder.encode(manifest).write(to: incoming.appending(path: manifestName), options: .atomic)
+        try FileManager.default.moveItem(at: incoming, to: folder(for: manifest.id, in: directory))
     }
 
     /// Complete items for a message, oldest first.
@@ -128,16 +168,63 @@ enum SharedHandoff {
         all(in: directory).filter(\.isForDrive)
     }
 
+    /// Items whose manifest names its own folder with a valid id; file names that could leave the folder are dropped.
     private static func all(in directory: URL) -> [SharedManifest] {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let folders = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        return folders.compactMap { folder in
-            (try? Data(contentsOf: folder.appending(path: "manifest.json"))).flatMap { try? decoder.decode(SharedManifest.self, from: $0) }
+        return folders.compactMap { folder -> SharedManifest? in
+            let name = folder.lastPathComponent
+            guard isValid(id: name),
+                var manifest = (try? Data(contentsOf: folder.appending(path: manifestName))).flatMap({ try? decoder.decode(SharedManifest.self, from: $0) }),
+                manifest.id == name
+            else { return nil }
+            manifest.files = manifest.files.filter(isSafe(fileName:))
+            return manifest
         }.sorted { $0.createdAt < $1.createdAt }
     }
 
+    /// The files of an item that exist and lie inside its folder, with symbolic links resolved.
+    static func files(of manifest: SharedManifest, in directory: URL) -> [URL] {
+        guard isValid(id: manifest.id) else { return [] }
+        let folder = folder(for: manifest.id, in: directory)
+        let root = folder.resolvingSymlinksInPath().standardizedFileURL.path + "/"
+        return manifest.files.filter(isSafe(fileName:)).compactMap { name in
+            let url = folder.appending(path: name)
+            let resolved = url.resolvingSymlinksInPath().standardizedFileURL
+            guard resolved.path.hasPrefix(root), FileManager.default.fileExists(atPath: resolved.path) else { return nil }
+            return url
+        }
+    }
+
+    /// Removes an item, whether it is complete or still incoming. An id that is not a UUID removes nothing.
     static func remove(_ id: String, in directory: URL) {
+        guard isValid(id: id) else { return }
         try? FileManager.default.removeItem(at: folder(for: id, in: directory))
+        try? FileManager.default.removeItem(at: incomingFolder(for: id, in: directory))
+    }
+
+    /// Removes the leftovers of interrupted shares: incoming folders and folders without a manifest older than
+    /// ``staleAfter``, and anything else in the directory that is not an item.
+    static func cleanUp(in directory: URL, now: Date = .now) {
+        let fileManager = FileManager.default
+        let entries = (try? fileManager.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey], options: [])) ?? []
+        for entry in entries {
+            let modified = (try? entry.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+            guard now.timeIntervalSince(modified) > staleAfter else { continue }
+            let hasManifest = fileManager.fileExists(atPath: entry.appending(path: manifestName).path)
+            if entry.lastPathComponent.hasPrefix(incomingPrefix) || !hasManifest {
+                try? fileManager.removeItem(at: entry)
+            }
+        }
+    }
+
+    /// Removes the items addressed to a signed-out account. With `isLastAccount` the items that name no account go too,
+    /// since they would open in an account that is no longer there.
+    static func remove(account: String, isLastAccount: Bool, in directory: URL) {
+        for item in all(in: directory) where item.driveAccount == account || (isLastAccount && item.driveAccount == nil) {
+            remove(item.id, in: directory)
+        }
     }
 }

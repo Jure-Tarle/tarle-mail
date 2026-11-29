@@ -120,7 +120,7 @@ struct DriveBackgroundTests {
         let server = try await LoopbackServer()
         defer { server.stop() }
         let parts = try folder()
-        let transport = BackgroundPartTransport(bearer: "ep_test_key", partsDirectory: parts)
+        let transport = BackgroundPartTransport(account: "acct-test", bearer: "ep_test_key", partsDirectory: parts)
         try await transport.send(Data("abcd".utf8), as: transfer(server, part: 1))
 
         let request = try #require(server.requests.first)
@@ -133,7 +133,7 @@ struct DriveBackgroundTests {
     @Test func errorAnswersBecomeTheErrorsOfTheApiClient() async throws {
         let server = try await LoopbackServer()
         defer { server.stop() }
-        let transport = BackgroundPartTransport(bearer: "ep_test_key", partsDirectory: try folder())
+        let transport = BackgroundPartTransport(account: "acct-test", bearer: "ep_test_key", partsDirectory: try folder())
         await #expect(throws: APIError.other(.payloadTooLarge)) {
             try await transport.send(Data("abcd".utf8), as: transfer(server, part: 2))
         }
@@ -144,7 +144,7 @@ struct DriveBackgroundTests {
 
     @Test func cancellingTheTaskCancelsTheTransfer() async throws {
         let parts = try folder()
-        let transport = BackgroundPartTransport(bearer: "k", partsDirectory: parts)
+        let transport = BackgroundPartTransport(account: "acct-test", bearer: "k", partsDirectory: parts)
         // Nothing listens on this port: the transfer waits for the connection until it is cancelled.
         let unreachable = DrivePartTransfer(
             uploadID: "up-\(UUID().uuidString.prefix(8))", part: 1, url: URL(string: "http://127.0.0.1:9/x?part=1")!, headers: [:])
@@ -159,6 +159,54 @@ struct DriveBackgroundTests {
         #expect(DriveBackgroundSession.fileName(for: "up1#2") == "up1%232.part")
         #expect(DriveBackgroundSession.fileName(for: "up1#2") != DriveBackgroundSession.fileName(for: "up1#3"))
         #expect(!DriveBackgroundSession.fileName(for: "../up#1").contains("/"))
+    }
+
+    @Test func taskNamesCarryTheAccountAndNoSecret() {
+        let name = DriveBackgroundSession.description(account: "acct|ada/1", key: "up1#2")
+        #expect(name.hasSuffix("|up1#2") && !name.dropLast(6).contains("|") && !name.contains("/"))
+    }
+
+    @Test func signOutSelectsExactlyTheTasksOfThatAccount() {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        func task(_ description: String?) -> URLSessionTask {
+            let task = session.dataTask(with: URL(string: "http://127.0.0.1:9/x")!)
+            task.taskDescription = description
+            return task
+        }
+        let mine = [task(DriveBackgroundSession.description(account: "acct-ada", key: "up1#1")), task(DriveBackgroundSession.description(account: "acct-ada", key: "up2#1"))]
+        // Another account whose id starts like this one, one with the same key, and tasks without a usable name.
+        let others = [
+            task(DriveBackgroundSession.description(account: "acct-adam", key: "up3#1")),
+            task(DriveBackgroundSession.description(account: "acct-bob", key: "up1#1")),
+            task("up1#1"), task(nil),
+        ]
+        let selected = DriveBackgroundSession.tasks(ofAccount: "acct-ada", in: mine + others)
+        #expect(selected.count == 2 && selected.allSatisfy { task in mine.contains { $0 === task } })
+    }
+
+    @Test func signOutCancelsThePartUploadsOfThatAccountAndLeavesTheOthers() async throws {
+        let parts = try folder()
+        let ada = BackgroundPartTransport(account: "acct-ada-cancel", bearer: "k", partsDirectory: parts)
+        let bob = BackgroundPartTransport(account: "acct-bob-cancel", bearer: "k", partsDirectory: parts)
+        func unreachable() -> DrivePartTransfer {
+            DrivePartTransfer(
+                uploadID: "up-\(UUID().uuidString.prefix(8))", part: 1, url: URL(string: "http://127.0.0.1:9/x?part=1")!, headers: [:])
+        }
+        let bobEnded = Mutex(false)
+        let adas = Task { try await ada.send(Data("abcd".utf8), as: unreachable()) }
+        let bobs = Task {
+            defer { bobEnded.withLock { $0 = true } }
+            try await bob.send(Data("abcd".utf8), as: unreachable())
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        await DriveBackgroundSession.shared.cancelTasks(ofAccount: "acct-ada-cancel")
+        await #expect(throws: (any Error).self) { try await adas.value }
+        // The other account's task is still waiting for its connection.
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(!bobEnded.withLock { $0 })
+        bobs.cancel()
+        _ = try? await bobs.value
     }
 
     @Test func onlyTheSessionOfDriveUploadsIsAdopted() {

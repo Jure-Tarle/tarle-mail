@@ -10,7 +10,6 @@ struct MessageWindow: View {
     @Environment(\.openWindow) private var openWindow
     let request: MessageWindowRequest
     @State private var model: MailWindowModel?
-    @State private var failure: String?
     @FocusState private var focus: MailColumn?
 
     var body: some View {
@@ -19,19 +18,25 @@ struct MessageWindow: View {
             .task {
                 await app.restore()
                 guard model == nil else { return }
-                guard let session = app.environment.sessions.first(where: { $0.id.rawValue == request.accountID }) else {
-                    failure = String(localized: "The account of this message is not signed in.")
-                    return
-                }
+                guard let session = Self.session(for: request, in: app.environment) else { return }
                 let window = MailWindowModel(environment: app.environment)
                 window.attachMessage(request.emailID, to: session)
                 model = window
             }
     }
 
+    /// The session of the message's account; nil once the account signed out.
+    static func session(for request: MessageWindowRequest, in environment: AppEnvironment) -> AccountSession? {
+        environment.sessions.first { $0.id.rawValue == request.accountID }
+    }
+
     @ViewBuilder
     private var content: some View {
-        if let model {
+        // The sessions are observed: a window of an account that signs out stops showing its mail.
+        if app.didRestore, Self.session(for: request, in: app.environment) == nil {
+            ErrorStateView(message: String(localized: "The account of this message is not signed in."))
+                .accessibilityIdentifier("message.window.signedOut")
+        } else if let model {
             ReaderColumn(model: model, focus: $focus)
                 .navigationTitle(title(of: model))
                 .toolbar { toolbar(model) }
@@ -41,8 +46,6 @@ struct MessageWindow: View {
                     OriginalMessageSheet(model: model, original: original)
                 }
                 .accessibilityIdentifier("message.window")
-        } else if let failure {
-            ErrorStateView(message: failure)
         } else {
             LoadingStateView("Loading message…")
         }
