@@ -53,6 +53,7 @@ final class ContractSmokeUITests: XCTestCase {
         // The first sync keeps inserting rows for a moment; a tap that lands in between is lost, so it is repeated once.
         let subject = element(app, "reader-subject")
         for _ in 0..<2 where !subject.exists {
+            declineNotificationPrompt(app)
             let row = rows.firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 10))
             row.tap()
@@ -67,6 +68,15 @@ final class ContractSmokeUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// The explanation before the notification dialog covers the list a moment after the first inbox opens (not with -uiTesting).
+    private func declineNotificationPrompt(_ app: XCUIApplication) {
+        let decline = element(app, "notification-prompt-decline")
+        if decline.waitForExistence(timeout: 10) {
+            decline.tap()
+            _ = decline.waitForNonExistence(timeout: 10)
+        }
+    }
 
     private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
