@@ -12,6 +12,7 @@ struct MessageListView: View {
     @Environment(AppRouter.self) private var router
     @Environment(ToastCenter.self) private var toasts
     @Environment(ComposeCoordinator.self) private var composer
+    @Environment(LocalPreferences.self) private var preferences
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: MessageListModel
     @State private var folderName: String?
@@ -81,7 +82,11 @@ struct MessageListView: View {
                 if case .mailbox(let id) = selection {
                     folderName = try? await session.services.store.mailboxes().first { $0.id == id }?.name
                 }
+                await model.setGroupsConversations(preferences.showsConversations)
                 await model.start()
+            }
+            .onChange(of: preferences.showsConversations) { _, groups in
+                Task { await model.setGroupsConversations(groups) }
             }
             .task {
                 if showsFollowUps { await followUps.load() }
@@ -163,7 +168,8 @@ struct MessageListView: View {
 
     @ViewBuilder
     private func rowView(_ row: MessageRow) -> some View {
-        let content = MessageRowView(email: row.email, showsRecipient: selection == .sent || selection == .drafts)
+        let content = MessageRowView(
+            email: row.email, showsRecipient: selection == .sent || selection == .drafts, threadCount: row.threadCount)
         switch style {
         case .push:
             NavigationLink(value: MailRoute.message(row.id)) { content }
@@ -192,6 +198,13 @@ struct MessageListView: View {
         }
     }
 
+    private var showsConversations: Binding<Bool> {
+        Binding(get: { preferences.showsConversations }, set: { preferences.showsConversations = $0 })
+    }
+
+    /// Snoozed and Scheduled come from the server as they are and are never grouped.
+    private var showsMoreMenu: Bool { selection != .snoozed && selection != .scheduled }
+
     private var selectedRows: [MessageRow] { model.rows.filter { model.selectedIDs.contains($0.id) } }
 
     private func can(_ action: MailAction) -> Bool {
@@ -200,21 +213,27 @@ struct MessageListView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if case .mailbox(let mailboxId) = selection, !isEditing {
+        if !isEditing, showsMoreMenu {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button {
-                        Task {
-                            let folders = MailboxListModel(session: session)
-                            if await folders.markAllRead(in: mailboxId) {
-                                toasts.show(Toast(message: String(localized: "All messages marked as read")))
-                            }
-                            await model.reload()
-                        }
-                    } label: {
-                        Label("Mark All as Read", systemImage: "envelope.open")
+                    Toggle(isOn: showsConversations) {
+                        Label("Show Conversations", systemImage: "bubble.left.and.bubble.right")
                     }
-                    .accessibilityIdentifier("mark-all-read")
+                    .accessibilityIdentifier("list-conversations")
+                    if case .mailbox(let mailboxId) = selection {
+                        Button {
+                            Task {
+                                let folders = MailboxListModel(session: session)
+                                if await folders.markAllRead(in: mailboxId) {
+                                    toasts.show(Toast(message: String(localized: "All messages marked as read")))
+                                }
+                                await model.reload()
+                            }
+                        } label: {
+                            Label("Mark All as Read", systemImage: "envelope.open")
+                        }
+                        .accessibilityIdentifier("mark-all-read")
+                    }
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }

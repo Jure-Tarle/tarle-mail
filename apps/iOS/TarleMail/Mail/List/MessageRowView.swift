@@ -7,6 +7,8 @@ struct MessageRowView: View {
     let email: EmailSummary
     /// Sent and Drafts show who the message went to instead of who sent it.
     var showsRecipient = false
+    /// Messages in the conversation of a grouped list row; 1 shows no count.
+    var threadCount = 1
     @Environment(LocalPreferences.self) private var preferences
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -83,10 +85,23 @@ struct MessageRowView: View {
                     .lineLimit(isLarge ? 3 : 1)
             }
             if !isLarge { Spacer(minLength: 4) }
-            Text(verbatim: email.receivedAt.rowTimestamp)
-                .font(TMTypography.timestamp)
-                .foregroundStyle(.tmSecondary)
+            HStack(spacing: 6) {
+                if threadCount > 1 { countBadge }
+                Text(verbatim: email.receivedAt.rowTimestamp)
+                    .font(TMTypography.timestamp)
+                    .foregroundStyle(.tmSecondary)
+            }
         }
+    }
+
+    private var countBadge: some View {
+        Text(verbatim: String(threadCount))
+            .font(.caption2.monospacedDigit().weight(.medium))
+            .foregroundStyle(.tmSecondary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background(TMColor.secondaryBackground, in: Capsule())
+            .accessibilityHidden(true)
     }
 
     private var accessibilityText: String {
@@ -95,6 +110,7 @@ struct MessageRowView: View {
         if isFlagged { parts.append(String(localized: "Flagged")) }
         parts.append(personName)
         parts.append(subject)
+        if threadCount > 1 { parts.append(String(localized: "\(threadCount) messages in the conversation")) }
         if email.hasAttachment { parts.append(String(localized: "Has attachment")) }
         parts.append(email.receivedAt.rowTimestamp)
         if preferences.previewLines > 0 { parts.append(email.preview) }

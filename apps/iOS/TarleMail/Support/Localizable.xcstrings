@@ -100,6 +100,47 @@
         }
       }
     },
+    "%lld messages in the conversation": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachricht in der Unterhaltung"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachrichten in der Unterhaltung"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld message in the conversation"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld messages in the conversation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Selected": {
       "extractionState": "manual",
       "localizations": {
@@ -9283,6 +9324,17 @@
         }
       }
     },
+    "Show Conversations": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konversationen anzeigen"
+          }
+        }
+      }
+    },
     "Show Password": {
       "extractionState": "manual",
       "localizations": {
@@ -10324,6 +10376,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Das Postfach und alle seine Nachrichten werden endgültig gelöscht. Danach gesendete Mail kommt zurück."
+          }
+        }
+      }
+    },
+    "The message list shows one row per conversation, with the number of messages. This stays on this device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Nachrichtenliste zeigt eine Zeile pro Konversation, mit der Anzahl der Nachrichten. Das bleibt auf diesem Gerät."
           }
         }
       }

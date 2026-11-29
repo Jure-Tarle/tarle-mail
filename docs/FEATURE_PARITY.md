@@ -24,7 +24,7 @@ Legende Status:
 | Persönliche, gemeinsame Postfächer, Rechte | **umgesetzt**: Sidebar mit Rechte-Anzeige; Aktionen nach Berechtigung gesperrt. | **umgesetzt**: Postfachgruppen mit Rechte-Symbol; Aktionen nach Berechtigung gesperrt. | P1 / Mailbox/get |
 | Inbox, Sent, Drafts, Trash, Spam, Archive, Markiert, Zurückgestellt, Geplant, eigene Ordner | **umgesetzt** (M3, M4). | **umgesetzt** (I3, I4). | P1 / Email, Mailbox |
 | Markierungen, Verschieben, Mehrfachauswahl, Ordner verwalten | **umgesetzt** (M4): ⌘/⇧-Klick, Drag & Drop von Nachrichten, Befehlspalette ⌘K. | **umgesetzt** (I4): Bearbeiten-Modus, Wischaktionen, Kontextmenü, Ordnerverwaltung. | P1 / JMAP |
-| Threads und Konversationsansicht | **umgesetzt** (R2): Menü Darstellung › „Konversationen anzeigen“ gruppiert die Liste auf eine Zeile je Thread mit Nachrichtenzahl (`MessageListModel.groupsConversations`); der Leser zeigt den ganzen Thread, älteste zuerst, geöffnete und neueste Nachricht aufgeklappt, „Alle aufklappen/zuklappen“ (`ConversationReaderModel`); Nachricht im eigenen Fenster. Tests `ConversationReaderTests`; die UI-Tests `ConversationUITests` laufen erst mit dem Developer-Modus. | **teilweise**: Die Konversationsansicht zeigt alle Nachrichten des Threads der geöffneten Nachricht (`ConversationModel`). Der Konversationsmodus der Liste ist **in Arbeit (24.11.2026)**. | P1/P2 / JMAP und Web |
+| Threads und Konversationsansicht | **umgesetzt** (R2): Menü Darstellung › „Konversationen anzeigen“ gruppiert die Liste auf eine Zeile je Thread mit Nachrichtenzahl (`MessageListModel.groupsConversations`); der Leser zeigt den ganzen Thread, älteste zuerst, geöffnete und neueste Nachricht aufgeklappt, „Alle aufklappen/zuklappen“ (`ConversationReaderModel`); Nachricht im eigenen Fenster. Tests `ConversationReaderTests`; die UI-Tests `ConversationUITests` laufen erst mit dem Developer-Modus. | **umgesetzt** (I0.1, 25.11.2026): Die Konversationsansicht zeigt alle Nachrichten des Threads der geöffneten Nachricht (`ConversationModel`). Der Konversationsmodus der Liste („Show Conversations“ im Mehr-Menü der Liste und unter Einstellungen › Lesen, je Gerät gespeichert, standardmäßig aus) zeigt eine Zeile je Thread mit Anzahl; ein Tipp öffnet die Konversation. Zurückgestellt und Geplant bleiben ungruppiert. | P1/P2 / JMAP und Web |
 | Suche, Filter, Regeln (Labels gibt es im Web nicht, nur Ordner) | **umgesetzt** (M4, M6): Suchfeld mit Filter-Chips, Bereich dieser Ordner oder alle; Regeln je Postfach. | **umgesetzt** (I4, I6): Such-Tab mit Tokens und Bereich; Regeln je Postfach. | P2 / JMAP + REST |
 | Versand, Antwort, Weiterleitung, Cc/Bcc, Senden mit Rückgängig | **umgesetzt** (M5): Composer-Fenster, Outbox, kein Doppelversand bei unklarer Antwort. | **umgesetzt** (I5): Composer-Sheet (iPhone) oder Fenster (iPad), Share Extension. | P1 / EmailSubmission |
 | Entwürfe: Autosave und Konflikte | **umgesetzt** (M5, R1): Autosave und Wiederaufnahme; bei einer Änderung auf einem anderen Gerät fragt der Composer „Diese Version behalten“ oder „Andere Version laden“ (`resolveConflict`, `ComposerConflictTests`). | **umgesetzt** (I5): Autosave im `ComposeVault` (überlebt Beenden, Test `testDraftSurvivesTermination`); bei einer Änderung auf einem anderen Gerät fragt der Composer „Behalten“ oder „Andere Version laden“ (`ComposerConflictTests`). | P1 / JMAP |
@@ -71,8 +71,8 @@ Gezählt ist je Zelle der erste Status der Zeile. Zeilen, in denen nur ein Teil 
 
 | Status | macOS | iOS |
 | --- | --- | --- |
-| umgesetzt | 25 | 27 |
-| teilweise | 1 | 2 |
+| umgesetzt | 25 | 28 |
+| teilweise | 1 | 1 |
 | in Arbeit | 0 | 0 |
 | Web-only | 2 | 2 |
 | blockiert (Team, App Group, APNs, Signierung) | 2 | 3 |
@@ -80,7 +80,7 @@ Gezählt ist je Zelle der erste Status der Zeile. Zeilen, in denen nur ein Teil 
 | verboten (Paymug, Auto-Update; kein Code) | 2 | 2 |
 | Zellen gesamt | 36 | 40 |
 
-Bei macOS sind keine Zeilen mehr in Arbeit; die einzige teilweise Zeile sind Passkeys und zwei Faktoren. Bei iOS ist nur noch die Threads-Zeile teilweise (Konversationsmodus der Liste), die andere teilweise Zeile sind ebenfalls Passkeys. Der Stand vom 24.11.2026 zählte macOS mit 21 umgesetzten und 4 teilweisen Zellen um eine Zelle zu niedrig; die Tabelle oben ist neu gezählt. Das Zählen von Hand ist anfällig; maßgeblich ist die Tabelle.
+Bei macOS sind keine Zeilen mehr in Arbeit; die einzige teilweise Zeile sind Passkeys und zwei Faktoren. Bei iOS ist die einzige teilweise Zeile ebenfalls Passkeys; der Konversationsmodus der Liste ist seit dem 25.11.2026 gebaut. Der Stand vom 24.11.2026 zählte macOS mit 21 umgesetzten und 4 teilweisen Zellen um eine Zelle zu niedrig; die Tabelle oben ist neu gezählt. Das Zählen von Hand ist anfällig; maßgeblich ist die Tabelle.
 
 ## Offene technische Validierung
 

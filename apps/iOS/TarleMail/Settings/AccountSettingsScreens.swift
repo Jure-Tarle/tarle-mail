@@ -119,6 +119,12 @@ struct ReadingSettingsView: View {
                 }
             }
             Section {
+                Toggle("Show Conversations", isOn: $preferences.showsConversations)
+                    .accessibilityIdentifier("pref-show-conversations")
+            } footer: {
+                Text("The message list shows one row per conversation, with the number of messages. This stays on this device.")
+            }
+            Section {
                 Toggle("Open All Messages", isOn: $preferences.expandsAllMessages)
                     .accessibilityIdentifier("pref-expand-all")
             } header: {
