@@ -9,7 +9,22 @@ Miniflare (local D1 and R2), started by `scripts/contract-server.sh start`, no i
 scripts/test-contract.sh          # start (or reseed), swift test --filter Contract, log, stop what it started
 ```
 
-## Result
+## Run of 29.11.2026
+
+Branch `agent/2026-11-22-native-apps` at `6946934`, web repo `native-api` at `037f14c`. Server started by hand on port 3100
+(port 3000 was taken; the procedure is in `docs/contract-tests.md`), seeded with `CONTRACT_PORT=3100
+CONTRACT_PERSIST_DIR=.contract/state3100 scripts/contract-server.sh seed`.
+
+**138 tests in 14 suites, 0 failures, 1 known issue** (the passkey-only answer, B13). The usage and `loadOlder` known issues
+of 24.11.2026 are fixed (R8). New: `Contract.routes` (`ContractRouteTests`) walks every method of every native `/api/v1`
+route: 158 cases for 401 with an unknown key, 154 for 403 without the route's scope (admin routes: an admin's key without
+an admin token), 52 for 400 with a malformed JSON body. Two server answers differ from the rule and are recorded in the
+test: `POST /api/v1/send` answers a key without the scope with 401 (the route also serves the public API with API keys),
+and `POST /api/v1/messages/{id}/unsubscribe` takes an optional body. The run found one server defect, fixed in the web repo
+(`037f14c`, B16): the Drive item update and the link toggle answered an empty or unreadable body with 200, and the link
+toggle switched a public link off on it.
+
+## Result of 24.11.2026
 
 **135 tests in 12 suites, 0 failures, 3 known issues** (tests that record a server or client gap and stay green). A second
 run on the same, unreseeded server passed the same way, so the suites leave the fixtures as they found them.

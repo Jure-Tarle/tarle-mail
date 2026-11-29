@@ -32,6 +32,8 @@ Der Server braucht keine Geheimnisse: lokal laufen D1, R2 und Queues in Miniflar
 
 ## Was geprüft wird
 
+`Contract.routes` (`shared/TarleMailKit/Tests/TMServerAPITests/ContractRouteTests.swift`) prüft jede Methode jeder nativen `/api/v1`-Route auf 401 (unbekannter Schlüssel), 403 (Schlüssel ohne den Scope der Route, bei Verwaltungsrouten der Schlüssel eines Admins ohne Admin-Token) und 400 (kaputter JSON-Body mit voller Berechtigung und Fixture-IDs). Der Scope jeder Route ist aus dem Servercode abgelesen. Erfolgsfälle prüfen die Suiten je Routengruppe.
+
 | Bereich | Fälle |
 | --- | --- |
 | `TMAuth` | Discovery von `http://localhost:3000`; Geräteanmeldung mit Scopes (Schlüssel mit `mail:extras`, `settings`, `contacts`); ohne Scopes nur `jmap`; MFA-Konto mit im Test berechnetem TOTP (RFC 6238, SHA-1) und falschem Code; falsches Passwort; deaktiviertes Konto; Passkey-Konto; `GET /api/v1/me` mit vier geteilten Postfächern in vier Rechtestufen; delegierter Admin; Abmelden widerruft den Schlüssel (danach 401) |
