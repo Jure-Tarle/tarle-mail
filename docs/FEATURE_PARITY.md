@@ -10,7 +10,7 @@ Legende Status:
 
 - **umgesetzt**: Funktion vorhanden.
 - **teilweise**: Kern vorhanden, der genannte Teil fehlt.
-- **in Arbeit (24.11.2026)**: wird gerade von einem anderen Agenten gebaut, noch nicht gemergt. Der Head aktualisiert die Zeile nach dem Merge.
+- **in Arbeit**: wird gebaut, noch nicht zusammengeführt (zurzeit keine Zeile).
 - **Web-only**: bewusst nur in der Web-App, die Apps verlinken dorthin.
 - **blockiert**: braucht etwas, das nur der Projektinhaber liefern kann (Developer-Team, App Group, APNs-Schlüssel, Signierung).
 - **zurückgestellt** und **verboten**: Entscheid vom 22.11.2026 beziehungsweise NOTICE.

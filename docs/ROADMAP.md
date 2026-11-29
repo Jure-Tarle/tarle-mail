@@ -9,7 +9,7 @@
 | G | Gate D | `plans/04` | erteilt am 22.11.2026 |
 | 1 | Grundlagen | S0–S9, S12a, B0, B1, B3, B4, B11 | erledigt: Package `TarleMailKit`, Server-Routen im Web-Repo |
 | 2 | macOS-Kern | M0–M4 | erledigt (M0.3: Routen-Referenz und 102 Screenshots hell und dunkel in `docs/reference/web/`) |
-| 3 | Ausbau parallel | M5–M9, I0–I9, B2, B5–B10, S10–S12 | erledigt bis auf Push (B10, S10-Betrieb) und die Punkte in Arbeit, siehe unten |
+| 3 | Ausbau parallel | M5–M9, I0–I9, B2, B5–B10, S10–S12 | erledigt bis auf Push (B10, S10-Betrieb) |
 | 4 | Abnahme | M11, I11 | begonnen: Barrierefreiheit, Lokalisierung und Sicherheitsprüfung durchlaufen; Geräte- und Energiemessung, Signierung und Installation offen |
 | später | Optional | M10, I10, Kalender, Booking | nicht begonnen |
 
@@ -18,11 +18,11 @@
 - **macOS:** M1–M9 (Shell, Anmeldung, Lesen, Organisieren, Verfassen, Extras und Einstellungen, Offline, Drive, Verwaltung); Leistung in `docs/perf/macos.md`.
 - **iOS und iPadOS:** I1–I9; Prüfprotokolle in `docs/qa/ios/`.
 - **Server (Web-Repo):** B0–B9, B11–B14; B10 nur zum Teil (Dokumentation in `docs/api.md`, Bypass-Test erweitert, Push-Versand offen).
-- **Sicherheitsprüfung** vom 24.11.2026: `docs/qa/security-review-2026-11-24.md`, drei Befunde, alle behoben.
+- **Sicherheitsprüfungen:** 24.11.2026 (`docs/qa/security-review-2026-11-24.md`, drei Befunde) und 25.11.2026 über die Reparaturen (`docs/qa/security-review-2026-11-25.md`, sieben Befunde); alle behoben.
 
-## In Arbeit (25.11.2026)
+## Zuletzt zusammengeführt
 
-Konversationsmodus der Liste auf iOS. Zusammengeführt und in der Matrix nachgezogen sind seit dem 24.11.2026: Konversationsmodus, Thread-Leser, „Original anzeigen“, Konflikte bei Entwürfen und Drive-Link beim Senden (macOS), „Anhang in Drive speichern“ (macOS und iOS), iOS-Hintergrund-Uploads, „Teilen nach Drive“ (Share Extension), Deep Links für Verfassen und Drive, iPad-Tastaturkürzel.
+Seit dem 24.11.2026 zusammengeführt und in der Matrix nachgezogen: Konversationsmodus der Liste auf iOS (29.11.2026), Smoke-Test gegen den lokalen Server (29.11.2026), Konversationsmodus, Thread-Leser, „Original anzeigen“, Konflikte bei Entwürfen und Drive-Link beim Senden (macOS), „Anhang in Drive speichern“ (macOS und iOS), iOS-Hintergrund-Uploads, „Teilen nach Drive“ (Share Extension), Deep Links für Verfassen und Drive, iPad-Tastaturkürzel.
 
 ## Blockiert durch den Projektinhaber
 
