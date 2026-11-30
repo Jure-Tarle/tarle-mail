@@ -871,6 +871,7 @@
 	"devices.empty": "Nessun dispositivo connesso.",
 	"devices.signedIn": "Accesso effettuato il {date}",
 	"devices.push": "Notifiche attive",
+	"devices.scopes": "Accesso: {scopes}",
 	"devices.signOut": "Disconnetti",
 	"devices.signOutConfirm": "Disconnettere {name}? L'app ti chiederà di nuovo la password.",
 	"settingsPage.appPasswords.title": "Password per app",

@@ -39,6 +39,17 @@ export async function getMailboxStorageUsed(env: CloudflareEnv, mailboxId: strin
 	return Number(usage?.total ?? 0);
 }
 
+/** Bytes of mail per mailbox for every mailbox an account owns, in one grouped query. Mailboxes without messages are absent. */
+export async function getMailboxStorageUsedByOwner(env: CloudflareEnv, ownerUserId: string): Promise<Map<string, number>> {
+	const rows = await getDb(env)
+		.select({ mailboxId: mailboxes.id, total: sql<number>`coalesce(sum(${messages.sizeBytes}), 0)` })
+		.from(messages)
+		.innerJoin(mailboxes, eq(messages.mailboxId, mailboxes.id))
+		.where(eq(mailboxes.userId, ownerUserId))
+		.groupBy(mailboxes.id);
+	return new Map(rows.map((row) => [row.mailboxId, Number(row.total)]));
+}
+
 /** Looks up a mailbox's limits and, only when a storage limit applies, its usage. */
 export async function getMailboxStorageStatus(env: CloudflareEnv, mailboxId: string): Promise<{ usedBytes: number; limitBytes: number | null; limits: MailboxLimits }> {
 	const [mailbox] = await getDb(env)

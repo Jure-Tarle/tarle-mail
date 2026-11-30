@@ -877,6 +877,7 @@
 	"devices.empty": "Немає пристроїв, на яких виконано вхід.",
 	"devices.signedIn": "Вхід виконано {date}",
 	"devices.push": "Сповіщення ввімкнено",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "Вийти",
 	"devices.signOutConfirm": "Вийти на {name}? Застосунок знову попросить ваш пароль.",
 	"settingsPage.appPasswords.title": "Паролі застосунків",

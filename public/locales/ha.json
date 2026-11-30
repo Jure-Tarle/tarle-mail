@@ -865,6 +865,7 @@
 	"devices.empty": "Babu na'urar da ta shiga.",
 	"devices.signedIn": "Ta shiga {date}",
 	"devices.push": "Sanarwa a kunne",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "Fitar",
 	"devices.signOutConfirm": "Fitar da {name}? Manhajar za ta sake neman kalmar sirrinka.",
 	"settingsPage.appPasswords.title": "Kalmomin sirri na manhaja",

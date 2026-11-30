@@ -3,6 +3,8 @@ import { eq, desc, and, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { getEnv } from "@/lib/cloudflare";
 import { authenticateApiKey, requireScope } from "@/lib/api/auth";
+import { authenticateNativeRequest } from "@/lib/api/native-auth";
+import { listMessages } from "@/lib/messages/list";
 import { getDb } from "@/db";
 import { messages, users } from "@/db/schema";
 import { getMailboxAccessLevel, listAccessibleMailboxIds } from "@/lib/mailboxes/access";
@@ -11,6 +13,8 @@ import { getRequestTimeZone } from "@/lib/time/utils";
 
 export async function GET(request: Request) {
 	const env = getEnv();
+	const view = new URL(request.url).searchParams.get("view");
+	if (view !== null) return listView(env, request, view);
 	const auth = await authenticateApiKey(env, request.headers.get("authorization"));
 	if (!auth || !requireScope(auth.scopes, "read")) {
 		return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -60,4 +64,20 @@ export async function GET(request: Request) {
 		.limit(limit);
 
 	return NextResponse.json({ messages: rows });
+}
+
+/** `?view=snoozed|scheduled`: the web list for those views, for native keys with `mail:extras`. */
+async function listView(env: CloudflareEnv, request: Request, view: string) {
+	const auth = await authenticateNativeRequest(env, request, "mail:extras");
+	if (auth instanceof Response) return auth;
+	if (view !== "snoozed" && view !== "scheduled") {
+		return NextResponse.json({ error: "view must be snoozed or scheduled" }, { status: 400 });
+	}
+
+	const params = new URL(request.url).searchParams;
+	params.delete("view");
+	params.delete("snoozed");
+	params.delete("scheduled");
+	params.set(view, "true");
+	return listMessages(env, auth.user, request, params, auth.mailboxIds);
 }

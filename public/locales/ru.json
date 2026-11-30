@@ -877,6 +877,7 @@
 	"devices.empty": "Нет устройств, на которых выполнен вход.",
 	"devices.signedIn": "Вход выполнен {date}",
 	"devices.push": "Уведомления включены",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "Выйти",
 	"devices.signOutConfirm": "Выйти на устройстве {name}? Приложение снова запросит ваш пароль.",
 	"settingsPage.appPasswords.title": "Пароли приложений",

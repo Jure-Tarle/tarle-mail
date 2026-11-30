@@ -864,6 +864,7 @@
 	"devices.empty": "로그인한 기기가 없습니다.",
 	"devices.signedIn": "{date}에 로그인",
 	"devices.push": "알림 켜짐",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "로그아웃",
 	"devices.signOutConfirm": "{name}을(를) 로그아웃할까요? 앱에서 비밀번호를 다시 묻습니다.",
 	"settingsPage.appPasswords.title": "앱 비밀번호",

@@ -865,6 +865,7 @@
 	"devices.empty": "कोई डिवाइस साइन इन नहीं है।",
 	"devices.signedIn": "{date} को साइन इन किया",
 	"devices.push": "सूचनाएँ चालू",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "साइन आउट करें",
 	"devices.signOutConfirm": "{name} को साइन आउट करें? ऐप आपसे फिर से पासवर्ड माँगेगा।",
 	"settingsPage.appPasswords.title": "ऐप पासवर्ड",

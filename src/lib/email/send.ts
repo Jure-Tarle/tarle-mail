@@ -8,6 +8,7 @@ import { upsertContactsFromAddresses } from "@/lib/contacts/service";
 import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { getEmailAddress, getEmailAddressList, joinEmailAddressList, splitEmailAddressList } from "@/lib/email/address";
 import { formatMessageIdHeader, normalizeMessageId, parseMessageIdList } from "@/lib/email/threading";
+import { parseClientMessageId } from "@/lib/email/thread-lookup";
 import { createAuditLog } from "@/lib/mailboxes/audit";
 import { loadMessageAttachmentContents, storeMessageAttachments, validateAttachments } from "@/lib/email/attachments";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
@@ -39,6 +40,12 @@ export type SendEmailInput = {
 	references?: string | string[] | null;
 	/** Conversation to file the sent copy under; defaults to its own Message-ID. */
 	threadId?: string | null;
+	/**
+	 * Message-ID the client chose for this message (a JMAP draft's), with or without angle brackets.
+	 * Resend and SMTP put it on the wire; the other providers assign their own, so the sent copy
+	 * keeps this id and the outgoing References carries it for replies to thread against.
+	 */
+	clientMessageId?: string | null;
 	mailboxId: string;
 	attachments?: AttachmentContent[];
 	/** Future delivery time. Values at or before the current time send immediately. */
@@ -55,6 +62,15 @@ export type SendEmailInput = {
 /** How long a send started from the composer waits before it is delivered. */
 const MAX_RECIPIENTS = 50;
 const MAX_QUEUE_DELAY_SECONDS = 24 * 60 * 60;
+
+/** Providers that send the Message-ID header they are given rather than assigning their own. */
+const HONOURS_MESSAGE_ID = new Set<string>(["resend", "smtp"]);
+
+function headersWithClientMessageId(provider: string, headers: Record<string, string>, clientMessageId: string): Record<string, string> {
+	const id = `<${clientMessageId}>`;
+	if (HONOURS_MESSAGE_ID.has(provider)) return { ...headers, "Message-ID": id };
+	return { ...headers, References: headers.References ? `${headers.References} ${id}` : id };
+}
 
 type PreparedDelivery = {
 	input: SendEmailInput;
@@ -119,6 +135,8 @@ export async function sendEmail(
 		throw new Error("Headers exceed Cloudflare's 16 KB limit");
 	}
 
+	const clientMessageId = parseClientMessageId(input.clientMessageId);
+	if (input.clientMessageId != null && !clientMessageId) throw new Error("clientMessageId is not a valid Message-ID");
 	const messageId = newId("msg");
 	const requestedSchedule = input.scheduledAt ? new Date(input.scheduledAt) : null;
 	const userScheduledAt = requestedSchedule && requestedSchedule.getTime() > Date.now()
@@ -147,6 +165,7 @@ export async function sendEmail(
 		status: "queued",
 		read: true,
 		threadId: input.threadId ?? null,
+		providerMessageId: clientMessageId ? `<${clientMessageId}>` : null,
 		inReplyTo,
 		references: references.length ? references.join(" ") : null,
 	});
@@ -210,9 +229,11 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 	const { input, messageId, jobId, from, mailboxId, to, cc, bcc, headers, attachments } = delivery;
 	const db = getDb(env);
 	const toAddr = joinEmailAddressList(to);
+	const clientMessageId = parseClientMessageId(input.clientMessageId);
 	try {
 		const chain = await getOutboundProviderChain(env, from);
 		const response = await sendThroughChain(env, chain, recipientCount({ to, cc, bcc }), async (provider) => {
+			const providerHeaders = clientMessageId ? headersWithClientMessageId(provider.provider, headers, clientMessageId) : headers;
 			// Cloudflare's 5 MiB cap forces big files into download links; the other providers
 			// take the attachments directly (the admin's outgoing limit still applies).
 			const prepared = provider.provider === "cloudflare"
@@ -220,7 +241,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 					subject: input.subject,
 					html: input.html,
 					text: input.text,
-					headers,
+					headers: providerHeaders,
 					publicOrigin: input.publicOrigin,
 				})
 				: { attachments, html: input.html, text: input.text };
@@ -234,7 +255,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 				cc,
 				bcc,
 				subject: input.subject,
-				headers,
+				headers: providerHeaders,
 				html,
 				text: prepared.text,
 				attachments: prepared.attachments.map((attachment) => ({
@@ -254,7 +275,8 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 			.update(messages)
 			.set({
 				status: "sent",
-				providerMessageId: response.messageId,
+				// The client's own id wins even when the provider assigned another one.
+				providerMessageId: clientMessageId ? `<${clientMessageId}>` : response.messageId,
 				threadId,
 			})
 			.where(eq(messages.id, messageId));

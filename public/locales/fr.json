@@ -871,6 +871,7 @@
 	"devices.empty": "Aucun appareil n'est connecté.",
 	"devices.signedIn": "Connecté le {date}",
 	"devices.push": "Notifications activées",
+	"devices.scopes": "Accès : {scopes}",
 	"devices.signOut": "Déconnecter",
 	"devices.signOutConfirm": "Déconnecter {name} ? L'application vous redemandera votre mot de passe.",
 	"settingsPage.appPasswords.title": "Mots de passe d'application",

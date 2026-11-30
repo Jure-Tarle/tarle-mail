@@ -859,6 +859,7 @@
 	"devices.empty": "Tidak ada perangkat yang masuk.",
 	"devices.signedIn": "Masuk {date}",
 	"devices.push": "Notifikasi aktif",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "Keluar",
 	"devices.signOutConfirm": "Keluarkan {name}? Aplikasi akan meminta kata sandi Anda lagi.",
 	"settingsPage.appPasswords.title": "Kata Sandi Aplikasi",

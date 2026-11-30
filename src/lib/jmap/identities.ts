@@ -3,6 +3,7 @@ import { agentDraftMetadata, messages } from "@/db/schema";
 import { sendEmail } from "@/lib/email/send";
 import { loadMessageAttachmentContents } from "@/lib/email/attachments";
 import { deleteMessageWithObjects } from "@/lib/email/message-cleanup";
+import { parseClientMessageId } from "@/lib/email/thread-lookup";
 import { decodeIdentityId, identityId } from "./ids";
 import { listJmapMailboxes, listSendableAddresses } from "./access";
 import { getEmailState } from "./state";
@@ -97,6 +98,9 @@ export const emailSubmissionSet: JmapMethodHandler = async (ctx, args) => {
 				inReplyTo: draft.inReplyTo,
 				references: draft.references,
 				threadId: draft.threadId,
+				// A Message-ID the client chose for the draft survives into the sent copy; one that is
+				// not a valid msg-id (an imported header, say) is left to the provider.
+				clientMessageId: parseClientMessageId(draft.providerMessageId),
 				mailboxId: identity.mailboxId,
 				attachments,
 				publicOrigin: ctx.origin,

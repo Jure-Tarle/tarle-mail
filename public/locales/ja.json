@@ -859,6 +859,7 @@
 	"devices.empty": "サインインしているデバイスはありません。",
 	"devices.signedIn": "{date} にサインイン",
 	"devices.push": "通知オン",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "サインアウト",
 	"devices.signOutConfirm": "{name} をサインアウトしますか？アプリで再度パスワードの入力が求められます。",
 	"settingsPage.appPasswords.title": "アプリパスワード",

@@ -53,8 +53,12 @@ export async function runFollowUpReminders(env: CloudflareEnv, now: Date): Promi
 	}
 }
 
-/** The user's reminders that came due without a reply, newest first. A reply that arrived since closes them. */
-export async function listDueFollowUps(env: CloudflareEnv, userId: string, mailboxId?: string | null): Promise<DueFollowUp[]> {
+/**
+ * The user's reminders that came due without a reply, newest first. A reply that arrived since closes them.
+ * `mailboxIds` is a native key's mailbox restriction (null: none).
+ */
+export async function listDueFollowUps(env: CloudflareEnv, userId: string, mailboxId?: string | null, mailboxIds: string[] | null = null): Promise<DueFollowUp[]> {
+	if (mailboxIds && mailboxIds.length === 0) return [];
 	try {
 		const rows = await getDb(env)
 			.select({
@@ -73,6 +77,7 @@ export async function listDueFollowUps(env: CloudflareEnv, userId: string, mailb
 				eq(followUps.userId, userId),
 				eq(followUps.status, "due"),
 				...(mailboxId ? [eq(messages.mailboxId, mailboxId)] : []),
+				...(mailboxIds ? [inArray(messages.mailboxId, mailboxIds)] : []),
 			))
 			.orderBy(desc(followUps.dueAt))
 			.limit(MAX_LISTED);

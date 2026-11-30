@@ -26,6 +26,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "migrate": "wrangler d1 migrations apply DB",
     "db:seed": "curl -X POST http://localhost:3000/api/seed",
+    "db:seed:native": "curl -X POST \"http://localhost:3000/api/seed/native\"",
     "build:node": "npm run db:bundle && TARLE_MAIL_RUNTIME=node next build && node scripts/build-server.mjs",
     "start:node": "TARLE_MAIL_RUNTIME=node NODE_ENV=production node dist/server.mjs",
     "dev:node": "npm run db:bundle && node scripts/build-server.mjs && TARLE_MAIL_RUNTIME=node node dist/server.mjs",

@@ -107,10 +107,77 @@ test("bypass matcher does not confuse prefixes or open the app", () => {
 	}
 });
 
+test("bypass matcher accepts every group of native app routes under /api/v1 and /api/mobile", () => {
+	for (const path of [
+		// me, admin session and step-up (B1, B2)
+		"/api/v1/me",
+		"/api/v1/me/admin-session",
+		"/api/v1/me/step-up",
+		// mail extras (B3)
+		"/api/v1/messages",
+		"/api/v1/messages/counts",
+		"/api/v1/messages/m1/snooze",
+		"/api/v1/messages/m1/send-now",
+		"/api/v1/messages/m1/notes/n1",
+		"/api/v1/messages/m1/attachments/a1/save-to-drive",
+		"/api/v1/scheduled",
+		"/api/v1/follow-ups/f1",
+		"/api/v1/templates/t1",
+		// settings and remote images (B4)
+		"/api/v1/settings/devices/d1",
+		"/api/v1/settings/mailboxes/mb1",
+		"/api/v1/settings/routing-rules/r1",
+		"/api/v1/remote-images",
+		// contacts (B5)
+		"/api/v1/contacts/search",
+		"/api/v1/contacts/avatar",
+		// Drive (B6)
+		"/api/v1/drive/items",
+		"/api/v1/drive/items/i1/content",
+		"/api/v1/drive/items/i1/shares",
+		"/api/v1/drive/upload/u1",
+		// administration (B7, B8, B9)
+		"/api/v1/admin/accounts/a1/recovery",
+		"/api/v1/admin/mailboxes/mb1/access",
+		"/api/v1/admin/domains/d1/dns",
+		"/api/v1/admin/routing-rules",
+		"/api/v1/admin/system/webhooks/w1/deliveries/dl1/retry",
+		"/api/v1/admin/system/backups/b1",
+		// push registration and avatars (B10)
+		"/api/mobile/push",
+		"/api/mobile/avatar",
+	]) {
+		assert.equal(isAccessBypassPath(path), true, path);
+	}
+});
+
+test("bypass matcher keeps the session routes the native routes mirror behind Access", () => {
+	for (const path of [
+		"/api/v1x/me",
+		"/api/v1-admin/accounts",
+		"/api/v1admin/system/general",
+		"/api/mobilex/push",
+		"/api/drive/items",
+		"/api/templates",
+		"/api/follow-ups",
+		"/api/contacts",
+		"/api/settings/devices",
+		"/api/messages/m1/snooze",
+		"/api/admin/system/general",
+		"/api/admin/domains/d1/dns",
+		"/api/accounts/a1",
+		"/api/push/subscriptions",
+	]) {
+		assert.equal(isAccessBypassPath(path), false, path);
+	}
+});
+
 test("bypass matcher compares the raw path, so encoded look-alikes stay protected", () => {
 	assert.equal(isAccessBypassPath("/boo%6B/x"), false);
 	assert.equal(isAccessBypassPath("/book%2Fx"), false);
 	assert.equal(isAccessBypassPath("/api/inbound%2F..%2Fadmin"), false);
+	assert.equal(isAccessBypassPath("/api/v%31/me"), false);
+	assert.equal(isAccessBypassPath("/api/v1%2Fadmin%2Fsystem"), false);
 });
 
 test("every group has an id, a reason and rooted rules", () => {

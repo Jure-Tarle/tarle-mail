@@ -865,6 +865,7 @@
 	"devices.empty": "Es sind keine Geräte angemeldet.",
 	"devices.signedIn": "Angemeldet am {date}",
 	"devices.push": "Benachrichtigungen aktiv",
+	"devices.scopes": "Zugriff: {scopes}",
 	"devices.signOut": "Abmelden",
 	"devices.signOutConfirm": "{name} abmelden? Die App fragt dann erneut nach Ihrem Passwort.",
 	"settingsPage.appPasswords.title": "App-Passwörter",

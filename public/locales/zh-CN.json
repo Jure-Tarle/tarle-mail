@@ -859,6 +859,7 @@
 	"devices.empty": "没有已登录的设备。",
 	"devices.signedIn": "登录于 {date}",
 	"devices.push": "通知已开启",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "退出登录",
 	"devices.signOutConfirm": "要将 {name} 退出登录吗？应用将再次要求你输入密码。",
 	"settingsPage.appPasswords.title": "应用专用密码",

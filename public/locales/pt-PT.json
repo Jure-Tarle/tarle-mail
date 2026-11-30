@@ -871,6 +871,7 @@
 	"devices.empty": "Nenhum dispositivo tem sessão iniciada.",
 	"devices.signedIn": "Sessão iniciada a {date}",
 	"devices.push": "Notificações ativadas",
+	"devices.scopes": "Acesso: {scopes}",
 	"devices.signOut": "Terminar sessão",
 	"devices.signOutConfirm": "Terminar a sessão de {name}? A aplicação voltará a pedir a sua palavra-passe.",
 	"settingsPage.appPasswords.title": "Palavras-passe de aplicação",

@@ -865,6 +865,7 @@
 	"devices.empty": "කිසිදු උපාංගයක් පුරනය වී නැත.",
 	"devices.signedIn": "{date} දින පුරනය විය",
 	"devices.push": "දැනුම්දීම් සක්‍රීයයි",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "වරන්න",
 	"devices.signOutConfirm": "{name} වරන්නද? යෙදුම ඔබේ මුරපදය නැවත ඉල්ලනු ඇත.",
 	"settingsPage.appPasswords.title": "යෙදුම් මුරපද",

@@ -859,6 +859,7 @@
 	"devices.empty": "Không có thiết bị nào đang đăng nhập.",
 	"devices.signedIn": "Đăng nhập lúc {date}",
 	"devices.push": "Đã bật thông báo",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "Đăng xuất",
 	"devices.signOutConfirm": "Đăng xuất {name}? Ứng dụng sẽ yêu cầu lại mật khẩu của bạn.",
 	"settingsPage.appPasswords.title": "Mật khẩu ứng dụng",

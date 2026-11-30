@@ -4,6 +4,8 @@ export type AuthActivityAction =
 	| "auth.mfa_verified"
 	| "auth.password_reset"
 	| "auth.device_login"
+	| "auth.admin_session"
+	| "auth.admin_session_revoked"
 	| "auth.passkey_verified"
 	| "auth.passkey_setup"
 	| "auth.passkey_added"

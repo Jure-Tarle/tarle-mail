@@ -865,6 +865,7 @@
 	"devices.empty": "Hakuna kifaa kilichoingia.",
 	"devices.signedIn": "Kiliingia {date}",
 	"devices.push": "Arifa zimewashwa",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "Ondoa",
 	"devices.signOutConfirm": "Ondoa {name}? Programu itaomba nenosiri lako tena.",
 	"settingsPage.appPasswords.title": "Nenosiri za Programu",

@@ -1,17 +1,17 @@
-import { and, asc, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, ne, not, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, gte, inArray, isNotNull, isNull, lt, ne, not, notInArray, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { messageAttachments, messages } from "@/db/schema";
 import { concatText, insensitiveLike as like, matchEverything, matchNothing } from "@/db/sql";
 import { KEYWORD_DRAFT, KEYWORD_FLAGGED, KEYWORD_SEEN } from "./constants";
 import { invalidArguments, unsupportedFilter } from "./errors";
 import { normalizeMessageId } from "@/lib/email/threading";
-import { decodeMailboxRef, roleToStatus } from "./ids";
+import { ACCOUNT_EXCLUDED_STATUSES, decodeMailboxRef, roleToStatus } from "./ids";
 import type { Comparator, Filter, FilterCondition, MailboxRef } from "./types";
 
 /** The SQL predicate for "is in this JMAP Mailbox". */
 export function mailboxRefCondition(ref: MailboxRef): SQL {
 	const base = eq(messages.mailboxId, ref.mailboxId);
-	if (ref.kind === "account") return base;
+	if (ref.kind === "account") return and(base, notInArray(messages.status, ACCOUNT_EXCLUDED_STATUSES))!;
 	if (ref.kind === "folder") return and(base, eq(messages.folderId, ref.folderId))!;
 	const status = roleToStatus(ref.role);
 	if (ref.role === "inbox") return and(base, eq(messages.status, status), isNull(messages.folderId))!;

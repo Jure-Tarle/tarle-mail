@@ -856,6 +856,7 @@
 	"devices.empty": "Oturum açılmış cihaz yok.",
 	"devices.signedIn": "Oturum açma: {date}",
 	"devices.push": "Bildirimler açık",
+	"devices.scopes": "Access: {scopes}",
 	"devices.signOut": "Oturumu kapat",
 	"devices.signOutConfirm": "{name} cihazında oturum kapatılsın mı? Uygulama parolanızı yeniden isteyecek.",
 	"settingsPage.appPasswords.title": "Uygulama Parolaları",
