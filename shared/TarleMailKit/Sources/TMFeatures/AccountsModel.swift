@@ -27,6 +27,8 @@ public enum OnboardingProblem: Equatable, Sendable {
     case malformedResponse
     /// The key works for sign-in but `GET /api/v1/me` failed or the key kind is not supported; nothing was stored.
     case profileUnavailable(LoadFailure)
+    /// `GET /api/v1/me` answered 404: the server runs a Tarle Mail without the app routes (`/api/v1`).
+    case serverWithoutAppInterface
     case unsupportedKey
 
     /// Waiting time used when a 429 carries no `Retry-After`.
@@ -242,7 +244,11 @@ public final class AccountsModel {
             let session = try await environment.signIn(with: credential)
             step = .finished(session.id)
         } catch SignInError.profile(let failure) {
-            problem = failure == .unauthorized ? .invalidCredentials : .profileUnavailable(failure)
+            switch failure {
+            case .unauthorized: problem = .invalidCredentials
+            case .notFound: problem = .serverWithoutAppInterface
+            default: problem = .profileUnavailable(failure)
+            }
         } catch SignInError.unsupportedKey {
             problem = .unsupportedKey
         } catch {

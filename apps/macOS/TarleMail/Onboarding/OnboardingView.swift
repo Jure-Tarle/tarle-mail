@@ -306,6 +306,8 @@ private struct ProblemView: View {
             String(localized: "The server's answer could not be read.")
         case .profileUnavailable(let failure):
             String(localized: "Signed in, but the account could not be loaded: \(failure.message)")
+        case .serverWithoutAppInterface:
+            String(localized: "This server does not offer the app interface yet. Update Tarle Mail on the server, then sign in again.")
         case .unsupportedKey:
             String(localized: "This kind of key cannot be used in this app.")
         }

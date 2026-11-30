@@ -12259,6 +12259,17 @@
         }
       }
     },
+    "This server does not offer the app interface yet. Update Tarle Mail on the server, then sign in again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Server bietet die App-Schnittstelle noch nicht an. Aktualisiere Tarle Mail auf dem Server und melde dich dann erneut an."
+          }
+        }
+      }
+    },
     "This server uses http. Keys are only sent over https, so this address is refused.": {
       "extractionState": "manual",
       "localizations": {

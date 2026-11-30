@@ -215,6 +215,19 @@ struct AccountsModelTests {
         #expect(s.model.problem == .profileUnavailable(.failed("HTTP 503")))
     }
 
+    /// A server without the app routes answers `GET /api/v1/me` with 404. That is not a missing message: the server has no
+    /// app interface (seen on a real server, 30.11.2026), and nothing is stored.
+    @Test func aServerWithoutTheAppInterfaceSaysSo() async throws {
+        let s = setup()
+        s.auth.respond("POST", "/api/auth/device", status: 200, body: deviceSuccess)
+        s.http.fail("GET", "/api/v1/me", .notFound(body: Data()))
+        await reachCredentials(s)
+        await s.model.submitCredentials(email: "jure@example.com", password: "x")
+        #expect(s.model.problem == .serverWithoutAppInterface)
+        #expect(try s.credentials.load(for: AccountID(rawValue: "u1")) == nil)
+        #expect(s.model.accounts.isEmpty)
+    }
+
     // MARK: Rate limit
 
     @Test func rateLimitCountsDownAndBlocksSubmitting() async throws {

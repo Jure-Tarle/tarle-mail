@@ -294,6 +294,7 @@ private extension OnboardingProblem {
         case .unexpectedResponse(let status): String(localized: "The server answered unexpectedly (\(status)).")
         case .malformedResponse: String(localized: "The server's answer could not be read.")
         case .profileUnavailable(let failure): String(localized: "Signed in, but the account data could not be loaded. \(failure.userMessage)")
+        case .serverWithoutAppInterface: String(localized: "This server does not offer the app interface yet. Update Tarle Mail on the server, then sign in again.")
         case .unsupportedKey: String(localized: "This kind of key cannot be used with the app.")
         }
     }
