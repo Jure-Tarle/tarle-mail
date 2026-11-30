@@ -106,7 +106,7 @@ final class LocalPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        markRead = defaults.string(forKey: Key.markRead).flatMap(MarkRead.init(rawValue:)) ?? .afterOneSecond
+        markRead = defaults.string(forKey: Key.markRead).flatMap(MarkRead.init(rawValue:)) ?? .immediately
         previewLines = defaults.object(forKey: Key.previewLines) == nil ? 2 : min(max(defaults.integer(forKey: Key.previewLines), 0), 3)
         expandsAllMessages = defaults.bool(forKey: Key.expandsAll)
         showsConversations = defaults.bool(forKey: Key.showsConversations)

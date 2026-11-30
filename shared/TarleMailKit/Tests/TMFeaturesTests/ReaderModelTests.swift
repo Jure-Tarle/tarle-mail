@@ -165,6 +165,27 @@ struct ReaderModelTests {
         #expect(String(decoding: body, as: UTF8.self).contains("bob@example.com"))
     }
 
+    /// "Always for This Sender" is offered in every mode, so a sender saved with it loads without asking even while
+    /// the account asks for everyone else; otherwise the user has to confirm the same sender again on every message.
+    @Test func aSavedSenderLoadsWithoutAskingInAskMode() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        try await seed(f)
+        f.backend.setDetail(detail(email("e1", at: 100, from: "bob@example.com"), html: trackerHTML))
+        f.http.on("GET", "/api/v1/settings/remote-content") { request in
+            let body = request.url.query?.contains("senders=1") == true
+                ? #"{"mode":"ask","senders":["bob@example.com"]}"# : #"{"mode":"ask"}"#
+            return HTTPResponse(status: 200, headers: [:], body: Data(body.utf8))
+        }
+        let model = reader(f)
+        await model.open(emailId: "e1")
+        #expect(model.remoteDecision == .allowedForSender && model.rendered?.remoteContentLoaded == true)
+
+        f.backend.setDetail(detail(email("e1", at: 100, from: "eve@example.com"), html: trackerHTML))
+        try await f.store.upsertEmails([email("e1", at: 100, from: "eve@example.com")])
+        await model.open(emailId: "e1")
+        #expect(model.remoteDecision == .blocked)
+    }
+
     @Test func alwaysAllowFailsVisiblyAndKeepsBlocking() async throws {
         let f = try await Fixture.make(profile: profileJSON())
         try await seed(f)
@@ -302,6 +323,22 @@ struct ReaderModelTests {
         model.close()
         await model.waitForMarkRead()
         #expect(try await f.store.email(id: "e1")?.isUnread == true)
+    }
+
+    /// Opening marks read when the message is opened, not once it has loaded: leaving at once still counts.
+    @Test func leavingWhileTheMessageLoadsStillMarksItRead() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        try await seed(f)
+        f.backend.setDetail(detail(email("e1", at: 100)))
+        f.backend.holdDetail()
+        let model = ReaderModel(session: f.session, markReadPolicy: .immediately, sleep: neverSleep)
+        let opening = Task { await model.open(emailId: "e1") }
+        while f.backend.detailCalls == 0 { await Task.yield() }
+        model.close()
+        f.backend.releaseDetail()
+        await opening.value
+        await model.waitForMarkRead()
+        #expect(try await f.store.email(id: "e1")?.isUnread == false)
     }
 
     @Test func readOnlyMailboxIsNeverMarkedRead() async throws {

@@ -77,6 +77,7 @@ public final class ReaderModel {
     private let inlineCacheRoot: URL
     private var generation = 0
     private var markReadTask: Task<Void, Never>?
+    private var markReadIsTimed = false
     /// Inline parts of the open message by Content-ID, as the renderer references them.
     private var inlineImages: [String: URL] = [:]
     private var inlineParts: [InlinePart] = []
@@ -107,6 +108,9 @@ public final class ReaderModel {
         let store = session.services.store
         do {
             let summary = try await store.email(id: emailId)
+            // Marking read starts when the message is opened, not once it has loaded and rendered: a message that was
+            // opened and left at once counts as read.
+            if let summary { await scheduleMarkRead(summary: summary, generation: current) }
             let loaded: EmailDetail
             if let summary, let body = try? await store.body(emailId: emailId) {
                 loaded = EmailDetail(
@@ -116,6 +120,7 @@ public final class ReaderModel {
                 if summary != nil { try? await store.storeBody(Self.body(of: loaded)) }
             }
             guard current == generation else { return }
+            if summary == nil { await scheduleMarkRead(summary: loaded.summary, generation: current) }
             detail = loaded
             await loadInlineImages(of: loaded, generation: current)
             guard current == generation else { return }
@@ -123,7 +128,6 @@ public final class ReaderModel {
             guard current == generation else { return }
             state = .loaded
             await decideRemoteContent(generation: current)
-            await scheduleMarkRead(summary: loaded.summary, generation: current)
         } catch {
             guard current == generation else { return }
             state = .failed(LoadFailure(error))
@@ -143,8 +147,11 @@ public final class ReaderModel {
     /// Cancels pending work (the mark-as-read timer) and forgets the message.
     public func close() {
         generation += 1
-        markReadTask?.cancel()
-        markReadTask = nil
+        // A pending timer is cancelled; marking read at once is not, it belongs to a message that was opened.
+        if markReadIsTimed {
+            markReadTask?.cancel()
+            markReadTask = nil
+        }
         emailId = nil
         detail = nil
         rendered = nil
@@ -224,11 +231,18 @@ public final class ReaderModel {
         }
         remoteDecision = rendered.remoteContentLoaded ? .allowedOnce : .blocked
         guard session.features.settings, let sender = senderAddress else { return }
-        guard let setting = try? await session.services.api.settings.remoteContent(sender: sender), current == generation else { return }
-        let decision: RemoteContentDecision? = switch setting.mode {
-        case .allow: .allowedAlways
-        case .newSender: setting.senderAllowed == true ? .allowedForSender : nil
-        case .ask: nil
+        let api = session.services.api.settings
+        guard let setting = try? await api.remoteContent(sender: sender), current == generation else { return }
+        let decision: RemoteContentDecision?
+        switch setting.mode {
+        case .allow: decision = .allowedAlways
+        case .newSender: decision = setting.senderAllowed == true ? .allowedForSender : nil
+        case .ask:
+            // The server reports saved senders only in "new sender" mode, but "Always for This Sender" is offered in
+            // every mode; a sender saved with it loads without asking here too.
+            let saved = (try? await api.remoteContentSenders().senders) ?? []
+            guard current == generation else { return }
+            decision = saved.contains { $0.lowercased() == sender } ? .allowedForSender : nil
         }
         if let decision {
             await render(allowRemote: true, generation: current)
@@ -336,15 +350,18 @@ public final class ReaderModel {
         guard capabilities.canMarkRead, current == generation else { return }
         let id = summary.id
         let policy = markReadPolicy
+        let session = session
+        markReadIsTimed = policy != .immediately
         markReadTask = Task { [weak self, sleep] in
             if case .after(let delay) = policy {
                 do { try await sleep(delay) } catch { return }
+                guard let self, self.generation == current else { return }
             }
+            // Not tied to the reader: the change goes through even when the reader is closed or gone meanwhile.
+            _ = try? await session.services.outbox.setKeywords(emailId: id, add: [.seen])
+            session.notifyChanged()
             guard let self, self.generation == current else { return }
-            _ = try? await self.session.services.outbox.setKeywords(emailId: id, add: [.seen])
-            guard self.generation == current else { return }
             self.isMarkedRead = true
-            self.session.notifyChanged()
         }
     }
 

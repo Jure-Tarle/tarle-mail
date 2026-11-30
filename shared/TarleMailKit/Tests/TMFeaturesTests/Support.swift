@@ -241,6 +241,8 @@ final class FakeBackend: MailBackend, Sendable {
         var downloads: [String] = []
         var folderError: (any Error)?
         var folderCalls: [String] = []
+        var detailHeld = false
+        var detailWaiters: [CheckedContinuation<Void, Never>] = []
     }
 
     private let state = Mutex(State())
@@ -294,6 +296,16 @@ final class FakeBackend: MailBackend, Sendable {
 
     func setDetail(_ detail: EmailDetail) { state.withLock { $0.details[detail.id] = detail } }
     func setDetailError(_ error: (any Error)?) { state.withLock { $0.detailError = error } }
+    /// Makes `detail(emailId:)` wait until ``releaseDetail()``, to act while a message is still loading.
+    func holdDetail() { state.withLock { $0.detailHeld = true } }
+    func releaseDetail() {
+        let waiters = state.withLock { state -> [CheckedContinuation<Void, Never>] in
+            state.detailHeld = false
+            defer { state.detailWaiters = [] }
+            return state.detailWaiters
+        }
+        waiters.forEach { $0.resume() }
+    }
     func setSearch(_ result: [EmailSummary], error: (any Error)? = nil) {
         state.withLock {
             $0.searchResult = result
@@ -303,9 +315,17 @@ final class FakeBackend: MailBackend, Sendable {
     func setUploadError(_ error: (any Error)?) { state.withLock { $0.uploadError = error } }
 
     func detail(emailId: String) async throws -> EmailDetail {
+        await withCheckedContinuation { continuation in
+            let held = state.withLock { state -> Bool in
+                state.detailCalls += 1
+                guard state.detailHeld else { return false }
+                state.detailWaiters.append(continuation)
+                return true
+            }
+            if !held { continuation.resume() }
+        }
         let (detail, error) = state.withLock { state -> (EmailDetail?, (any Error)?) in
-            state.detailCalls += 1
-            return (state.details[emailId], state.detailError)
+            (state.details[emailId], state.detailError)
         }
         if let error { throw error }
         guard let detail else { throw LoadFailure.notFound }
