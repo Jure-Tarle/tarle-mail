@@ -48,6 +48,7 @@ test("bypass matcher accepts the externally called paths", () => {
 		"/mcp",
 		"/jmap/session",
 		"/.well-known/jmap",
+		"/.well-known/apple-app-site-association",
 		"/api/mobile/push",
 		"/api/auth/device",
 		"/_next/static/chunks/a.js",
