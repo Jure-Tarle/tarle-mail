@@ -495,6 +495,7 @@ struct StepUpSheet: View {
                 }
             }
             Section("Confirm It Is You") {
+                AccountUsernameField(email: workspace.session.account.email, identifier: "stepUp.account")
                 SecureField("Your password", text: $adminPassword)
                     .textContentType(.password)
                     .accessibilityIdentifier("stepUp.adminPassword")

@@ -4,11 +4,20 @@ import TMFeatures
 import TMModel
 
 /// Favorites first, then one section per mailbox with its folders. Shared mailboxes carry the user's right as a badge.
+/// Each mailbox can be collapsed, and the mailboxes sorted by address or in an order the user arranges.
 struct MailboxListView: View {
     let model: MailboxListModel
     let style: MailRowStyle
     @Environment(AppRouter.self) private var router
     @State private var isManagingFolders = false
+    @State private var isArranging = false
+    @State private var layout: MailboxListLayout
+
+    init(model: MailboxListModel, style: MailRowStyle) {
+        self.model = model
+        self.style = style
+        _layout = State(initialValue: MailboxListLayout(account: model.session.id))
+    }
 
     var body: some View {
         @Bindable var router = router
@@ -37,6 +46,11 @@ struct MailboxListView: View {
                 }
                 .accessibilityIdentifier("account-button")
             }
+            if showsList, model.groups.count > 1 {
+                ToolbarItem(placement: .topBarTrailing) {
+                    layoutMenu
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") { isManagingFolders = true }
                     .accessibilityIdentifier("edit-folders")
@@ -44,6 +58,9 @@ struct MailboxListView: View {
         }
         .sheet(isPresented: $isManagingFolders) {
             FolderManagementView(model: model)
+        }
+        .sheet(isPresented: $isArranging) {
+            ArrangeMailboxesSheet(groups: layout.ordered(model.groups)) { layout.arrange($0) }
         }
         .task {
             await model.start()
@@ -67,10 +84,12 @@ struct MailboxListView: View {
                     row(entry)
                 }
             }
-            ForEach(model.groups) { group in
+            ForEach(layout.ordered(model.groups)) { group in
                 Section {
-                    ForEach(group.roleFolders) { entry in row(entry) }
-                    ForEach(group.customFolders) { entry in row(entry) }
+                    if !layout.isCollapsed(group) {
+                        ForEach(group.roleFolders) { entry in row(entry) }
+                        ForEach(group.customFolders) { entry in row(entry) }
+                    }
                 } header: {
                     groupHeader(group)
                 }
@@ -82,20 +101,87 @@ struct MailboxListView: View {
         }
     }
 
-    private func groupHeader(_ group: MailboxGroup) -> some View {
-        HStack {
-            Text(verbatim: group.name)
-            if group.isShared {
-                Image(systemName: "person.2")
-                    .accessibilityLabel("Shared mailbox")
+    /// Collapse or expand all mailboxes, and how they are sorted.
+    private var layoutMenu: some View {
+        Menu {
+            let groups = model.groups
+            Button {
+                layout.toggleAll(groups)
+            } label: {
+                if layout.allCollapsed(groups) {
+                    Label("Expand All", systemImage: "chevron.down")
+                } else {
+                    Label("Collapse All", systemImage: "chevron.up")
+                }
             }
-            Spacer()
-            if group.isShared, let permission = group.permission {
-                PermissionBadge(permission: permission)
-                    .accessibilityIdentifier("permission-badge-\(group.id)")
+            .accessibilityIdentifier("mailboxes-collapse-all")
+            Picker("Sort By", selection: $layout.sort) {
+                Text("Default").tag(MailboxGroupSort.automatic)
+                Text("Alphabetical").tag(MailboxGroupSort.alphabetical)
+                Text("Custom").tag(MailboxGroupSort.custom)
             }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("mailboxes-sort")
+            Button {
+                isArranging = true
+            } label: {
+                Label("Arrange Mailboxes…", systemImage: "arrow.up.arrow.down")
+            }
+            .accessibilityIdentifier("mailboxes-arrange")
+        } label: {
+            Label("Mailbox Order", systemImage: "arrow.up.arrow.down.circle")
         }
+        .accessibilityIdentifier("mailboxes-layout")
+    }
+
+    /// The full address (several mailboxes share the part before the `@`), the display name under it, and a chevron
+    /// that collapses the mailbox. Collapsed, the header shows the unread count of its inbox.
+    private func groupHeader(_ group: MailboxGroup) -> some View {
+        let collapsed = layout.isCollapsed(group)
+        return Button {
+            withAnimation { layout.toggle(group) }
+        } label: {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(verbatim: group.name)
+                            .textCase(nil)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        if group.isShared {
+                            Image(systemName: "person.2")
+                                .accessibilityLabel("Shared mailbox")
+                        }
+                    }
+                    if let displayName = group.displayName {
+                        Text(verbatim: displayName)
+                            .textCase(nil)
+                            .font(TMTypography.secondary)
+                            .foregroundStyle(.tmSecondary)
+                    }
+                }
+                Spacer()
+                if collapsed, group.unreadCount > 0 {
+                    Text(group.unreadCount, format: .number)
+                        .font(TMTypography.secondary)
+                        .foregroundStyle(.tmSecondary)
+                        .accessibilityLabel(Text("\(group.unreadCount) unread"))
+                }
+                if group.isShared, let permission = group.permission {
+                    PermissionBadge(permission: permission)
+                        .accessibilityIdentifier("permission-badge-\(group.id)")
+                }
+                Image(systemName: "chevron.down")
+                    .rotationEffect(.degrees(collapsed ? -90 : 0))
+                    .foregroundStyle(.tmSecondary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(collapsed ? Text("Collapsed") : Text("Expanded"))
+        .accessibilityHint(collapsed ? Text("Shows the folders of this mailbox.") : Text("Hides the folders of this mailbox."))
         .accessibilityIdentifier("mailbox-header-\(group.id)")
     }
 
@@ -161,6 +247,47 @@ private struct MailboxRowContent: View {
             case .junk: "xmark.bin"
             case .trash: "trash"
             case nil: "folder"
+            }
+        }
+    }
+}
+
+/// The user's own order of the mailboxes: drag them into place. Saving switches the list to that order.
+private struct ArrangeMailboxesSheet: View {
+    @State var groups: [MailboxGroup]
+    let save: ([String]) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(groups) { group in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: group.name)
+                        if let displayName = group.displayName {
+                            Text(verbatim: displayName)
+                                .font(TMTypography.secondary)
+                                .foregroundStyle(.tmSecondary)
+                        }
+                    }
+                    .accessibilityIdentifier("arrange-\(group.id)")
+                }
+                .onMove { groups.move(fromOffsets: $0, toOffset: $1) }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Arrange Mailboxes")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        save(groups.map(\.id))
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("arrange-save")
+                }
             }
         }
     }

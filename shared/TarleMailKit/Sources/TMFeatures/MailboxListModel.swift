@@ -45,7 +45,10 @@ public struct SidebarEntry: Identifiable, Hashable, Sendable {
 /// One Tarle Mail mailbox with its folders: the user's own or a shared one (``permission`` is its badge).
 public struct MailboxGroup: Identifiable, Hashable, Sendable {
     public var id: String
+    /// The full address of the mailbox where it is known: several mailboxes often share the part before the `@`.
     public var name: String
+    /// The display name the mailbox has besides its address, if any.
+    public var displayName: String?
     public var isShared: Bool
     /// The user's level of access; nil until `GET /api/v1/me` has been fetched.
     public var permission: MailboxPermission?
@@ -54,6 +57,20 @@ public struct MailboxGroup: Identifiable, Hashable, Sendable {
     public var roleFolders: [SidebarEntry]
     /// User folders in tree order: a name with `/` nests (`Projects/2024` below `Projects`).
     public var customFolders: [SidebarEntry]
+
+    public init(
+        id: String, name: String, displayName: String? = nil, isShared: Bool, permission: MailboxPermission? = nil,
+        unreadCount: Int, roleFolders: [SidebarEntry], customFolders: [SidebarEntry]
+    ) {
+        self.id = id
+        self.name = name
+        self.displayName = displayName
+        self.isShared = isShared
+        self.permission = permission
+        self.unreadCount = unreadCount
+        self.roleFolders = roleFolders
+        self.customFolders = customFolders
+    }
 }
 
 /// The sidebar: favorites, one group per mailbox, unread counts and the sync status.
@@ -304,7 +321,8 @@ public final class MailboxListModel {
         for (owner, members) in byOwner {
             let profile = profileMailboxes[owner]
             let root = members.first { MailboxRef(encoded: $0.id) == .account(mailboxId: owner) }
-            let name = profile?.displayName ?? profile?.address ?? root?.name ?? owner
+            let name = profile?.address ?? profile?.displayName ?? root?.name ?? owner
+            let displayName = profile?.displayName.flatMap { $0.isEmpty || $0 == name ? nil : $0 }
             let permission = profile?.permission
             let roles = members.compactMap { mailbox -> SidebarEntry? in
                 guard let role = mailbox.role else { return nil }
@@ -317,7 +335,7 @@ public final class MailboxListModel {
                 .sorted { $0.path.lowercased() < $1.path.lowercased() }
             built.append(
                 MailboxGroup(
-                    id: owner, name: name, isShared: profile?.type == .shared, permission: permission,
+                    id: owner, name: name, displayName: displayName, isShared: profile?.type == .shared, permission: permission,
                     unreadCount: roles.filter { $0.role == .inbox }.map { $0.count?.value ?? 0 }.reduce(0, +),
                     roleFolders: roles, customFolders: custom.map(\.entry)))
         }
@@ -384,6 +402,32 @@ public final class MailboxListModel {
         case .archive: String(localized: "Archive")
         case .junk: String(localized: "Spam")
         case .trash: String(localized: "Trash")
+        }
+    }
+}
+
+/// How the mailboxes of the sidebar are ordered: as the model lists them (the primary mailbox, then personal, then
+/// shared), by address, or in an order the user arranged.
+public enum MailboxGroupSort: String, CaseIterable, Hashable, Sendable {
+    case automatic
+    case alphabetical
+    case custom
+}
+
+extension [MailboxGroup] {
+    /// The groups in `sort` order. `custom` lists the arranged ids first; a mailbox the user has not placed yet
+    /// (a new one) follows in the automatic order.
+    public func ordered(by sort: MailboxGroupSort, custom: [String] = []) -> [MailboxGroup] {
+        switch sort {
+        case .automatic:
+            return self
+        case .alphabetical:
+            return sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
+        case .custom:
+            let position = Dictionary(custom.enumerated().map { ($1, $0) }) { first, _ in first }
+            return enumerated().sorted { lhs, rhs in
+                (position[lhs.element.id] ?? Int.max, lhs.offset) < (position[rhs.element.id] ?? Int.max, rhs.offset)
+            }.map(\.element)
         }
     }
 }

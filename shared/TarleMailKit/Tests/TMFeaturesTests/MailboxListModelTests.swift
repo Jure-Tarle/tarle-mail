@@ -68,9 +68,23 @@ struct MailboxListModelTests {
         let model = MailboxListModel(session: f.session)
         await model.reload()
         let shared = try #require(model.groups.last)
-        #expect(shared.id == "mb2" && shared.isShared && shared.name == "Team")
+        #expect(shared.id == "mb2" && shared.isShared && shared.name == "team@example.com" && shared.displayName == "Team")
         #expect(shared.permission == .sendAs)
         #expect(shared.unreadCount == 3)
+    }
+
+    /// The sidebar lists mailboxes automatically, by address, or in the user's own order; a mailbox not yet placed
+    /// in that order comes last.
+    @Test func groupsSortAutomaticallyAlphabeticallyOrByHand() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        let model = MailboxListModel(session: f.session)
+        await model.reload()
+        let groups = model.groups
+        #expect(groups.ordered(by: .automatic).map(\.id) == ["mb1", "mb2"])
+        #expect(groups.ordered(by: .alphabetical).map(\.name) == ["jure@example.com", "team@example.com"])
+        #expect(groups.ordered(by: .custom, custom: ["mb2", "mb1"]).map(\.id) == ["mb2", "mb1"])
+        #expect(groups.ordered(by: .custom, custom: ["mb2"]).map(\.id) == ["mb2", "mb1"])
+        #expect(groups.ordered(by: .custom, custom: []).map(\.id) == ["mb1", "mb2"])
     }
 
     @Test func slashesInAFolderNameNestThemInTheTree() async throws {

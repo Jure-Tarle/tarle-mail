@@ -1338,6 +1338,17 @@
         }
       }
     },
+    "All Messages": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle E-Mails"
+          }
+        }
+      }
+    },
     "All Types": {
       "extractionState": "manual",
       "localizations": {
@@ -1367,6 +1378,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erlaubte Absender"
+          }
+        }
+      }
+    },
+    "Alphabetical": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alphabetisch"
           }
         }
       }
@@ -1488,6 +1510,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Archivieren, Als gelesen markieren und Antworten sind direkt in der Mitteilung möglich."
+          }
+        }
+      }
+    },
+    "Arrange Mailboxes": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Postfächer anordnen"
+          }
+        }
+      }
+    },
+    "Arrange Mailboxes…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Postfächer anordnen …"
           }
         }
       }
@@ -2196,6 +2240,28 @@
         }
       }
     },
+    "Collapse All": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle zuklappen"
+          }
+        }
+      }
+    },
+    "Collapsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zugeklappt"
+          }
+        }
+      }
+    },
     "Collapses the message": {
       "extractionState": "manual",
       "localizations": {
@@ -2643,6 +2709,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lege das erste Konto an."
+          }
+        }
+      }
+    },
+    "Custom": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigene Reihenfolge"
           }
         }
       }
@@ -3879,6 +3956,39 @@
         }
       }
     },
+    "Everything here has been read.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier ist alles gelesen."
+          }
+        }
+      }
+    },
+    "Expand All": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle aufklappen"
+          }
+        }
+      }
+    },
+    "Expanded": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufgeklappt"
+          }
+        }
+      }
+    },
     "Expected %@: %@ base, %@ over the included amounts.": {
       "extractionState": "manual",
       "localizations": {
@@ -4414,6 +4524,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Passwort verbergen"
+          }
+        }
+      }
+    },
+    "Hides the folders of this mailbox.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blendet die Ordner dieses Postfachs aus."
           }
         }
       }
@@ -5305,6 +5426,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Postfach"
+          }
+        }
+      }
+    },
+    "Mailbox Order": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reihenfolge der Postfächer"
           }
         }
       }
@@ -6310,6 +6442,17 @@
         }
       }
     },
+    "No flagged messages": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine markierten E-Mails"
+          }
+        }
+      }
+    },
     "No forwarding": {
       "extractionState": "manual",
       "localizations": {
@@ -6372,6 +6515,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine Treffer"
+          }
+        }
+      }
+    },
+    "No message here is flagged.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier ist keine E-Mail markiert."
           }
         }
       }
@@ -6493,6 +6647,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine Übertragungen"
+          }
+        }
+      }
+    },
+    "No unread messages": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine ungelesenen E-Mails"
           }
         }
       }
@@ -6922,6 +7087,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Einer Person"
+          }
+        }
+      }
+    },
+    "Only Flagged": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur markierte"
+          }
+        }
+      }
+    },
+    "Only Unread": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur ungelesene"
           }
         }
       }
@@ -9324,6 +9511,17 @@
         }
       }
     },
+    "Show All Messages": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle E-Mails zeigen"
+          }
+        }
+      }
+    },
     "Show Conversations": {
       "extractionState": "manual",
       "localizations": {
@@ -9397,6 +9595,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Anfang der Nachricht wird gezeigt (%1$@ von %2$@). Teile die Nachricht, um sie ganz zu erhalten."
+          }
+        }
+      }
+    },
+    "Shows the folders of this mailbox.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt die Ordner dieses Postfachs."
           }
         }
       }

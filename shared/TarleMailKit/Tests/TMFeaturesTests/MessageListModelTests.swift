@@ -41,6 +41,36 @@ struct MessageListModelTests {
         #expect(list.rows.first?.capabilities.canMarkRead == true)
     }
 
+    /// The filter button: only unread or only flagged messages, in one mailbox and in the unified views; off again
+    /// lists everything.
+    @Test func filtersToUnreadOrFlagged() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        try await seed(f)
+        let list = model(f)
+        await list.reload()
+        await list.setFilter(.unread)
+        #expect(list.filter == .unread && list.rows.map(\.id) == ["e1"])
+        await list.setFilter(.flagged)
+        #expect(list.rows.map(\.id) == ["e3"])
+        await list.setFilter(nil)
+        #expect(list.rows.map(\.id) == ["e1", "e2", "e3"])
+
+        let inboxes = model(f, .allInboxes)
+        await inboxes.setFilter(.unread)
+        #expect(inboxes.rows.map(\.id) == ["e1", "x1"])
+        let flagged = model(f, .flagged)
+        await flagged.setFilter(.unread)
+        #expect(flagged.rows.isEmpty)
+    }
+
+    @Test func serverListsCannotBeFiltered() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        let snoozed = model(f, .snoozed)
+        #expect(!snoozed.canFilter)
+        await snoozed.setFilter(.unread)
+        #expect(snoozed.filter == nil)
+    }
+
     @Test func unifiedViewsMergeTheirMailboxes() async throws {
         let f = try await Fixture.make(profile: profileJSON())
         try await seed(f)

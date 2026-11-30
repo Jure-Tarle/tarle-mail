@@ -166,6 +166,25 @@ private struct AdminNeedsWebView: View {
 
 // MARK: Unlock sheet
 
+/// The account a password form is for, as its username field. Password AutoFill pairs a password with a username
+/// field; a form without one takes the next text field (the code) for the username and fills the e-mail address in
+/// there. With this field the address lands here, the password in the password field, and the code field is left to
+/// the one-time code suggestion. It is read-only: the form is always for the signed-in account.
+struct AccountUsernameField: View {
+    let email: String
+    let identifier: String
+
+    var body: some View {
+        TextField("Account", text: .constant(email))
+            .textContentType(.username)
+            .keyboardType(.emailAddress)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .foregroundStyle(TMColor.secondaryLabel)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
 /// Password and authenticator code for the 12-hour admin token. A rate limit shows the seconds left.
 struct AdminUnlockSheet: View {
     let workspace: AdminWorkspace
@@ -190,6 +209,7 @@ struct AdminUnlockSheet: View {
                     }
                 }
                 Section {
+                    AccountUsernameField(email: workspace.session.account.email, identifier: "admin.unlock.account")
                     SecureField("Password", text: $password)
                         .textContentType(.password)
                         .focused($field, equals: .password)

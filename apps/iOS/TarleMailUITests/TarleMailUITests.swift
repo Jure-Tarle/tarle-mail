@@ -400,6 +400,42 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertFalse(element(app, "search-result-e2").exists, "a read message is in the unread results")
     }
 
+    func testListFilterShowsOnlyUnreadAndBack() {
+        let app = launch(signedIn: true)
+        openAllInboxes(app)
+        XCTAssertTrue(element(app, "message-e2").waitForExistence(timeout: 15), "the read message is missing")
+        let filter = element(app, "list-filter")
+        XCTAssertTrue(filter.waitForExistence(timeout: 10), "the list has no filter button")
+        filter.tap()
+        app.buttons["Unread"].firstMatch.tap()
+        XCTAssertTrue(element(app, "message-e1").waitForExistence(timeout: 10), "an unread message is missing")
+        let read = element(app, "message-e2")
+        XCTAssertTrue(read.waitForNonExistence(timeout: 10), "a read message is listed while filtering unread")
+        filter.tap()
+        app.buttons["All Messages"].firstMatch.tap()
+        XCTAssertTrue(read.waitForExistence(timeout: 10), "turning the filter off does not list everything again")
+    }
+
+    func testMailboxHeadersShowTheAddressAndCollapse() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        let header = element(app, "mailbox-header-mb-personal")
+        XCTAssertTrue(header.waitForExistence(timeout: 10), "the personal mailbox section is missing")
+        XCTAssertTrue(header.label.contains("ada@example.com"), "header label: \(header.label)")
+        header.tap()
+        XCTAssertEqual(header.value as? String, "Collapsed")
+        let layout = element(app, "mailboxes-layout")
+        XCTAssertTrue(layout.waitForExistence(timeout: 10), "the mailbox order menu is missing")
+        layout.tap()
+        app.buttons["Collapse All"].firstMatch.tap()
+        let shared = element(app, "mailbox-header-mb-shared")
+        XCTAssertTrue(shared.waitForExistence(timeout: 10))
+        XCTAssertEqual(shared.value as? String, "Collapsed")
+        layout.tap()
+        app.buttons["Expand All"].firstMatch.tap()
+        XCTAssertEqual(header.value as? String, "Expanded")
+    }
+
     // MARK: Tarle Mail extras, contacts and settings (I6)
 
     /// Waits until a button can be tapped (a loading screen leaves it disabled).

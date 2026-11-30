@@ -75,6 +75,12 @@ public struct MessageRow: Identifiable, Equatable, Sendable {
 }
 
 /// The messages of one mailbox or unified view, newest first, with selection, paging and actions.
+/// What a mailbox list can be narrowed to (the filter button of the list).
+public enum MessageListFilter: String, CaseIterable, Hashable, Sendable {
+    case unread
+    case flagged
+}
+
 @MainActor
 @Observable
 public final class MessageListModel {
@@ -105,6 +111,8 @@ public final class MessageListModel {
     /// The list shows one row per conversation (its newest message in this list) with the size of the conversation,
     /// instead of one row per message. Change it with ``setGroupsConversations(_:)``.
     public private(set) var groupsConversations = false
+    /// Only unread or only flagged messages; nil lists all. Change it with ``setFilter(_:)``.
+    public private(set) var filter: MessageListFilter?
 
     public var isOffline: Bool { session.syncStatus == .offline }
 
@@ -179,6 +187,19 @@ public final class MessageListModel {
         await reload()
     }
 
+    /// Whether the list can be filtered: the server-side lists (snoozed, scheduled) cannot.
+    public var canFilter: Bool { serverView == nil }
+
+    /// Narrows the list to unread or flagged messages (nil for all) and reads it again from the top.
+    public func setFilter(_ filter: MessageListFilter?) async {
+        guard canFilter, filter != self.filter else { return }
+        self.filter = filter
+        limit = pageSize
+        serverExhausted = false
+        selectedIDs = []
+        await reload()
+    }
+
     /// The outbox has rolled the change back by now; the list shows the server's version again.
     private func handle(_ failure: OutboxFailure) async {
         guard !failure.emailIds.isEmpty else { return }
@@ -205,7 +226,7 @@ public final class MessageListModel {
                 sources = MessageFeed.sources(for: selection, mailboxes: mailboxes)
                 let feed = MessageFeed(store: session.services.store)
                 let page = try await feed.page(
-                    sources: sources ?? [], keyword: selection == .flagged ? .flagged : nil, after: nil, limit: limit + 1)
+                    sources: sources ?? [], keyword: selection == .flagged ? .flagged : nil, filter: filter, after: nil, limit: limit + 1)
                 hasMoreLocal = page.count > limit
                 fetched = Array(page.prefix(limit))
                 readTail = fetched.last.map { EmailCursor(receivedAt: $0.receivedAt, id: $0.id) }
@@ -336,7 +357,7 @@ public final class MessageListModel {
         do {
             let feed = MessageFeed(store: session.services.store)
             let page = try await feed.page(
-                sources: sources ?? [], keyword: selection == .flagged ? .flagged : nil, after: tail, limit: pageSize + 1)
+                sources: sources ?? [], keyword: selection == .flagged ? .flagged : nil, filter: filter, after: tail, limit: pageSize + 1)
             let fresh = Array(page.prefix(pageSize))
             let groups = groupsConversations
             let sizes = groups ? await loadThreadSizes(of: fresh) : [:]

@@ -38,6 +38,7 @@ struct MessageListView: View {
             .mailSearch(session: session, selection: selection, style: style)
             .navigationTitle(isEditing ? selectionTitle : title)
             .navigationBarTitleDisplayMode(.inline)
+            .navigationSubtitle(isEditing ? Text(verbatim: "") : filterSubtitle)
             .environment(\.editMode, $editMode)
             .toolbar { toolbar }
             // The edit bar takes the place of the tab bar, as in Mail.
@@ -106,7 +107,18 @@ struct MessageListView: View {
         case .loading:
             LoadingStateView("Loading messages…")
         case .empty:
-            EmptyStateView(title: "No messages", systemImage: "tray", message: "New mail shows up here.")
+            switch model.filter {
+            case .unread:
+                EmptyStateView(
+                    title: "No unread messages", systemImage: "envelope.open", message: "Everything here has been read.",
+                    action: StateAction("Show All Messages") { setFilter(nil) })
+            case .flagged:
+                EmptyStateView(
+                    title: "No flagged messages", systemImage: "flag", message: "No message here is flagged.",
+                    action: StateAction("Show All Messages") { setFilter(nil) })
+            case nil:
+                EmptyStateView(title: "No messages", systemImage: "tray", message: "New mail shows up here.")
+            }
         case .failed(let failure):
             LoadFailureView(failure: failure) { Task { await model.reload() } }
         case .loaded:
@@ -212,8 +224,49 @@ struct MessageListView: View {
         model.availability(of: action).isEnabled
     }
 
+    /// Under the title while a filter is on, like "Filtered by" in Mail.
+    private var filterSubtitle: Text {
+        switch model.filter {
+        case .unread: Text("Only Unread")
+        case .flagged: Text("Only Flagged")
+        case nil: Text(verbatim: "")
+        }
+    }
+
+    private func setFilter(_ filter: MessageListFilter?) {
+        Task { await model.setFilter(filter) }
+    }
+
+    /// The filter of the list, like the filter button of Mail: all, only unread or only flagged messages. The symbol is
+    /// filled while a filter is on.
+    private var filterMenu: some View {
+        Menu {
+            Picker(
+                "Filter",
+                selection: Binding(get: { model.filter }, set: { setFilter($0) })
+            ) {
+                Label("All Messages", systemImage: "tray").tag(MessageListFilter?.none)
+                Label("Unread", systemImage: "envelope.badge").tag(MessageListFilter?.some(.unread))
+                Label("Flagged", systemImage: "flag").tag(MessageListFilter?.some(.flagged))
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label(
+                "Filter",
+                systemImage: model.filter == nil
+                    ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+        }
+        .accessibilityValue(model.filter == nil ? Text("Off") : filterSubtitle)
+        .accessibilityIdentifier("list-filter")
+    }
+
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        if !isEditing, model.canFilter {
+            ToolbarItem(placement: .topBarTrailing) {
+                filterMenu
+            }
+        }
         if !isEditing, showsMoreMenu {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

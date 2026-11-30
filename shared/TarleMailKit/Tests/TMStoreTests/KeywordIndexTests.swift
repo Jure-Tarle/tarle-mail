@@ -101,6 +101,28 @@ import TMModel
         try await store.upsertEmails([makeEmail("unread-new", received: at(5), keywords: [.seen])])
         #expect(try await store.emails(withoutKeyword: .seen, inMailbox: "mb~inbox", limit: 10).map(\.id).first == "unread-flagged")
     }
+
+    /// The filters of a mailbox list: unread (without `$seen`), flagged, or both at once, paged like the plain list.
+    @Test func filtersAMailboxByKeywordsItHasAndLacks() async throws {
+        try await store.upsertEmails([
+            makeEmail("unread-new", received: at(5)),
+            makeEmail("read-flagged", received: at(4), keywords: [.seen, .flagged]),
+            makeEmail("unread-flagged", received: at(3), keywords: [.flagged]),
+            makeEmail("unread-old", received: at(2)),
+            makeEmail("elsewhere", mailboxes: ["mb~sent"], received: at(9), keywords: [.flagged]),
+        ])
+        let unread = try await store.emails(inMailbox: "mb~inbox", with: [], without: [.seen], limit: 10)
+        #expect(unread.map(\.id) == ["unread-new", "unread-flagged", "unread-old"])
+        let flagged = try await store.emails(inMailbox: "mb~inbox", with: [.flagged], without: [], limit: 10)
+        #expect(flagged.map(\.id) == ["read-flagged", "unread-flagged"])
+        let both = try await store.emails(inMailbox: "mb~inbox", with: [.flagged], without: [.seen], limit: 10)
+        #expect(both.map(\.id) == ["unread-flagged"])
+
+        let page = try await store.emails(inMailbox: "mb~inbox", with: [], without: [.seen], limit: 2)
+        let next = try await store.emails(
+            inMailbox: "mb~inbox", with: [], without: [.seen], limit: 2, before: EmailCursor(page[1]))
+        #expect(page.map(\.id) + next.map(\.id) == unread.map(\.id))
+    }
 }
 
 @Suite struct KeywordMigrationTests {
