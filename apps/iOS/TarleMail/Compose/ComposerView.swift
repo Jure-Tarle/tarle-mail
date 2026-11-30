@@ -92,6 +92,7 @@ private struct ComposerForm: View {
                 fromRow
                 Divider()
                 RecipientFieldView(title: "To", field: .to, model: model, identifier: "composer-to")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .overlay(alignment: .topTrailing) { if !typeSize.isAccessibilitySize { copiesButton } }
                 // At accessibility sizes the button would cover the addresses: it gets a row of its own.
                 if typeSize.isAccessibilitySize { copiesButton.frame(maxWidth: .infinity, alignment: .leading) }
@@ -240,23 +241,44 @@ private struct ComposerForm: View {
                 .font(TMTypography.body)
                 .foregroundStyle(TMColor.secondaryLabel)
             if model.identities.count > 1 {
-                Picker(
-                    "From",
-                    selection: Binding(
-                        get: { model.selectedIdentityID },
-                        set: { if let id = $0 { changeIdentity(id) } })
-                ) {
-                    ForEach(model.identities) { identity in
-                        Text(verbatim: identity.name.isEmpty ? identity.email : "\(identity.name) <\(identity.email)>")
-                            .tag(Optional(identity.id))
+                // A menu rather than a Picker: the Picker's button wraps a long "Name <address>" over several lines
+                // into the next row. The row shows the address on one line, like Mail; the choices show both.
+                Menu {
+                    Picker(
+                        "From",
+                        selection: Binding(
+                            get: { model.selectedIdentityID },
+                            set: { if let id = $0 { changeIdentity(id) } })
+                    ) {
+                        ForEach(model.identities) { identity in
+                            if identity.name.isEmpty {
+                                Text(verbatim: identity.email).tag(Optional(identity.id))
+                            } else {
+                                Text(verbatim: "\(identity.name)\n\(identity.email)").tag(Optional(identity.id))
+                            }
+                        }
                     }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(verbatim: model.selectedIdentity?.email ?? "")
+                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                            .truncationMode(.middle)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .imageScale(.small)
+                            .accessibilityHidden(true)
+                    }
+                    .font(TMTypography.body)
                 }
-                .labelsHidden()
+                .accessibilityLabel(Text("From"))
+                .accessibilityValue(Text(verbatim: model.selectedIdentity.map(Self.sender) ?? ""))
                 .accessibilityIdentifier("composer-from")
             } else if let identity = model.selectedIdentity {
-                Text(verbatim: identity.name.isEmpty ? identity.email : "\(identity.name) <\(identity.email)>")
+                Text(verbatim: identity.email)
                     .font(TMTypography.body)
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                    .truncationMode(.middle)
+                    .accessibilityLabel(Text("From"))
+                    .accessibilityValue(Text(verbatim: Self.sender(identity)))
                     .accessibilityIdentifier("composer-from")
             } else if let failure = model.identityFailure {
                 Text(verbatim: failure.userMessage).foregroundStyle(TMColor.danger)
@@ -266,6 +288,11 @@ private struct ComposerForm: View {
             if !typeSize.isAccessibilitySize { Spacer() }
         }
         .padding(.vertical, 10)
+    }
+
+    /// "Name <address>", or the address alone when the identity has no name.
+    private static func sender(_ identity: Identity) -> String {
+        identity.name.isEmpty ? identity.email : "\(identity.name) <\(identity.email)>"
     }
 
     private var copiesButton: some View {
@@ -335,9 +362,11 @@ private struct ComposerForm: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") {
+            // The close symbol of iOS sheets: a word like "Abbrechen" takes the room the title needs.
+            Button("Cancel", systemImage: "xmark", role: .cancel) {
                 if hasContent { isConfirmingClose = true } else { finish(keepDraft: false) }
             }
+            .labelStyle(.iconOnly)
             .accessibilityIdentifier("composer-cancel")
         }
         ToolbarItemGroup(placement: .primaryAction) {

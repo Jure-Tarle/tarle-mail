@@ -33,11 +33,14 @@ final class FakeMailData: Sendable {
 
     private let state = Mutex(State())
     private let offline = Mutex(false)
+    /// `-uiLongIdentity` adds a second sender with a long name and address, for the layout of the composer's From row.
+    private let longIdentity: Bool
     private let connections = Mutex(0)
 
     /// `-uiAttachmentMail` adds an invoice `e7` with four attachments to the inbox, for the tests of Save to Drive: the
     /// invoice saves, the archive is refused with 413 (quota), `gone` answers 404 and `offline` fails like a lost connection.
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
+        longIdentity = arguments.contains("-uiTesting") && arguments.contains("-uiLongIdentity")
         let now = Date()
         func hours(_ value: Double) -> Date { now.addingTimeInterval(-value * 3600) }
         let grace = EmailAddress(name: "Grace Hopper", email: "grace@example.com")
@@ -258,7 +261,12 @@ final class FakeMailData: Sendable {
             Identity(
                 id: IdentityID(mailboxId: Self.personal, address: "ada@example.com"), name: "Ada Lovelace",
                 email: "ada@example.com")
-        ]
+        ] + (longIdentity ? [
+            Identity(
+                id: IdentityID(mailboxId: Self.personal, address: "customer.support@analytical-engines.example.com"),
+                name: "Customer Support of the Analytical Engine Company",
+                email: "customer.support@analytical-engines.example.com")
+        ] : [])
     }
 }
 
