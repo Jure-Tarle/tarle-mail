@@ -27,6 +27,7 @@ struct MailWebView: UIViewRepresentable {
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         configuration.setURLSchemeHandler(
             ProxiedImageSchemeHandler(reader: reader), forURLScheme: ReaderModel.imageScheme)
+        Self.installFit(in: configuration.userContentController)
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.isOpaque = false
         webView.backgroundColor = .clear
@@ -42,6 +43,37 @@ struct MailWebView: UIViewRepresentable {
     func updateUIView(_ webView: WKWebView, context: Context) {
         context.coordinator.parent = self
         context.coordinator.load(rendered, in: webView)
+    }
+
+    // MARK: Fitting wide messages
+
+    /// Newsletters are often laid out for a fixed width (600–700 pt tables, wide banners). The reader does not scroll
+    /// sideways, so such a message is shrunk with CSS zoom to the width it has, like Apple Mail and the web app; it is
+    /// fitted again when images arrive or the width changes. The script runs in the app's own content world: page
+    /// JavaScript stays off, and the message cannot see or change it.
+    static let fitScript = """
+        (() => {
+          let fittedWidth = -1;
+          const fit = () => {
+            const body = document.body;
+            if (!body) return;
+            const available = document.documentElement.clientWidth;
+            body.style.zoom = "";
+            const natural = Math.max(body.scrollWidth, document.documentElement.scrollWidth);
+            fittedWidth = available;
+            if (available > 0 && natural > available + 1) body.style.zoom = String(available / natural);
+          };
+          fit();
+          document.addEventListener("load", fit, true);
+          new ResizeObserver(() => { if (document.documentElement.clientWidth !== fittedWidth) fit(); })
+            .observe(document.documentElement);
+        })();
+        """
+
+    /// Adds ``fitScript`` to a web view's configuration.
+    static func installFit(in controller: WKUserContentController) {
+        controller.addUserScript(WKUserScript(
+            source: fitScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
     }
 
     // MARK: Document
