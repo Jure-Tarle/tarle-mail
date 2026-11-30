@@ -116,7 +116,12 @@ final class AppContainer {
         let storagePreferences = StoragePreferences(defaults: defaults)
         let notificationPreferences = NotificationPreferences(defaults: defaults, mirror: mirror, center: center)
         let storage = StorageManager(environment: environment, preferences: storagePreferences)
-        let registrar = PushRegistrar(environment: environment, preferences: notificationPreferences)
+        var registersForPush = PushRegistrar.isConfiguredInBuild
+        #if DEBUG
+        // The UI tests run against the fake server, which has no push registration.
+        if launch.isUITesting { registersForPush = false }
+        #endif
+        let registrar = PushRegistrar(environment: environment, preferences: notificationPreferences, isConfigured: registersForPush)
         self.storagePreferences = storagePreferences
         self.storage = storage
         self.notificationPreferences = notificationPreferences

@@ -265,7 +265,9 @@ struct PushRegistrarTests {
         #expect(asked == 2)
     }
 
-    @Test func theBuildDoesNotConfigurePushYet() {
-        #expect(!PushRegistrar.isConfiguredInBuild)
+    /// Since the project has a developer team (30.11.2026) the build registers for push; the server decides with
+    /// `deliverable` whether it can deliver.
+    @Test func theBuildRegistersForPush() {
+        #expect(PushRegistrar.isConfiguredInBuild)
     }
 }

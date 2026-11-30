@@ -85,11 +85,18 @@ final class PushRegistrar {
         }
     }
 
+    /// The APNs environment of this build, read from what it was signed with (`TMAPSEnvironment` in the Info.plist is the
+    /// same build setting as the `aps-environment` entitlement). A build signed with a development profile gets sandbox
+    /// tokens even in the Release configuration; reporting such a token as production makes APNs refuse every push.
     private static var apnsEnvironment: PushEnvironment {
-        #if DEBUG
-        .sandbox
-        #else
-        .production
-        #endif
+        apnsEnvironment(entitlement: entitlementInBuild)
+    }
+
+    static var entitlementInBuild: String? {
+        Bundle.main.object(forInfoDictionaryKey: "TMAPSEnvironment") as? String
+    }
+
+    static func apnsEnvironment(entitlement: String?) -> PushEnvironment {
+        entitlement == "production" ? .production : .sandbox
     }
 }

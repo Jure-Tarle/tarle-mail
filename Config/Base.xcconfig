@@ -5,6 +5,9 @@ DEVELOPMENT_TEAM =
 // The server whose saved passwords and verification codes iOS offers in the sign-in fields (Associated Domains,
 // `webcredentials:`). The server serves /.well-known/apple-app-site-association for it (web repo, B17).
 TM_WEBCREDENTIALS_DOMAIN = mail.tarle.de
+// APNs environment of the push entitlement: development for builds signed with a development profile, production for
+// distribution (TestFlight, App Store). The app reports the same value to the server (TMAPSEnvironment in the Info.plist).
+TM_APS_ENVIRONMENT = development
 
 SWIFT_VERSION = 6
 SWIFT_STRICT_CONCURRENCY = complete
