@@ -13,7 +13,8 @@ final class TarleMailUITests: XCTestCase {
     private func launch(
         signedIn: Bool, deepLink: String? = nil, undoSeconds: Int? = nil, vault: String? = nil, dueFollowUp: Bool = false,
         drive: Bool = false, driveUploadFile: Bool = false, admin: String? = nil, keepDefaults: Bool = false,
-        notificationPrompt: Bool = false, attachmentMail: Bool = false, app existing: XCUIApplication? = nil
+        notificationPrompt: Bool = false, attachmentMail: Bool = false, longIdentity: Bool = false,
+        app existing: XCUIApplication? = nil
     ) -> XCUIApplication {
         let app = existing ?? XCUIApplication()
         app.launchArguments = ["-uiTesting", "-uiDiscardScenes", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
@@ -22,6 +23,7 @@ final class TarleMailUITests: XCTestCase {
         if keepDefaults { app.launchArguments.append("-uiKeepDefaults") }
         if notificationPrompt { app.launchArguments.append("-uiNotificationPrompt") }
         if attachmentMail { app.launchArguments.append("-uiAttachmentMail") }
+        if longIdentity { app.launchArguments.append("-uiLongIdentity") }
         if drive || driveUploadFile { app.launchArguments.append("-uiDrive") }
         if driveUploadFile { app.launchArguments.append("-uiDriveUploadFile") }
         if let admin { app.launchArguments.append(admin) }
@@ -274,6 +276,30 @@ final class TarleMailUITests: XCTestCase {
 
     // MARK: Composer
 
+    /// A long sender stays on one line in the From row and never runs into the To row; the menu offers every sender.
+    func testALongSenderStaysInTheFromRow() {
+        let app = launch(signedIn: true, longIdentity: true)
+        assertMailboxList(app)
+        app.tapComposeButton()
+        let from = element(app, "composer-from")
+        let to = app.textFields["composer-to"]
+        XCTAssertTrue(from.waitForExistence(timeout: 15) && to.waitForExistence(timeout: 5), "the composer did not open")
+        XCTAssertLessThanOrEqual(from.frame.maxY, to.frame.minY, "the From row overlaps the To row")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "composer-from"
+        shot.lifetime = .keepAlways
+        add(shot)
+        from.tap()
+        let long = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Analytical Engine Company")).firstMatch
+        XCTAssertTrue(long.waitForExistence(timeout: 5), "the long sender is not offered")
+        long.tap()
+        XCTAssertLessThanOrEqual(from.frame.maxY, to.frame.minY, "the long sender overlaps the To row")
+        let shotLong = XCTAttachment(screenshot: app.screenshot())
+        shotLong.name = "composer-from-long"
+        shotLong.lifetime = .keepAlways
+        add(shotLong)
+    }
+
     func testComposeSendAndUndo() {
         // The iPad closes the composer window and shows the mail window again, which takes longer than the iPhone's sheet.
         let app = launch(signedIn: true, undoSeconds: XCUIApplication.isPad ? 25 : 4)
@@ -422,6 +448,32 @@ final class TarleMailUITests: XCTestCase {
         let flag = element(app, "bar-flag")
         XCTAssertTrue(flag.waitForExistence(timeout: 5), "the edit bar is missing for search results")
         XCTAssertTrue(flag.isEnabled, "the edit bar does not act on the selected result")
+
+        let selectAll = element(app, "select-all")
+        XCTAssertTrue(selectAll.waitForExistence(timeout: 5), "search results have no Select All")
+        if selectAll.label == "Select All" { selectAll.tap() }
+        XCTAssertEqual(selectAll.label, "Deselect All", "with every result selected the button deselects")
+        selectAll.tap()
+        XCTAssertEqual(selectAll.label, "Select All")
+        XCTAssertFalse(flag.isEnabled, "nothing is selected any more")
+    }
+
+    func testSelectAllInTheMessageList() {
+        let app = launch(signedIn: true)
+        // The own inbox: in All Inboxes the read-only shared mailbox makes a mixed selection, for which the bar is off.
+        app.revealMailboxList()
+        let inbox = element(app, "mailbox-mb-personal~inbox")
+        XCTAssertTrue(inbox.waitForExistence(timeout: 20), "the personal inbox is missing")
+        inbox.tap()
+        app.hideSidebar()
+        let select = element(app, "select-button")
+        XCTAssertTrue(select.waitForExistence(timeout: 15))
+        select.tap()
+        let selectAll = element(app, "select-all")
+        XCTAssertTrue(selectAll.waitForExistence(timeout: 5), "the edit mode has no Select All")
+        selectAll.tap()
+        XCTAssertEqual(selectAll.label, "Deselect All")
+        XCTAssertTrue(element(app, "bar-archive").isEnabled, "the edit bar does not act on all messages")
     }
 
     func testListFilterShowsOnlyUnreadAndBack() {

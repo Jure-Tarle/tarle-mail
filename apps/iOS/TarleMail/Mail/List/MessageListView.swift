@@ -38,7 +38,8 @@ struct MessageListView: View {
             .mailSearch(session: session, selection: selection, list: model)
             .navigationTitle(isEditing ? selectionTitle : title)
             .navigationBarTitleDisplayMode(.inline)
-            .navigationSubtitle(isEditing ? Text(verbatim: "") : filterSubtitle)
+            // Only a change of the filter switches the subtitle on or off (the list is read again then anyway).
+            .modifier(FilterSubtitle(text: filterSubtitle))
             .environment(\.editMode, $editMode)
             .toolbar { toolbar }
             // The edit bar takes the place of the tab bar, as in Mail.
@@ -142,11 +143,21 @@ struct MessageListView: View {
     @ViewBuilder
     private var rows: some View {
         if model.isShowingSearchResults {
-            searchHeader
+            Section {
+                messageRows
+            } header: {
+                searchHeader
+            }
+        } else {
+            if showsFollowUps, !isEditing {
+                DueFollowUpsSection(model: followUps, style: style)
+            }
+            messageRows
         }
-        if showsFollowUps, !isEditing, !model.isShowingSearchResults {
-            DueFollowUpsSection(model: followUps, style: style)
-        }
+    }
+
+    @ViewBuilder
+    private var messageRows: some View {
         ForEach(model.rows) { row in
             rowView(row)
                 .modifier(MessageRowActions(model: model, row: row, onSnooze: { snoozing = $0 }))
@@ -207,22 +218,35 @@ struct MessageListView: View {
         model.selectedIDs = []
     }
 
-    /// Above search results: how many there are, and Select (or Done). The navigation bar hides its buttons while the
-    /// search field is active, so the results carry their own way into the edit bar.
+    private var allSelected: Bool {
+        !model.rows.isEmpty && Set(model.rows.map(\.id)).isSubset(of: model.selectedIDs)
+    }
+
+    /// Select All, or Deselect All once everything listed is selected, as in Mail.
+    private var selectAllButton: some View {
+        Button(allSelected ? "Deselect All" : "Select All") {
+            model.selectedIDs = allSelected ? [] : Set(model.rows.map(\.id))
+        }
+        .disabled(model.rows.isEmpty)
+        .accessibilityIdentifier("select-all")
+    }
+
+    /// The header of the search results, like the section headers of Photos or Notes: how many there are, and Select
+    /// (in the edit mode Select All and Done). The navigation bar hides its buttons while the search field is active,
+    /// so the results carry their own way into the edit bar.
     private var searchHeader: some View {
-        HStack {
+        HStack(spacing: 16) {
             Text("\(model.rows.count) results")
-                .font(TMTypography.secondary)
-                .foregroundStyle(TMColor.secondaryLabel)
             Spacer()
             if !model.rows.isEmpty {
+                if isEditing { selectAllButton }
                 Button(isEditing ? "Done" : "Select") { toggleEditing() }
-                    .buttonStyle(.borderless)
+                    .fontWeight(isEditing ? .semibold : .regular)
                     .accessibilityIdentifier("search-select")
             }
         }
-        .selectionDisabled()
-        .listRowSeparator(.hidden)
+        .buttonStyle(.borderless)
+        .textCase(nil)
     }
 
     private var selectionTitle: String {
@@ -251,11 +275,11 @@ struct MessageListView: View {
     }
 
     /// Under the title while a filter is on, like "Filtered by" in Mail.
-    private var filterSubtitle: Text {
+    private var filterSubtitle: Text? {
         switch model.filter {
         case .unread: Text("Only Unread")
         case .flagged: Text("Only Flagged")
-        case nil: Text(verbatim: "")
+        case nil: nil
         }
     }
 
@@ -282,7 +306,7 @@ struct MessageListView: View {
                 systemImage: model.filter == nil
                     ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
         }
-        .accessibilityValue(model.filter == nil ? Text("Off") : filterSubtitle)
+        .accessibilityValue(filterSubtitle ?? Text("Off"))
         .accessibilityIdentifier("list-filter")
     }
 
@@ -318,6 +342,11 @@ struct MessageListView: View {
                     Label("More", systemImage: "ellipsis.circle")
                 }
                 .accessibilityIdentifier("list-more")
+            }
+        }
+        if isEditing {
+            ToolbarItem(placement: .topBarLeading) {
+                selectAllButton
             }
         }
         if model.state == .loaded {
@@ -424,6 +453,20 @@ struct MessageListView: View {
         case .archive: String(localized: "Archive")
         case .junk: String(localized: "Spam")
         case .trash: String(localized: "Trash")
+        }
+    }
+}
+
+/// The subtitle of a filtered list. Without a filter there is none at all: even an empty subtitle takes room from the
+/// title of the bar.
+private struct FilterSubtitle: ViewModifier {
+    let text: Text?
+
+    func body(content: Content) -> some View {
+        if let text {
+            content.navigationSubtitle(text)
+        } else {
+            content
         }
     }
 }

@@ -173,14 +173,17 @@ private struct AdminNeedsWebView: View {
 struct AccountUsernameField: View {
     let email: String
     let identifier: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        TextField("Account", text: .constant(email))
+        // At the accessibility sizes a one-line field cuts the address off; there it wraps.
+        TextField("Account", text: .constant(email), axis: typeSize.isAccessibilitySize ? .vertical : .horizontal)
             .textContentType(.username)
             .keyboardType(.emailAddress)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .foregroundStyle(TMColor.secondaryLabel)
+            .accessibilityLabel(Text("Account"))
             .accessibilityIdentifier(identifier)
     }
 }

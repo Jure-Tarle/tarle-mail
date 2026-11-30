@@ -100,6 +100,9 @@ final class AccessibilityLocalizationUITests: XCTestCase {
         (.textClipped, "7 Drive files", "Dateien durchsuchen"),
         (.textClipped, "1 mailbox list", "Alle Eingänge"),
         (.textClipped, "4 message list", "Alle Eingänge"),
+        // iPhone, English, default size: the title of the message list is complete in the screenshot beside the filter, More
+        // and Select buttons; at the largest size the German run does not report it. The audit guesses for the system label.
+        (.textClipped, "4 message list", "All Inboxes"),
         (.textClipped, "5 conversation", "Alle Eingänge"),
         (.textClipped, "5 conversation", "Hello Ada, here is your overview."),
         // The unread counts of the sidebar are one short number each; at the largest size they sit beside the wrapped title.
