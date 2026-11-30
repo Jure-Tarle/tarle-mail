@@ -113,10 +113,14 @@ public final class MessageListModel {
     public private(set) var groupsConversations = false
     /// Only unread or only flagged messages; nil lists all. Change it with ``setFilter(_:)``.
     public private(set) var filter: MessageListFilter?
+    /// While a search shows its matches in this list (see ``showSearchResults(_:)``).
+    public var isShowingSearchResults: Bool { searchResults != nil }
 
     public var isOffline: Bool { session.syncStatus == .offline }
 
     private var sources: [String]?
+    /// The matches of the running search, in its order; nil lists the selection.
+    private var searchResults: [EmailSummary]?
     private var mailboxes: [Mailbox] = []
     private var limit: Int
     private var heldIDs: Set<String> = []
@@ -187,8 +191,20 @@ public final class MessageListModel {
         await reload()
     }
 
-    /// Whether the list can be filtered: the server-side lists (snoozed, scheduled) cannot.
-    public var canFilter: Bool { serverView == nil }
+    /// Whether the list can be filtered: the server-side lists (snoozed, scheduled) and search results cannot.
+    public var canFilter: Bool { serverView == nil && searchResults == nil }
+
+    /// Lists the matches of a search instead of the selection, so swipes, selection and the edit bar work on them as
+    /// on any list; nil ends the search and lists the selection again. Each match is shown as the cache has it now,
+    /// so a change made here shows at once.
+    public func showSearchResults(_ results: [EmailSummary]?) async {
+        let entering = (results == nil) != (searchResults == nil)
+        searchResults = results
+        if entering { selectedIDs = [] }
+        // Back from a search the list is read afresh; nothing is held back against the rows of the search.
+        if results == nil { revealHeld = true }
+        await reload()
+    }
 
     /// Narrows the list to unread or flagged messages (nil for all) and reads it again from the top.
     public func setFilter(_ filter: MessageListFilter?) async {
@@ -216,6 +232,7 @@ public final class MessageListModel {
         reloadsStarted += 1
         let ticket = reloadsStarted
         do {
+            if let results = searchResults { return try await applySearchResults(results, ticket: ticket) }
             if let failure = unavailable { return fail(failure) }
             let groups = groupsConversations && serverView == nil
             mailboxes = try await session.services.store.mailboxes()
@@ -239,6 +256,27 @@ public final class MessageListModel {
         } catch {
             fail(LoadFailure(error))
         }
+    }
+
+    /// The matches as the cache has them now (a change made here shows at once); a match only the server found stays
+    /// as the search returned it.
+    private func applySearchResults(_ results: [EmailSummary], ticket: Int) async throws {
+        let store = session.services.store
+        mailboxes = try await store.mailboxes()
+        var current: [EmailSummary] = []
+        for result in results {
+            current.append((try? await store.email(id: result.id)) ?? result)
+        }
+        guard ticket > lastAppliedReload, searchResults != nil else { return }
+        lastAppliedReload = ticket
+        heldIDs = []
+        newMailCount = 0
+        rows = current.map(row(for:))
+        listedThreads = []
+        selectedIDs.formIntersection(current.map(\.id))
+        hasMore = false
+        olderFailure = nil
+        state = .loaded
     }
 
     private func apply(_ fetched: [EmailSummary]) {
@@ -408,7 +446,7 @@ public final class MessageListModel {
         let capabilities = mailboxId.map { session.services.capabilities(of: record, id: $0) } ?? .none
         return MessageRow(
             email: email, mailboxId: mailboxId, capabilities: capabilities, isServerBacked: false,
-            threadCount: groupsConversations ? threadSizes[email.threadId] ?? 1 : 1)
+            threadCount: groupsConversations && searchResults == nil ? threadSizes[email.threadId] ?? 1 : 1)
     }
 
     // MARK: Actions

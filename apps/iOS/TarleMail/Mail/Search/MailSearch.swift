@@ -79,16 +79,17 @@ private enum ScopeChoice: Hashable {
 extension View {
     /// The search of the mail list (plans/02 I4.3), in the list itself like Notes or Settings: a search field under the
     /// navigation bar with tokens, a scope bar (all mailboxes or the open one), local matches at once, the server's
-    /// after Return and recent searches. While a search runs, its results take the place of the list.
-    func mailSearch(session: AccountSession, selection: MailSelection, style: MailRowStyle) -> some View {
-        MailSearchHost(session: session, selection: selection, style: style) { self }
+    /// after Return and recent searches. The matches become the rows of `list`, so swipes, Select and the edit bar
+    /// work on them like on the list itself.
+    func mailSearch(session: AccountSession, selection: MailSelection, list: MessageListModel) -> some View {
+        MailSearchHost(session: session, selection: selection, list: list) { self }
     }
 }
 
 private struct MailSearchHost<Content: View>: View {
     let session: AccountSession
     let selection: MailSelection
-    let style: MailRowStyle
+    let list: MessageListModel
     @ViewBuilder let content: Content
     @Environment(AppRouter.self) private var router
     @State private var model: SearchModel
@@ -97,10 +98,10 @@ private struct MailSearchHost<Content: View>: View {
     @State private var scope: ScopeChoice = .all
     @FocusState private var isFocused: Bool
 
-    init(session: AccountSession, selection: MailSelection, style: MailRowStyle, @ViewBuilder content: () -> Content) {
+    init(session: AccountSession, selection: MailSelection, list: MessageListModel, @ViewBuilder content: () -> Content) {
         self.session = session
         self.selection = selection
-        self.style = style
+        self.list = list
         self.content = content()
         _model = State(
             initialValue: SearchModel(
@@ -119,7 +120,7 @@ private struct MailSearchHost<Content: View>: View {
     }
 
     var body: some View {
-        MailSearchSwitch(model: model, style: style, hasQuery: !composedQuery.isEmpty, text: $text, tokens: $tokens) {
+        MailSearchSwitch(model: model, list: list, hasQuery: !composedQuery.isEmpty, text: $text, tokens: $tokens) {
             content
         }
         .searchable(
@@ -181,23 +182,38 @@ private struct MailSearchHost<Content: View>: View {
     }
 }
 
-/// Shows the list, or while a search is active its recents and results. `isSearching` is only set below `.searchable`,
-/// so this is a view of its own.
+/// Shows the list, or while a search is active its recents and states. Its results are shown by the list itself,
+/// with the matches as its rows. `isSearching` is only set below `.searchable`, so this is a view of its own.
 private struct MailSearchSwitch<Content: View>: View {
     let model: SearchModel
-    let style: MailRowStyle
+    let list: MessageListModel
     let hasQuery: Bool
     @Binding var text: String
     @Binding var tokens: [SearchToken]
     @ViewBuilder let content: Content
     @Environment(\.isSearching) private var isSearching
-    @Environment(AppRouter.self) private var router
+
+    private var isActive: Bool { isSearching || hasQuery }
+
+    /// The matches the list shows; nil while no results are in (the list shows the selection again).
+    private var shownResults: [EmailSummary]? {
+        guard isActive, case .results = model.state else { return nil }
+        return model.results
+    }
 
     var body: some View {
-        if isSearching || hasQuery {
-            search
-        } else {
-            content
+        Group {
+            if isActive, shownResults == nil {
+                search
+            } else {
+                content
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if shownResults != nil { serverNote }
+                    }
+            }
+        }
+        .task(id: shownResults) {
+            await list.showSearchResults(shownResults)
         }
     }
 
@@ -219,7 +235,29 @@ private struct MailSearchSwitch<Content: View>: View {
         case .failed(let failure):
             LoadFailureView(failure: failure) { Task { await model.submit() } }
         case .results:
-            results
+            // Shown by the list; this only appears for the moment before it has taken the results.
+            LoadingStateView("Searching…")
+        }
+    }
+
+    /// The server's half of the search, under the matches while it runs or when it failed.
+    @ViewBuilder
+    private var serverNote: some View {
+        switch model.serverState {
+        case .pending:
+            ProgressView("Asking the server…")
+                .frame(maxWidth: .infinity)
+                .padding(8)
+                .background(.bar)
+        case .unavailable(let failure):
+            Text("Only saved messages are shown. \(failure.userMessage)")
+                .font(TMTypography.secondary)
+                .foregroundStyle(TMColor.secondaryLabel)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+                .background(.bar)
+        default:
+            EmptyView()
         }
     }
 
@@ -239,36 +277,6 @@ private struct MailSearchSwitch<Content: View>: View {
                 }
             }
             Button("Clear Recent Searches", role: .destructive) { model.clearRecents() }
-        }
-    }
-
-    private var results: some View {
-        List {
-            ForEach(model.results) { email in
-                result(email)
-                    .accessibilityIdentifier("search-result-\(email.id)")
-            }
-            if case .pending = model.serverState {
-                ProgressView("Asking the server…")
-                    .frame(maxWidth: .infinity)
-            } else if case .unavailable(let failure) = model.serverState {
-                Text("Only saved messages are shown. \(failure.userMessage)")
-                    .font(TMTypography.secondary)
-                    .foregroundStyle(TMColor.secondaryLabel)
-            }
-        }
-        .listStyle(.plain)
-    }
-
-    /// The iPhone pushes the conversation like a row of the list; the iPad shows it beside the list.
-    @ViewBuilder
-    private func result(_ email: EmailSummary) -> some View {
-        switch style {
-        case .push:
-            NavigationLink(value: MailRoute.message(email.id)) { MessageRowView(email: email) }
-        case .select:
-            Button { router.emailID = email.id } label: { MessageRowView(email: email) }
-                .buttonStyle(.plain)
         }
     }
 }

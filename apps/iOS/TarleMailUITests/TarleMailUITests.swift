@@ -396,8 +396,32 @@ final class TarleMailUITests: XCTestCase {
         let unread = XCUIApplication.isPad ? app.buttons["Unread"] : element(app, "suggestion-is:unread")
         XCTAssertTrue(unread.waitForExistence(timeout: 10), "the Unread token is not suggested")
         unread.tap()
-        XCTAssertTrue(element(app, "search-result-e1").waitForExistence(timeout: 15), "an unread message is missing")
-        XCTAssertFalse(element(app, "search-result-e2").exists, "a read message is in the unread results")
+        XCTAssertTrue(element(app, "message-e1").waitForExistence(timeout: 15), "an unread message is missing")
+        XCTAssertTrue(element(app, "message-e2").waitForNonExistence(timeout: 10), "a read message is in the unread results")
+    }
+
+    func testSearchResultsHaveSwipesAndTheEditBar() {
+        let app = launch(signedIn: true)
+        openAllInboxes(app)
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "the message list has no search field")
+        field.tap()
+        let unread = XCUIApplication.isPad ? app.buttons["Unread"] : element(app, "suggestion-is:unread")
+        XCTAssertTrue(unread.waitForExistence(timeout: 10), "the Unread token is not suggested")
+        unread.tap()
+        let result = element(app, "message-e1")
+        XCTAssertTrue(result.waitForExistence(timeout: 15), "an unread message is missing")
+        result.swipeLeft()
+        XCTAssertTrue(app.buttons["Mark as Read"].waitForExistence(timeout: 5), "a search result has no swipe actions")
+        app.buttons["Mark as Read"].tap()
+
+        let select = element(app, "search-select")
+        XCTAssertTrue(select.waitForExistence(timeout: 10), "search results cannot be selected")
+        select.tap()
+        result.tap()
+        let flag = element(app, "bar-flag")
+        XCTAssertTrue(flag.waitForExistence(timeout: 5), "the edit bar is missing for search results")
+        XCTAssertTrue(flag.isEnabled, "the edit bar does not act on the selected result")
     }
 
     func testListFilterShowsOnlyUnreadAndBack() {

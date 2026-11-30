@@ -35,7 +35,7 @@ struct MessageListView: View {
 
     var body: some View {
         content
-            .mailSearch(session: session, selection: selection, style: style)
+            .mailSearch(session: session, selection: selection, list: model)
             .navigationTitle(isEditing ? selectionTitle : title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationSubtitle(isEditing ? Text(verbatim: "") : filterSubtitle)
@@ -141,7 +141,10 @@ struct MessageListView: View {
 
     @ViewBuilder
     private var rows: some View {
-        if showsFollowUps, !isEditing {
+        if model.isShowingSearchResults {
+            searchHeader
+        }
+        if showsFollowUps, !isEditing, !model.isShowingSearchResults {
             DueFollowUpsSection(model: followUps, style: style)
         }
         ForEach(model.rows) { row in
@@ -198,6 +201,29 @@ struct MessageListView: View {
     // MARK: Edit mode
 
     private var isEditing: Bool { editMode.isEditing }
+
+    private func toggleEditing() {
+        withAnimation(reduceMotion ? nil : .default) { editMode = isEditing ? .inactive : .active }
+        model.selectedIDs = []
+    }
+
+    /// Above search results: how many there are, and Select (or Done). The navigation bar hides its buttons while the
+    /// search field is active, so the results carry their own way into the edit bar.
+    private var searchHeader: some View {
+        HStack {
+            Text("\(model.rows.count) results")
+                .font(TMTypography.secondary)
+                .foregroundStyle(TMColor.secondaryLabel)
+            Spacer()
+            if !model.rows.isEmpty {
+                Button(isEditing ? "Done" : "Select") { toggleEditing() }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("search-select")
+            }
+        }
+        .selectionDisabled()
+        .listRowSeparator(.hidden)
+    }
 
     private var selectionTitle: String {
         model.selectedIDs.isEmpty ? String(localized: "Select Messages") : String(localized: "\(model.selectedIDs.count) selected")
@@ -296,11 +322,8 @@ struct MessageListView: View {
         }
         if model.state == .loaded {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(isEditing ? "Done" : "Select") {
-                    withAnimation(reduceMotion ? nil : .default) { editMode = isEditing ? .inactive : .active }
-                    model.selectedIDs = []
-                }
-                .accessibilityIdentifier("select-button")
+                Button(isEditing ? "Done" : "Select") { toggleEditing() }
+                    .accessibilityIdentifier("select-button")
             }
         }
         if isEditing {

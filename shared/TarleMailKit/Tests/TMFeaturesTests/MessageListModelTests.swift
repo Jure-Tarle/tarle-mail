@@ -71,6 +71,32 @@ struct MessageListModelTests {
         #expect(snoozed.filter == nil)
     }
 
+    /// While a search runs, its matches are the rows of the list, so swipes, selection and the edit bar work on them
+    /// like on any list; a change shows at once, and ending the search brings the list back.
+    @Test func searchResultsAreRowsTheActionsWorkOn() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        try await seed(f)
+        let list = model(f, .sent)
+        await list.reload()
+        let matches = [email("e1", at: 100), email("e2", at: 90, keywords: [.seen])]
+        await list.showSearchResults(matches)
+        #expect(list.isShowingSearchResults && list.rows.map(\.id) == ["e1", "e2"])
+        #expect(!list.hasMore && !list.canFilter)
+
+        list.selectedIDs = ["e1", "e2"]
+        #expect(list.availability(of: .setFlagged(true)).isEnabled)
+        await list.perform(.setFlagged(true))
+        #expect(list.rows.allSatisfy { $0.isFlagged }, "the change shows in the results at once")
+
+        await list.perform(.setRead(false), ids: ["e2"])
+        #expect(list.rows.first { $0.id == "e2" }?.isUnread == true)
+
+        await list.showSearchResults([])
+        #expect(list.rows.isEmpty && list.state == .loaded, "no match is an empty result, not an empty mailbox")
+        await list.showSearchResults(nil)
+        #expect(!list.isShowingSearchResults && list.rows.map(\.id) == ["s1"])
+    }
+
     @Test func unifiedViewsMergeTheirMailboxes() async throws {
         let f = try await Fixture.make(profile: profileJSON())
         try await seed(f)
