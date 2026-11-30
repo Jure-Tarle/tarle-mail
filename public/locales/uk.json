@@ -727,7 +727,7 @@
 	"settings.remoteContent.allow": "Дозволити вміст",
 	"settings.remoteContent.askHint": "Every message shows a button to load its images and styles.",
 	"settings.remoteContent.newSenderHint": "Load content once for a sender and it loads automatically for that sender from then on.",
-	"settings.remoteContent.allowHint": "Images and styles load in every message, except in spam.",
+	"settings.remoteContent.allowHint": "Images and styles load in every message, except in spam and suspicious messages.",
 	"settings.remoteContent.sendersTitle": "Senders whose content loads automatically",
 	"settings.remoteContent.sendersEmpty": "None yet. Load content in a message to add its sender.",
 	"settings.remoteContent.forget": "Ask again for {sender}",

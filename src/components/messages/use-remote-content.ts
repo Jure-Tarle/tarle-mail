@@ -14,7 +14,7 @@ import {
  * setting. `allowSender` remembers a sender once the user allows their content.
  * Nothing loads until the setting has been read.
  */
-export function useRemoteContent(sender: string | undefined, spam: boolean) {
+export function useRemoteContent(sender: string | undefined, risky: boolean) {
 	const [policy, setPolicy] = useState<RemoteContentPolicy | null>(null);
 	const address = sender?.trim().toLowerCase();
 
@@ -34,9 +34,9 @@ export function useRemoteContent(sender: string | undefined, spam: boolean) {
 	}, [address]);
 
 	const allowSender = useCallback(() => {
-		if (!address || spam || policy?.mode !== "new_sender") return;
+		if (!address || risky || policy?.mode !== "new_sender") return;
 		void allowRemoteContentFromSender(address).catch(() => undefined);
-	}, [address, spam, policy?.mode]);
+	}, [address, risky, policy?.mode]);
 
-	return { autoAllow: shouldAutoLoadRemote(policy, spam), allowSender };
+	return { autoAllow: shouldAutoLoadRemote(policy, risky), allowSender };
 }

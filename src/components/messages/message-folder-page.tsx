@@ -7,7 +7,7 @@ import type { MouseEvent } from "react";
 import { Archive, ChevronLeft, ChevronRight, ListFilter, Mail, MailOpen, Trash2 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { ListCheckbox } from "@/components/ui/checkbox";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useMailSearch } from "@/components/mail-search/mail-search-context";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
@@ -181,10 +181,11 @@ function MessageListRowComponent({
 					setMessageDragData(event.dataTransfer, { messageIds: dragMessageIds ?? message.threadMessageIds ?? [message.id] });
 				}}
 			>
-				<Checkbox
+				<ListCheckbox
 					checked={selected}
 					onChange={(event) => onSelectedChange(message.id, event.target.checked)}
-					className="mt-1 h-4 w-4 rounded border-neutral-300"
+					wrapperClassName="-mt-2 self-start"
+					className="h-4 w-4 rounded border-neutral-300"
 					aria-label={t("list.selectFrom", { sender: party })}
 				/>
 				<Link
@@ -324,10 +325,10 @@ function MessageListRowComponent({
 	if (config.folder === "drafts") {
 		return (
 			<div role="listitem" className={className}>
-				<Checkbox
+				<ListCheckbox
 					checked={selected}
 					onChange={(event) => onSelectedChange(message.id, event.target.checked)}
-					className="relative z-10 h-4 w-4 rounded border-neutral-300"
+					className="h-4 w-4 rounded border-neutral-300"
 					aria-label={t("list.selectMessage")}
 				/>
 				{content}
@@ -345,10 +346,10 @@ function MessageListRowComponent({
 				setMessageDragData(event.dataTransfer, { messageIds: dragMessageIds ?? message.threadMessageIds ?? [message.id] });
 			}}
 		>
-			<Checkbox
+			<ListCheckbox
 				checked={selected}
 				onChange={(event) => onSelectedChange(message.id, event.target.checked)}
-				className="relative z-10 h-4 w-4 rounded border-neutral-300"
+				className="h-4 w-4 rounded border-neutral-300"
 				aria-label={t("list.selectFrom", { sender: party })}
 			/>
 			{content}
@@ -614,7 +615,7 @@ export function MessageFolderPage({
 				{selectedMessageId ? <h2 className="sr-only">{title}</h2> : <h1 className="sr-only">{title}</h1>}
 				<div className="flex min-w-0 flex-1 items-center gap-3">
 					<Tooltip label={t("list.selectAll")}>
-						<Checkbox
+						<ListCheckbox
 							checked={allVisibleSelected}
 							disabled={messages.length === 0}
 							onChange={(event) => toggleAllVisible(event.target.checked)}

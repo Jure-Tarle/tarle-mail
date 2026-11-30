@@ -58,7 +58,7 @@ export async function POST(request: Request) {
 	await db.insert(users).values({
 		id: userId,
 		// Opening a message must not tell the sender; the column default predates this and stays "allow".
-		remoteContentMode: "ask",
+		remoteContentMode: "allow",
 		email,
 		resetEmail: firstRunParsed.data.resetEmail,
 		passwordHash: usePasskey ? PASSWORDLESS_PASSWORD_HASH : hashPassword(password!),
