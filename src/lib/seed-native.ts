@@ -213,7 +213,7 @@ export async function seedNativeFixtures(env: CloudflareEnv): Promise<NativeFixt
 			canManageDomains: account.canManageDomains ?? false,
 			disabled: account.disabled ?? false,
 			driveEnabled: account.driveEnabled ?? true,
-			remoteContentMode: "ask" as const,
+			remoteContentMode: "allow" as const,
 			totpSecret: account.totp ? nativeTotpSecret : null,
 			totpEnabled: account.totp ?? false,
 			totpConfirmedAt: account.totp ? new Date(now) : null,

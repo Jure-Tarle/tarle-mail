@@ -395,6 +395,12 @@
         "ALTER TABLE `native_admin_tokens` ADD CONSTRAINT `native_admin_tokens_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;",
         "ALTER TABLE `native_admin_tokens` ADD CONSTRAINT `native_admin_tokens_api_key_id_api_keys_id_fk` FOREIGN KEY (`api_key_id`) REFERENCES `api_keys`(`id`) ON DELETE cascade ON UPDATE no action;"
       ]
+    },
+    {
+      "name": "0019_remote_content_allow.sql",
+      "statements": [
+        "UPDATE `users` SET `remote_content_mode` = 'allow' WHERE `remote_content_mode` = 'ask';"
+      ]
     }
   ]
 }

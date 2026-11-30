@@ -57,6 +57,7 @@ import { extractCloudAttachments } from "./cloud-attachment-utils";
 import { EmailHtmlRenderer } from "@/components/messages/email-html-renderer";
 import { getEmailAddress } from "@/lib/email/address";
 import { useRemoteContent } from "@/components/messages/use-remote-content";
+import { isRemoteContentRisky } from "@/components/messages/use-remote-content-utils";
 import clsx from "clsx";
 import { useAssistantOpen } from "@/components/agent/assistant-open-state";
 import { useMessageContentScroll } from "./use-message-content-scroll";
@@ -94,7 +95,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
   const { enabled: showFullRecipientAddresses } = useShowFullRecipientAddresses();
   const remote = useRemoteContent(
     data?.message ? getEmailAddress(data.message.fromAddr) : undefined,
-    data?.message?.status === "spam",
+    isRemoteContentRisky(data?.message),
   );
   const { visible: messageListVisible } = useMessageListVisibility();
   usePageLoading(loading, true);

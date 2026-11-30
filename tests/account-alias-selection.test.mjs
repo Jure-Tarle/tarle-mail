@@ -108,6 +108,12 @@ async function fixture(t, { rules = [], failAddress, slowAddress } = {}) {
 }
 
 for (const kind of ["dashboard", "api"]) {
+	test(`${kind}: a new account loads remote images by default`, async (t) => {
+		const f = await fixture(t);
+		assert.equal((await f.post(kind)).status, 201);
+		assert.equal(f.database.db.prepare("SELECT remote_content_mode FROM users WHERE id = ?").get(f.mailbox().userId).remote_content_mode, "allow");
+	});
+
 	test(`${kind}: primary-only creation does not grant addresses on other domains`, async (t) => {
 		const f = await fixture(t);
 		assert.equal((await f.post(kind, { useAllDomains: false })).status, 201);

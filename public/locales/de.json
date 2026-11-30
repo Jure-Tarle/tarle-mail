@@ -715,7 +715,7 @@
 	"settings.remoteContent.allow": "Immer laden",
 	"settings.remoteContent.askHint": "Jede Mail zeigt einen Knopf, um Bilder und Formatierung zu laden.",
 	"settings.remoteContent.newSenderHint": "Einmal für einen Absender laden, danach lädt es bei diesem Absender automatisch.",
-	"settings.remoteContent.allowHint": "Bilder und Formatierung laden in jeder Mail, außer im Spam.",
+	"settings.remoteContent.allowHint": "Bilder und Formatierung laden in jeder Mail, außer in Spam und verdächtigen Mails.",
 	"settings.remoteContent.sendersTitle": "Absender, deren Inhalte automatisch laden",
 	"settings.remoteContent.sendersEmpty": "Noch keine. Lade die Inhalte in einer Mail, um ihren Absender hinzuzufügen.",
 	"settings.remoteContent.forget": "Bei {sender} wieder fragen",
