@@ -1,0 +1,4 @@
+# One command per line, run from the project root when the agent is about to stop.
+# Keep them fast (typecheck, lint, unit tests). A failing command blocks the stop once.
+swift build --package-path shared/TarleMailKit
+swift test --package-path shared/TarleMailKit --quiet
