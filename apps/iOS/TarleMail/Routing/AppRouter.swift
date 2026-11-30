@@ -4,7 +4,7 @@ import TMFeatures
 import TMModel
 
 enum AppTab: String, Codable, Hashable, Sendable {
-    case mail, drive, contacts, admin, search
+    case mail, drive, contacts, admin
 }
 
 /// One step of the iPhone navigation stack in the Mail tab.
@@ -28,6 +28,8 @@ final class AppRouter {
     private(set) var pendingLink: DeepLink?
     /// A Drive item a link named; the Drive tab takes it, opens it and clears it.
     var driveItem: String?
+    /// Counts requests to focus the search field of the open message list (⌘F on the iPad).
+    var searchRequests = 0
 
     /// The stack path for the iPhone: mailbox, then message. Pushing and popping write the two values back.
     var phonePath: [MailRoute] {

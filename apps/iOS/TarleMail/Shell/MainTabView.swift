@@ -48,11 +48,6 @@ struct MainTabView: View {
                             .overlay { ToastOverlay(center: toasts) }
                     }
                 }
-                Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                    SearchTabView(session: session)
-                        .id(session.id)
-                        .overlay { ToastOverlay(center: toasts) }
-                }
             }
             .tabViewStyle(.sidebarAdaptable)
             // Sheets are presented above the lock screen, so they wait while the app is locked; the dismissal the lock causes is
@@ -115,7 +110,10 @@ struct MainTabView: View {
         let keyboard = keyboard
         return MailShortcuts(
             newMessage: { composer.open(.new, in: session) },
-            search: { router.tab = .search },
+            search: {
+                router.tab = .mail
+                router.searchRequests += 1
+            },
             refresh: { Task { await session.refresh() } },
             reply: onMessage { keyboard.compose({ .reply($0) }, session: session, router: router, composer: composer) },
             replyAll: onMessage { keyboard.compose({ .replyAll($0) }, session: session, router: router, composer: composer) },

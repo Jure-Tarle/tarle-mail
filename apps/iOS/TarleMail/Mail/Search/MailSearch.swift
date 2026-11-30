@@ -76,26 +76,40 @@ private enum ScopeChoice: Hashable {
     case mailbox
 }
 
-/// The Search tab (plans/02 I4.3): tokens through the suggestions, a scope bar (all mailboxes or the open one), local
-/// matches at once, the server's after Return, recent searches.
-struct SearchTabView: View {
+extension View {
+    /// The search of the mail list (plans/02 I4.3), in the list itself like Notes or Settings: a search field under the
+    /// navigation bar with tokens, a scope bar (all mailboxes or the open one), local matches at once, the server's
+    /// after Return and recent searches. While a search runs, its results take the place of the list.
+    func mailSearch(session: AccountSession, selection: MailSelection, style: MailRowStyle) -> some View {
+        MailSearchHost(session: session, selection: selection, style: style) { self }
+    }
+}
+
+private struct MailSearchHost<Content: View>: View {
     let session: AccountSession
+    let selection: MailSelection
+    let style: MailRowStyle
+    @ViewBuilder let content: Content
     @Environment(AppRouter.self) private var router
     @State private var model: SearchModel
     @State private var text = ""
     @State private var tokens: [SearchToken] = []
     @State private var scope: ScopeChoice = .all
+    @FocusState private var isFocused: Bool
 
-    init(session: AccountSession) {
+    init(session: AccountSession, selection: MailSelection, style: MailRowStyle, @ViewBuilder content: () -> Content) {
         self.session = session
+        self.selection = selection
+        self.style = style
+        self.content = content()
         _model = State(
             initialValue: SearchModel(
                 session: session, recents: DefaultsRecentSearchStore(key: "tm.recentSearches.\(session.id.rawValue)")))
     }
 
-    /// The mailbox the Mail tab has open, when it is a folder the search can be limited to.
+    /// The open folder, when it is one the search can be limited to.
     private var openMailbox: String? {
-        if case .mailbox(let id)? = router.selection { return id }
+        if case .mailbox(let id) = selection { return id }
         return nil
     }
 
@@ -105,16 +119,15 @@ struct SearchTabView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        MailSearchSwitch(model: model, style: style, hasQuery: !composedQuery.isEmpty, text: $text, tokens: $tokens) {
             content
-                .navigationTitle("Search")
-                .navigationDestination(for: String.self) { id in
-                    ConversationView(session: session, emailID: id)
-                }
         }
-        .searchable(text: $text, tokens: $tokens, placement: .automatic, prompt: "Search mail") { token in
+        .searchable(
+            text: $text, tokens: $tokens, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search"
+        ) { token in
             Label(token.title, systemImage: token.systemImage)
         }
+        .searchFocused($isFocused)
         .searchScopes($scope) {
             Text("All Mailboxes").tag(ScopeChoice.all)
             if openMailbox != nil {
@@ -127,7 +140,7 @@ struct SearchTabView: View {
             Task { await model.submit() }
         }
         .onChange(of: scope) { _, _ in applyScope() }
-        .onChange(of: openMailbox) { _, _ in applyScope() }
+        .onChange(of: router.searchRequests) { _, _ in isFocused = true }
         .task(id: composedQuery) {
             model.queryText = composedQuery
             await model.queryChanged()
@@ -166,11 +179,30 @@ struct SearchTabView: View {
             .searchCompletion(token)
             .accessibilityIdentifier("suggestion-\(token.queryText)")
     }
+}
 
-    // MARK: Results
+/// Shows the list, or while a search is active its recents and results. `isSearching` is only set below `.searchable`,
+/// so this is a view of its own.
+private struct MailSearchSwitch<Content: View>: View {
+    let model: SearchModel
+    let style: MailRowStyle
+    let hasQuery: Bool
+    @Binding var text: String
+    @Binding var tokens: [SearchToken]
+    @ViewBuilder let content: Content
+    @Environment(\.isSearching) private var isSearching
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        if isSearching || hasQuery {
+            search
+        } else {
+            content
+        }
+    }
 
     @ViewBuilder
-    private var content: some View {
+    private var search: some View {
         switch model.state {
         case .idle:
             if model.recentSearches.isEmpty {
@@ -213,10 +245,8 @@ struct SearchTabView: View {
     private var results: some View {
         List {
             ForEach(model.results) { email in
-                NavigationLink(value: email.id) {
-                    MessageRowView(email: email)
-                }
-                .accessibilityIdentifier("search-result-\(email.id)")
+                result(email)
+                    .accessibilityIdentifier("search-result-\(email.id)")
             }
             if case .pending = model.serverState {
                 ProgressView("Asking the server…")
@@ -228,5 +258,17 @@ struct SearchTabView: View {
             }
         }
         .listStyle(.plain)
+    }
+
+    /// The iPhone pushes the conversation like a row of the list; the iPad shows it beside the list.
+    @ViewBuilder
+    private func result(_ email: EmailSummary) -> some View {
+        switch style {
+        case .push:
+            NavigationLink(value: MailRoute.message(email.id)) { MessageRowView(email: email) }
+        case .select:
+            Button { router.emailID = email.id } label: { MessageRowView(email: email) }
+                .buttonStyle(.plain)
+        }
     }
 }

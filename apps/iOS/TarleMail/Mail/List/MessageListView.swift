@@ -35,6 +35,7 @@ struct MessageListView: View {
 
     var body: some View {
         content
+            .mailSearch(session: session, selection: selection, style: style)
             .navigationTitle(isEditing ? selectionTitle : title)
             .navigationBarTitleDisplayMode(.inline)
             .environment(\.editMode, $editMode)

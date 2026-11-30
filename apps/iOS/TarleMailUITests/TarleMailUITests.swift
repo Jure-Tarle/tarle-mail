@@ -383,21 +383,14 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(element(app, "message-e2").waitForExistence(timeout: 10), "undo did not bring the row back")
     }
 
-    func testSearchWithTokenFiltersUnread() {
+    /// Search sits in the message list, like in Notes, not on a tab of its own.
+    func testSearchInTheMessageListFiltersUnread() {
         let app = launch(signedIn: true)
         assertMailboxList(app)
-        let tab = app.tab(.search, "Search")
-        tab.tap()
+        XCTAssertFalse(app.tab(.search, "Search").exists, "search is part of the message list, not a tab")
+        openAllInboxes(app)
         let field = app.searchFields.firstMatch
-        // The iPad keeps the field behind the search button of the navigation bar.
-        if XCUIApplication.isPad {
-            let reveal = app.navigationBars.buttons["Search"]
-            XCTAssertTrue(reveal.waitForExistence(timeout: 15), "the search button is missing")
-            reveal.tap()
-        }
-        // The first tap can be swallowed while the list settles; a second one on the selected tab is harmless.
-        if !field.waitForExistence(timeout: 8) { tab.tap() }
-        XCTAssertTrue(field.waitForExistence(timeout: 15), "the search field did not appear")
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "the message list has no search field")
         field.tap()
         // The iPad's suggestion popover keeps the label of its rows but not their identifiers.
         let unread = XCUIApplication.isPad ? app.buttons["Unread"] : element(app, "suggestion-is:unread")
