@@ -21,6 +21,8 @@ Queues, Workers AI. Live at mail.tarle.de behind Cloudflare Access.
 - Never push to `main`, merge pull requests, deploy, or set Worker secrets: the owner does that.
   Deploy command for the owner: `CLOUDFLARE_ACCOUNT_ID=416bb9578035bf679fb43bec98d395c8 npm run deploy`
   from `main`. The wrangler login sees two accounts, so the account id is required.
+  `.github/workflows/deploy.yml` deploys every push to `main` (checks, remote D1 migrations,
+  deploy), so merging a pull request deploys it; setup in `docs/deploy-pipeline.md`.
 - Verify UI changes in a real browser (Playwright with `channel: "chrome"`) in light and dark, at
   desktop, 1024 px and 390 px, before reporting them done.
 
