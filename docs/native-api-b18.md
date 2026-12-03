@@ -17,7 +17,7 @@ Differences from the web routes:
 | Route | Same as web | Notes |
 | --- | --- | --- |
 | `GET /api/v1/agent/availability` | `/api/agent/availability` | `{ enabled }` |
-| `POST /api/v1/agent/chat` | `/api/agent/chat` | `{ mailboxId, conversationId?, text (1–4000), timeZone?, currentMessageId? }`. The answer is an NDJSON stream (`application/x-ndjson`) with the header `X-Conversation-Id`. Events: `conversation`, `text`, `reasoning`, `reclassify`, `tool` (`running`, `complete` with `result` and `recordId`, `failed`), `error`, `done`. A mailbox without read access `400` |
+| `POST /api/v1/agent/chat` | `/api/agent/chat` | `{ mailboxId, conversationId?, text (1–4000), timeZone?, currentMessageId? }`. The answer is an NDJSON stream (`application/x-ndjson`) with the header `X-Conversation-Id`. Events: `conversation`, `text`, `reasoning`, `reclassify`, `tool` (`running`, `complete` with `result` and `recordId`, `failed`), `error`, `done`. A mailbox without read access `400`. `mailboxId: "all"` chats across every mailbox the user can read: list, search and `email_stats` (also `groupBy: "mailbox"`) cover them together, changes run in the mail's own mailbox, `draft_email` is refused, the server's default model applies; such conversations have ids starting `convall_` and are listed and read with `mailboxId=all` |
 | `GET /api/v1/agent/conversations?mailboxId=` | `/api/agent/conversations` | newest 30 |
 | `GET /api/v1/agent/conversations/[id]?mailboxId=` | same path under `/api/agent` | up to 200 rows; tool rows hold the JSON result |
 | `DELETE /api/v1/agent/conversations/[id]` | same path under `/api/agent` | `{ ok: true }` |
@@ -30,6 +30,7 @@ Differences from the web routes:
 | `POST /api/v1/agent/jobs/[id]/retry` | same path under `/api/agent` | failed jobs only, otherwise `409` |
 | `GET`, `PUT /api/v1/agent/settings` | `/api/agent/settings` | per-mailbox model, writing preferences, auto-drafts, skip rules, daily limit, reviewer; `PUT` needs manage rights |
 | `POST /api/v1/agent/rewrite` | none | `{ mailboxId, text (1–8000), action, language? }` answers `{ text }`. `action` is `improve`, `shorten`, `expand`, `formal`, `friendly`, `fix` or `translate` (`language` required). Needs send permission in the mailbox; uses the mailbox's model and writing preferences; the text is passed as untrusted data; usage is recorded with source `rewrite`; same rate limit as chat |
+| `POST /api/v1/agent/compose` | `POST /api/agent/compose` | `{ mailboxId, mode: "write" \| "revise", instruction (1–4000), body?, subject?, context? }` answers `{ subject, body }`; `subject` only when writing with an empty subject, otherwise null. `revise` needs a body. Needs send permission in the mailbox; the quoted mail in `context` and the draft are untrusted data; usage is recorded with source `compose`; own rate limit `compose:<user>` |
 
 ## Tests
 

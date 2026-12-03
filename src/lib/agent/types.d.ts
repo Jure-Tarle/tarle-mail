@@ -20,6 +20,9 @@ export type AgentToolContext = {
 	env: CloudflareEnv;
 	user: SessionUser;
 	mailboxId: string;
+	/** All-mailboxes mode: the readable mailboxes the list, search and count tools cover; `mailboxId` is the primary one. */
+	mailboxIds?: string[];
+	mailboxAddresses?: Record<string, string>;
 	origin: "chat" | "auto" | "mcp";
 	timeZone?: string;
 };

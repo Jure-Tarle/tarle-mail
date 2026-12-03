@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNull, lt, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import { scheduledMessageCondition } from "@/lib/email/scheduled";
 import { getDb } from "@/db";
@@ -75,7 +75,18 @@ function publicMessage(row: typeof messages.$inferSelect) {
 	};
 }
 
+/** The messages the context covers: its mailbox, or in all-mailboxes mode the readable mailboxes. */
+function mailboxScope(context: AgentToolContext) {
+	return context.mailboxIds ? inArray(messages.mailboxId, context.mailboxIds) : eq(messages.mailboxId, context.mailboxId);
+}
+
 async function requireAccess(context: AgentToolContext, write = false, manage = false) {
+	// All-mailboxes mode only reads: `mailboxIds` holds just the mailboxes the user can read. Changes run in the
+	// mail's own mailbox (see runEmailTool), with that mailbox's access check.
+	if (context.mailboxIds) {
+		if (write || manage) throw new Error("Choose a mailbox for this");
+		return null;
+	}
 	const access = await getMailboxAccessLevel(getDb(context.env), context.user, context.mailboxId);
 	if (!access?.canRead || (write && !access.canSendOnBehalf) || (manage && !access.canManage)) {
 		throw new Error("Mailbox not found or permission denied");
@@ -85,7 +96,7 @@ async function requireAccess(context: AgentToolContext, write = false, manage = 
 
 async function ownMessage(context: AgentToolContext, messageId: string, notFoundMessage = "Message not found") {
 	await requireAccess(context);
-	const [row] = await getDb(context.env).select().from(messages).where(and(eq(messages.id, messageId), eq(messages.mailboxId, context.mailboxId))).limit(1);
+	const [row] = await getDb(context.env).select().from(messages).where(and(eq(messages.id, messageId), mailboxScope(context))).limit(1);
 	if (!row || (row.status === "draft" && row.userId !== context.user.id)) throw new Error(notFoundMessage);
 	return row;
 }
@@ -118,13 +129,27 @@ async function createDraft(context: AgentToolContext, input: { to: string; cc?: 
 	return { draftId, revision: 1, sourceMessageId: source?.id ?? null, status: "draft_created", composerUrl: `/drafts/${draftId}` };
 }
 
+/** All-mailboxes mode: a tool about given emails runs in the mailbox those emails are in. */
+async function inOwnMailbox(context: AgentToolContext, name: EmailToolName, input: Record<string, unknown>): Promise<AgentToolContext> {
+	if (name === "draft_email") throw new Error("Writing a new email needs one mailbox: ask the user to pick it in the chat");
+	const ids = name === "move_emails" ? [...new Set(input.emailIds as string[])] : [(input.emailId ?? input.draftId) as string];
+	const rows = await getDb(context.env).select({ mailboxId: messages.mailboxId }).from(messages).where(and(inArray(messages.id, ids), mailboxScope(context)));
+	const mailboxIds = [...new Set(rows.map((row) => row.mailboxId).filter((id): id is string => !!id))];
+	if (rows.length !== ids.length || !mailboxIds.length) throw new Error("Message not found");
+	if (mailboxIds.length > 1) throw new Error("These emails are in different mailboxes: move the emails of one mailbox at a time");
+	return { ...context, mailboxId: mailboxIds[0], mailboxIds: undefined, mailboxAddresses: undefined };
+}
+
 export async function runEmailTool(context: AgentToolContext, name: EmailToolName, rawInput: unknown): Promise<unknown> {
 	const input = emailToolSchemas[name].parse(rawInput) as Record<string, unknown>;
+	if (context.mailboxIds && name !== "list_emails" && name !== "search_emails") {
+		return runEmailTool(await inOwnMailbox(context, name, input), name, input);
+	}
 	const db = getDb(context.env);
 	if (name === "list_emails" || name === "search_emails") {
 		await requireAccess(context);
 		const folder = (name === "list_emails" ? input.folder : input.folder) as string | undefined;
-		const conditions = [eq(messages.mailboxId, context.mailboxId)];
+		const conditions = [mailboxScope(context)];
 		if (folder === "draft") conditions.push(eq(messages.status, "draft"), eq(messages.userId, context.user.id));
 		else if (folder === "sent") conditions.push(eq(messages.status, "sent"));
 		else if (folder === "scheduled") conditions.push(scheduledMessageCondition(db));
@@ -204,7 +229,7 @@ export async function runEmailTool(context: AgentToolContext, name: EmailToolNam
 export const emailStatsSchema = z.object({
 	folder: z.enum(["inbox", "sent", "archived", "spam", "all"]).default("inbox"),
 	days: z.number().int().min(1).max(90).default(7).describe("How many days back from today, in the user's timezone"),
-	groupBy: z.enum(["sender", "day"]).describe("sender: the senders with most emails; day: emails per day"),
+	groupBy: z.enum(["sender", "day", "mailbox"]).describe("sender: the senders with most emails; day: emails per day; mailbox: emails per mailbox (useful in all mailboxes mode)"),
 	top: z.number().int().min(1).max(15).default(8).describe("With groupBy sender: how many senders to list; the rest is summed as other"),
 });
 
@@ -216,18 +241,24 @@ export async function runEmailStats(context: AgentToolContext, rawInput: unknown
 	const zone = context.timeZone || "UTC";
 	const dayKey = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 	const since = new Date(Date.now() - input.days * 86_400_000);
-	const conditions = [eq(messages.mailboxId, context.mailboxId), gte(messages.createdAt, since)];
+	const conditions = [mailboxScope(context), gte(messages.createdAt, since)];
 	if (input.folder === "inbox") conditions.push(eq(messages.status, "received"), isNull(messages.folderId));
 	else if (input.folder === "sent") conditions.push(eq(messages.status, "sent"));
 	else if (input.folder === "archived" || input.folder === "spam") conditions.push(eq(messages.status, input.folder));
 	else conditions.push(or(eq(messages.status, "received"), eq(messages.status, "sent"), eq(messages.status, "archived"))!);
-	const rows = await getDb(context.env).select({ fromAddr: messages.fromAddr, createdAt: messages.createdAt }).from(messages).where(and(...conditions)).orderBy(desc(messages.createdAt)).limit(STATS_ROW_LIMIT);
+	const rows = await getDb(context.env).select({ fromAddr: messages.fromAddr, createdAt: messages.createdAt, mailboxId: messages.mailboxId }).from(messages).where(and(...conditions)).orderBy(desc(messages.createdAt)).limit(STATS_ROW_LIMIT);
 	const truncated = rows.length === STATS_ROW_LIMIT;
 	if (input.groupBy === "day") {
 		const counts = new Map<string, number>();
 		for (let offset = input.days - 1; offset >= 0; offset--) counts.set(dayKey(new Date(Date.now() - offset * 86_400_000)), 0);
 		for (const row of rows) { const key = dayKey(row.createdAt); if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1); }
 		return { folder: input.folder, timeZone: zone, days: [...counts].map(([date, count]) => ({ date, count })), total: rows.length, truncated };
+	}
+	if (input.groupBy === "mailbox") {
+		const perMailbox = new Map<string, number>();
+		for (const row of rows) if (row.mailboxId) perMailbox.set(row.mailboxId, (perMailbox.get(row.mailboxId) ?? 0) + 1);
+		const mailboxes = [...perMailbox].map(([id, count]) => ({ mailbox: context.mailboxAddresses?.[id] ?? id, count })).sort((a, b) => b.count - a.count);
+		return { folder: input.folder, days: input.days, mailboxes, total: rows.length, truncated };
 	}
 	const counts = new Map<string, { sender: string; count: number }>();
 	for (const row of rows) {

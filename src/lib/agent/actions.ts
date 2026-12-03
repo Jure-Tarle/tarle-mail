@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { agentChatMessages, agentConversations } from "@/db/schema";
 import type { SessionUser } from "@/lib/auth/types";
 import { runEmailTool } from "./tools";
+import { ALL_MAILBOXES, isAllMailboxesConversation, resolveAgentScope } from "./scope";
 import type { EmailToolName } from "./types";
 
 const proposalSchema = z.discriminatedUnion("action", [
@@ -29,7 +30,11 @@ export async function confirmAgentAction(env: CloudflareEnv, user: SessionUser, 
 			: proposal.data.action === "move_emails" ? { emailIds: proposal.data.emailIds, destination: proposal.data.destination }
 			: proposal.data.action === "mark_email_read" ? { emailId: proposal.data.emailId, read: proposal.data.read }
 			: { draftId: proposal.data.draftId, expectedRevision: proposal.data.expectedRevision };
-		const result = await runEmailTool({ env, user, mailboxId: row.conversation.mailboxId, origin: "mcp" }, proposal.data.action as EmailToolName, input);
+		// A proposal from an all-mailboxes chat runs in the mailbox of its emails, as the chat would have.
+		const context = isAllMailboxesConversation(row.conversation.id)
+			? await resolveAgentScope({ env, user, mailboxId: ALL_MAILBOXES, origin: "mcp" })
+			: { env, user, mailboxId: row.conversation.mailboxId, origin: "mcp" as const };
+		const result = await runEmailTool(context, proposal.data.action as EmailToolName, input);
 		const updated = { ...JSON.parse(row.message.content), status: "approved", result };
 		await db.update(agentChatMessages).set({ content: JSON.stringify(updated) }).where(eq(agentChatMessages.id, toolMessageId));
 		return updated;
