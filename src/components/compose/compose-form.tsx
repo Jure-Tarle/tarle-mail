@@ -28,6 +28,8 @@ import { formatScheduledSendTime } from "@/components/messages/scheduled-send-ut
 import { buildSendFormData, fetchDraft, formatAttachmentSize } from "./utils";
 import { RecipientInput } from "./recipient-input";
 import { RichTextEditor } from "./rich-text-editor";
+import { ComposeAiWriter } from "./compose-ai-writer";
+import { useAssistantAvailability } from "@/app/(dashboard)/use-assistant-availability";
 import { ScheduleSendMenu } from "./schedule-send-menu";
 import { isPastSchedule } from "./schedule-send-utils";
 import { DELIVERY_WAIT_MS, SCHEDULED_NOTICE_MS, SENT_NOTICE_MS, resolveSendNotice, splitSendTemplate } from "./send-notice-utils";
@@ -75,6 +77,7 @@ export function ComposeForm({
 	const [subject, setSubject] = useState("");
 	// The body is HTML; quoted/forwarded content is kept aside and folded.
 	const [html, setHtml] = useState("");
+	const assistantEnabled = useAssistantAvailability();
 	const [quotedHtml, setQuotedHtml] = useState<string | null>(null);
 	const [attachments, setAttachments] = useState<ComposeAttachment[]>([]);
 	// Attachments the draft already holds server-side (a forwarded message's files).
@@ -981,6 +984,19 @@ export function ComposeForm({
 								className="hidden"
 								onChange={(event) => addAttachments(event.target.files)}
 							/>
+							{assistantEnabled && (
+								<ComposeAiWriter
+									html={html}
+									subject={subject}
+									quotedHtml={quotedHtml}
+									mailboxId={selectedMailbox?.id}
+									disabled={loading || loadingDraft}
+									onApply={({ html: nextHtml, subject: nextSubject }) => {
+										setHtml(nextHtml);
+										if (nextSubject !== null) setSubject(nextSubject);
+									}}
+								/>
+							)}
 							<Tooltip label={t("compose.attachTooltip", { max: attachmentPolicy.maxMb })}>
 								<button
 									type="button"

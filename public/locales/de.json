@@ -2789,5 +2789,22 @@
 	"general.mailboxStorageLimit": "Standardspeicher pro Postfach (GB)",
 	"general.mailboxDailyLimit": "Standard-Tageslimit für das Senden pro Postfach",
 	"general.mailboxLimitsHint": "Gilt für jedes Postfach ohne eigenes Limit; ein eigenes Limit wird in den Einstellungen des Postfachs gesetzt. Ein volles Postfach weist neue E-Mail ab, vorhandene E-Mail wird nie entfernt. Das Tageslimit zählt die seit Mitternacht UTC gesendeten Nachrichten.",
-	"general.mailboxLimitsSaved": "Postfachlimits gespeichert"
+	"general.mailboxLimitsSaved": "Postfachlimits gespeichert",
+	"compose.ai.button": "Mit KI schreiben",
+	"compose.ai.title": "Mit KI schreiben",
+	"compose.ai.close": "Schließen",
+	"compose.ai.instruction": "Was soll in der Mail stehen?",
+	"compose.ai.writePlaceholder": "Sag oder tippe, was in der Mail stehen soll, z. B. „Sag für Freitag zu und frag nach der Adresse“",
+	"compose.ai.revisePlaceholder": "Wie soll der Text sich ändern? z. B. „Kürzer und höflicher“",
+	"compose.ai.write": "Schreiben",
+	"compose.ai.writeNew": "Neu schreiben",
+	"compose.ai.revise": "Überarbeiten",
+	"compose.ai.writing": "Schreibt…",
+	"compose.ai.undo": "Rückgängig",
+	"compose.ai.failed": "Der Text konnte nicht geschrieben werden",
+	"compose.ai.quickLabel": "Schnelle Änderungen",
+	"compose.ai.quick.shorter": "Kürzer",
+	"compose.ai.quick.friendlier": "Freundlicher",
+	"compose.ai.quick.formal": "Förmlicher",
+	"compose.ai.quick.fix": "Rechtschreibung korrigieren"
 }
