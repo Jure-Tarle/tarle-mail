@@ -10,6 +10,7 @@ import { confirmAgentSend, getAgentSendRequest, requestAgentSend } from "@/lib/a
 import { getAgentEnabled, getAgentProviderPublicConfig } from "@/lib/agent/provider";
 import { parseSenderRules } from "@/lib/agent/sender-rules";
 import { rewriteText, REWRITE_ACTIONS } from "@/lib/agent/rewrite";
+import { COMPOSE_WRITE_LIMITS, writeComposeText } from "@/lib/agent/compose-write";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { readJsonBody } from "@/lib/http/request";
@@ -212,6 +213,33 @@ export async function agentRewrite(env: CloudflareEnv, user: User, body: unknown
 	try {
 		const text = await rewriteText(env, { ...parsed.data, modelId: settings?.modelId ?? null, instructions: settings?.instructions ?? "" });
 		return Response.json({ text }, { headers: { "Cache-Control": "no-store" } });
+	} catch (error) {
+		return Response.json({ error: agentProviderErrorMessage(error) }, { status: 502 });
+	}
+}
+
+const composeSchema = z.object({
+	mailboxId: z.string().min(1).max(100),
+	mode: z.enum(["write", "revise"]),
+	instruction: z.string().trim().min(1).max(COMPOSE_WRITE_LIMITS.instruction),
+	body: z.string().max(COMPOSE_WRITE_LIMITS.body).default(""),
+	subject: z.string().max(COMPOSE_WRITE_LIMITS.subject).default(""),
+	context: z.string().max(COMPOSE_WRITE_LIMITS.context).default(""),
+});
+
+/** Writes or revises a mail body from an instruction for the native composer; answers `{ subject, body }`. */
+export async function agentCompose(env: CloudflareEnv, user: User, body: unknown) {
+	const parsed = composeSchema.safeParse(body);
+	if (!parsed.success) return Response.json({ error: "Invalid request" }, { status: 400 });
+	const { mailboxId, ...input } = parsed.data;
+	if (input.mode === "revise" && !input.body.trim()) return Response.json({ error: "There is no text to revise" }, { status: 400 });
+	if (!(await getAgentEnabled(env))) return Response.json({ error: "The assistant is turned off" }, { status: 403 });
+	const access = await getMailboxAccessLevel(getDb(env), user, mailboxId);
+	if (!access?.canSendOnBehalf) return Response.json({ error: "Mailbox not found or permission denied" }, { status: 403 });
+	if (!await allowAgentRequest(env, `compose:${user.id}`)) return Response.json({ error: "Rate limit exceeded" }, { status: 429 });
+	try {
+		const result = await writeComposeText({ env, user, mailboxId, origin: "chat" }, input);
+		return Response.json(result, { headers: { "Cache-Control": "no-store" } });
 	} catch (error) {
 		return Response.json({ error: agentProviderErrorMessage(error) }, { status: 502 });
 	}

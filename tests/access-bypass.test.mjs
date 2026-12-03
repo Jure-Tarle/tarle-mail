@@ -115,6 +115,7 @@ test("bypass matcher accepts every group of native app routes under /api/v1 and 
 		"/api/v1/agent/approvals/apr1/confirm",
 		"/api/v1/agent/transcribe",
 		"/api/v1/agent/rewrite",
+		"/api/v1/agent/compose",
 		// me, admin session and step-up (B1, B2)
 		"/api/v1/me",
 		"/api/v1/me/admin-session",
