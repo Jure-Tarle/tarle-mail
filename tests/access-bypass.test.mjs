@@ -110,6 +110,11 @@ test("bypass matcher does not confuse prefixes or open the app", () => {
 
 test("bypass matcher accepts every group of native app routes under /api/v1 and /api/mobile", () => {
 	for (const path of [
+		// assistant (B18)
+		"/api/v1/agent/chat",
+		"/api/v1/agent/approvals/apr1/confirm",
+		"/api/v1/agent/transcribe",
+		"/api/v1/agent/rewrite",
 		// me, admin session and step-up (B1, B2)
 		"/api/v1/me",
 		"/api/v1/me/admin-session",

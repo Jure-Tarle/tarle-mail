@@ -10,6 +10,6 @@ export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
 export const ADMIN_API_KEY_SCOPES = ["domains", "accounts", "mailboxes", "storage"] as const;
 
 /** Scopes the native apps' `/api/v1` routes check. `admin:*` scopes also need an admin token and the admin role. */
-export const NATIVE_SCOPES = ["mail:extras", "settings", "contacts", "drive", "admin:users", "admin:domains", "admin:system"] as const;
+export const NATIVE_SCOPES = ["mail:extras", "settings", "contacts", "drive", "agent", "admin:users", "admin:domains", "admin:system"] as const;
 
 export type NativeScope = (typeof NATIVE_SCOPES)[number];

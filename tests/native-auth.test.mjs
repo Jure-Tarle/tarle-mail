@@ -79,7 +79,7 @@ async function rejected(result, status, error) {
 }
 
 test("NATIVE_SCOPES lists the native scopes", () => {
-	assert.deepEqual([...NATIVE_SCOPES], ["mail:extras", "settings", "contacts", "drive", "admin:users", "admin:domains", "admin:system"]);
+	assert.deepEqual([...NATIVE_SCOPES], ["mail:extras", "settings", "contacts", "drive", "agent", "admin:users", "admin:domains", "admin:system"]);
 });
 
 test("a missing or malformed Authorization header is a 401", async (t) => {
