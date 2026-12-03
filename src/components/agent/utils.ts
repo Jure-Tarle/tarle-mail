@@ -89,20 +89,30 @@ export function saveAgentConversationId(mailboxId: string, conversationId: strin
 	} catch { /* Storage is optional. */ }
 }
 
+const AGENT_INPUT_MAX_LINES = 8;
+
+/** Height for the assistant input: grows with its content (or a wrapping placeholder) and scrolls only past eight lines. */
+export function agentInputLayout({ contentHeight, lineHeight, spacing }: { contentHeight: number; lineHeight: number; spacing: number }) {
+	const minHeight = lineHeight + spacing;
+	const maxHeight = lineHeight * AGENT_INPUT_MAX_LINES + spacing;
+	return { height: Math.min(maxHeight, Math.max(minHeight, contentHeight)), scroll: contentHeight > maxHeight };
+}
+
 export function resizeAgentInput(input: HTMLTextAreaElement | null) {
 	if (!input) return;
 	const style = getComputedStyle(input);
+	const border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
 	const lineHeight = parseFloat(style.lineHeight) || 20;
-	const spacing = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
-	const minHeight = lineHeight + spacing;
-	const maxHeight = lineHeight * 4 + spacing;
-	if (!input.value) {
-		input.style.height = `${minHeight}px`;
-		return;
-	}
+	const spacing = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + border;
+	// An empty field is measured with its placeholder, which wraps on narrow panels.
+	const value = input.value;
+	if (!value) input.value = input.placeholder;
 	input.style.height = "auto";
-	input.style.height = `${Math.min(maxHeight, Math.max(minHeight, input.scrollHeight + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)))}px`;
-	input.style.overflowY = input.scrollHeight + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth) > maxHeight ? "auto" : "hidden";
+	const contentHeight = input.scrollHeight + border;
+	if (!value) input.value = "";
+	const layout = agentInputLayout({ contentHeight, lineHeight, spacing });
+	input.style.height = `${layout.height}px`;
+	input.style.overflowY = layout.scroll ? "auto" : "hidden";
 }
 
 export function isAgentScrollAtBottom(container: HTMLElement): boolean {

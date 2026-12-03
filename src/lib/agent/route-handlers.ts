@@ -1,7 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { agentConversations, agentJobs, mailboxAgentSettings, users } from "@/db/schema";
+import { agentConversations, agentJobs, mailboxAccess, mailboxAgentSettings, users } from "@/db/schema";
 import { createAgentChatStream, getAgentChatHistory, listAgentConversations } from "@/lib/agent/chat";
 import { allowAgentRequest } from "@/lib/agent/rate-limit";
 import { agentProviderErrorMessage } from "@/lib/agent/errors";
@@ -12,6 +12,8 @@ import { parseSenderRules } from "@/lib/agent/sender-rules";
 import { rewriteText, REWRITE_ACTIONS } from "@/lib/agent/rewrite";
 import { COMPOSE_WRITE_LIMITS, writeComposeText } from "@/lib/agent/compose-write";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
+import { isTeamMailboxSharingEnabled } from "@/lib/mailboxes/access-utils";
+import { pickMailboxSenders } from "@/lib/mailboxes/permissions";
 import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { readJsonBody } from "@/lib/http/request";
 import { getRequestTimeZone } from "@/lib/time/utils";
@@ -158,8 +160,12 @@ export async function agentGetSettings(env: CloudflareEnv, user: User, mailboxId
 	const [settings] = await db.select().from(mailboxAgentSettings).where(eq(mailboxAgentSettings.mailboxId, mailboxId)).limit(1);
 	const reviewers: { id: string; name: string; email: string }[] = [];
 	if (access.canManage) {
-		const candidates = await db.select({ id: users.id, name: users.name, email: users.email, disabled: users.disabled }).from(users).limit(200);
-		for (const candidate of candidates) if (!candidate.disabled && (await getMailboxAccessLevel(db, { id: candidate.id, role: "user" }, mailboxId))?.canSendOnBehalf) reviewers.push({ id: candidate.id, name: candidate.name, email: candidate.email });
+		const [candidates, delegated, sharingEnabled] = await Promise.all([
+			db.select({ id: users.id, name: users.name, email: users.email, disabled: users.disabled }).from(users).limit(200),
+			db.select({ userId: mailboxAccess.userId, permission: mailboxAccess.permission }).from(mailboxAccess).where(eq(mailboxAccess.mailboxId, mailboxId)),
+			isTeamMailboxSharingEnabled(db),
+		]);
+		reviewers.push(...pickMailboxSenders(candidates, access.mailbox, delegated, sharingEnabled));
 	}
 	const agentProvider = await getAgentProviderPublicConfig(env);
 	const provider = agentProvider.configured ? { kind: agentProvider.provider === "cloudflare" ? "Cloudflare Workers AI" : agentProvider.preset === "custom" ? "OpenAI-compatible API" : agentProvider.preset, model: agentProvider.model } : null;

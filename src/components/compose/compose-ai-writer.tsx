@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { LoaderCircle, Mic, Sparkles, Square, Undo2, X } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Tooltip } from "@/components/ui/tooltip";
+import { DictationWaveform } from "@/components/agent/dictation-waveform";
 import { isDictationSupported, useDictation } from "@/components/agent/use-dictation";
 import { authFetch } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
@@ -178,8 +179,9 @@ export function ComposeAiWriter({ html, subject, quotedHtml, mailboxId, disabled
 							maxLength={4_000}
 							placeholder={hasText ? t("compose.ai.revisePlaceholder") : t("compose.ai.writePlaceholder")}
 							aria-label={t("compose.ai.instruction")}
-							className="block w-full resize-none rounded-xl bg-neutral-100 px-3 py-2.5 pr-11 text-sm leading-5 text-neutral-900 outline-none placeholder:text-neutral-500 focus:ring-2 focus:ring-blue-600/40 disabled:opacity-60"
+							className={`block w-full resize-none rounded-xl bg-neutral-100 px-3 py-2.5 pr-11 text-sm leading-5 outline-none focus:ring-2 focus:ring-blue-600/40 disabled:opacity-60 ${recording ? "text-transparent placeholder:text-transparent" : "text-neutral-900 placeholder:text-neutral-500"}`}
 						/>
+						{recording && dictation.stream && <DictationWaveform stream={dictation.stream} className="pointer-events-none absolute inset-y-0 left-3 right-11 my-auto overflow-hidden" />}
 						{dictationSupported && (
 							<button
 								type="button"
@@ -197,7 +199,7 @@ export function ComposeAiWriter({ html, subject, quotedHtml, mailboxId, disabled
 							</button>
 						)}
 					</div>
-					{recording && <p role="status" className="mt-1.5 text-xs text-red-600">{t("agent.dictation.recording")}</p>}
+					{recording && <p role="status" className="sr-only">{t("agent.dictation.recording")}</p>}
 					{error && <p role="alert" className="mt-1.5 text-xs text-red-600">{error}</p>}
 					{hasText && (
 						<div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("compose.ai.quickLabel")}>

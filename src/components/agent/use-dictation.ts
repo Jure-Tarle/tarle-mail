@@ -27,6 +27,7 @@ export function isDictationSupported(): boolean {
  */
 export function useDictation({ language, onText, onError }: { language: string; onText: (text: string) => void; onError: (message: string) => void }) {
 	const [state, setState] = useState<DictationState>("idle");
+	const [stream, setStream] = useState<MediaStream | null>(null);
 	const recorder = useRef<MediaRecorder | null>(null);
 	const chunks = useRef<Blob[]>([]);
 	const discard = useRef(false);
@@ -39,6 +40,7 @@ export function useDictation({ language, onText, onError }: { language: string; 
 		limitTimer.current = null;
 		recorder.current?.stream.getTracks().forEach((track) => track.stop());
 		recorder.current = null;
+		setStream(null);
 	};
 
 	useEffect(() => () => { discard.current = true; if (recorder.current?.state === "recording") recorder.current.stop(); release(); }, []);
@@ -83,6 +85,7 @@ export function useDictation({ language, onText, onError }: { language: string; 
 			void transcribe(blob);
 		};
 		recorder.current = next;
+		setStream(stream);
 		next.start();
 		setState("recording");
 		limitTimer.current = window.setTimeout(() => { if (next.state === "recording") next.stop(); }, MAX_RECORDING_MS);
@@ -100,5 +103,6 @@ export function useDictation({ language, onText, onError }: { language: string; 
 		setState("idle");
 	}, []);
 
-	return { state, toggle, cancel };
+	/** The live microphone stream while recording, for a level display. */
+	return { state, stream, toggle, cancel };
 }
