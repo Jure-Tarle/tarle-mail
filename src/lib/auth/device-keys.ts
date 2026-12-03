@@ -5,7 +5,7 @@ import { generateApiKey, parseScopes, scopesToJson } from "@/lib/api-keys";
 import { newId } from "@/lib/ids";
 
 /** Non-admin scopes a native app may ask for on top of `jmap`. `drive` is added separately because it depends on the account. */
-const REQUESTABLE_DEVICE_SCOPES = ["mail:extras", "settings", "contacts"] as const;
+const REQUESTABLE_DEVICE_SCOPES = ["mail:extras", "settings", "contacts", "agent"] as const;
 
 /**
  * `jmap` plus the requested scopes the server allows: the non-admin extras, and `drive` only when the

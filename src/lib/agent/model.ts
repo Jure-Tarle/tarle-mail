@@ -69,7 +69,8 @@ function failoverFetch(env: CloudflareEnv, keys: AgentProviderConfig["apiKeys"])
 			// Each SDK sends the key in its own header: Anthropic in x-api-key, the others as a bearer token.
 			if (headers.has("x-api-key")) headers.set("x-api-key", key.secret);
 			if (headers.has("authorization")) headers.set("authorization", `Bearer ${key.secret}`);
-			const response = await fetch(input, { ...init, headers });
+			// A redirect would carry the key to another host; providers answer API calls directly.
+			const response = await fetch(input, { ...init, headers, redirect: "manual" });
 			const failure = classifyProviderKeyFailure(response.status, response.headers.get("retry-after"));
 			if (key.id) await recordAgentKeyResult(env, key.id, failure ? { ...failure, status: response.status } : null);
 			if (!failure || index === keys.length - 1) return response;

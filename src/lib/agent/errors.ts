@@ -20,9 +20,11 @@ export function agentProviderErrorMessage(error: unknown): string {
 	const body = parseResponseBody(details?.responseBody ?? cause?.responseBody ?? details?.data);
 	const providerError = asRecord(body?.error);
 	const metadata = asRecord(providerError?.metadata);
-	const status = details?.statusCode ?? cause?.statusCode ?? providerError?.code;
+	const status = details?.statusCode ?? cause?.statusCode ?? providerError?.code ?? details?.code;
 	const code = typeof status === "number" && status >= 400 && status < 600 ? status : typeof status === "string" && /^[45]\d\d$/.test(status) ? Number(status) : null;
 	const message = readableText(metadata?.raw) ?? readableText(providerError?.message) ?? readableText(body?.error) ?? readableText(body?.message) ?? readableText(details?.message) ?? readableText(error);
+	// A rejected key: the provider's text can echo part of the key or the account, which the person asking must not see.
+	if (code === 401 || code === 403) return "The AI provider rejected the saved key. Ask an administrator to check the assistant settings.";
 	if ((!message || message === "Provider returned error") && code === 429) return "The AI provider is temporarily rate-limited. Retry shortly or choose another model.";
 	if (!message) return "The assistant could not finish this request";
 	return code ? `AI provider error ${code}: ${message}` : message;
