@@ -4,18 +4,10 @@ import { domains, mailboxAccess, mailboxes, users } from "@/db/schema";
 import { getAccountStatus } from "@/lib/accounts/deletion-utils";
 import type { SessionUser } from "@/lib/auth/types";
 import { isTeamMailboxSharingEnabled } from "./access-utils";
+import { hasMailboxPermission } from "./permissions";
 import type { MailboxAccessLevel, MailboxPermission } from "./types";
 
-const permissionRank: Record<MailboxPermission, number> = {
-	read_only: 1,
-	send_on_behalf: 2,
-	send_as: 3,
-	full_access: 4,
-};
-
-export function hasMailboxPermission(permission: MailboxPermission, required: MailboxPermission): boolean {
-	return permissionRank[permission] >= permissionRank[required];
-}
+export { hasMailboxPermission };
 
 export async function getMailboxAccessLevel(
 	db: AppDatabase,
