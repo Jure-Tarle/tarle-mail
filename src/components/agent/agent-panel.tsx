@@ -22,6 +22,7 @@ import { approveAgentAction, requestDraftReview } from "./client-actions";
 import type { AgentConversation, AgentConversationsResponse, AgentErrorResponse, AgentEvent, AgentHistoryResponse, AgentJob, AgentJobsResponse, AgentMessage, AgentPanelProps, AgentPanelView, AgentSettings, AgentSettingsResponse, QueuedAgentMessage } from "./types";
 import { activeAgentTool, activeAgentToolLabel, appendAgentReasoning, consumeAgentStream, editQueuedAgentMessage, enqueueAgentMessage, groupAgentMessages, isAgentScrollAtBottom, markAgentDraftSent, normalizeAgentHistory, readAgentConversationId, removeQueuedAgentMessage, resizeAgentInput, saveAgentConversationId, shouldSubmitAgentInput, steerQueuedAgentMessage, uniqueAgentDraftActions } from "./utils";
 import { Select } from "@/components/ui/select";
+import { DictationWaveform } from "./dictation-waveform";
 import { isDictationSupported, useDictation } from "./use-dictation";
 
 const subscribeNothing = () => () => {};
@@ -89,27 +90,29 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 
 	const refresh = useCallback(async () => {
 		if (!mailboxId) return;
-		const [settingsResponse, conversationsResponse, jobsResponse] = await Promise.all([
-			authFetch(`/api/agent/settings?mailboxId=${encodeURIComponent(mailboxId)}`),
-			authFetch(`/api/agent/conversations?mailboxId=${encodeURIComponent(mailboxId)}`),
-			authFetch(`/api/agent/jobs?mailboxId=${encodeURIComponent(mailboxId)}`),
-		]);
-		if (!settingsResponse.ok) {
-			const data = await settingsResponse.json().catch(() => ({})) as AgentErrorResponse;
-			setError(data.error || t("agent.panel.settingsLoadFailed"));
-			return;
-		}
-		if (settingsResponse.ok) {
-			const data = await settingsResponse.json() as AgentSettingsResponse;
+		// Each answer is applied as soon as it arrives, so a slow chat or job list does not hold up the settings.
+		const query = `mailboxId=${encodeURIComponent(mailboxId)}`;
+		const loadSettings = authFetch(`/api/agent/settings?${query}`).then(async (response) => {
+			if (!response.ok) {
+				const data = await response.json().catch(() => ({})) as AgentErrorResponse;
+				setError(data.error || t("agent.panel.settingsLoadFailed"));
+				return;
+			}
+			const data = await response.json() as AgentSettingsResponse;
 			setSettings(data.settings);
 			setAvailableModels(data.models ?? []);
 			setCanManage(data.canManage);
 			setProviderConfigured(data.providerConfigured);
 			setAutoReplyEnabled(data.autoReplyEnabled);
 			setReviewers(data.reviewers ?? []);
-		}
-		if (conversationsResponse.ok) setConversations(((await conversationsResponse.json()) as AgentConversationsResponse).conversations ?? []);
-		if (jobsResponse.ok) setJobs(((await jobsResponse.json()) as AgentJobsResponse).jobs ?? []);
+		});
+		const loadConversations = authFetch(`/api/agent/conversations?${query}`).then(async (response) => {
+			if (response.ok) setConversations(((await response.json()) as AgentConversationsResponse).conversations ?? []);
+		});
+		const loadJobs = authFetch(`/api/agent/jobs?${query}`).then(async (response) => {
+			if (response.ok) setJobs(((await response.json()) as AgentJobsResponse).jobs ?? []);
+		});
+		await Promise.all([loadSettings, loadConversations, loadJobs]);
 	}, [mailboxId, t]);
 
 	useEffect(() => {
@@ -379,7 +382,7 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 
 	const draftActions = uniqueAgentDraftActions(messages);
 	const activeTool = busy ? activeAgentTool(messages) : null;
-	return <section id="email-assistant-panel" className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-3xl border border-neutral-200/70 bg-white text-neutral-900 shadow-xl shadow-neutral-300/30 max-md:rounded-b-none max-md:border-0 max-md:shadow-none" aria-label={t("agent.panel.label")}>
+	return <section id="email-assistant-panel" data-open={open ? "" : undefined} className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-3xl border border-neutral-200/70 bg-white text-neutral-900 shadow-xl shadow-neutral-300/30 max-md:rounded-b-none max-md:border-0 max-md:shadow-none" aria-label={t("agent.panel.label")}>
 		<header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-neutral-100 pl-4 pr-2">
 			<div className="flex min-w-0 items-center gap-2.5">{view === "settings" ? <button type="button" className="-ml-2 rounded-full p-2 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900" onClick={() => setView("chat")} aria-label={t("agent.panel.backToAssistant")} title={t("agent.panel.backToAssistant")}><ArrowLeft size={18} /></button> : <Sparkles className="h-5 w-5 shrink-0 fill-blue-400/20 text-blue-600/70" aria-hidden="true" />}<div className="min-w-0"><strong className="block truncate text-sm font-semibold">{view === "settings" ? t("agent.panel.settings") : t("agent.panel.assistant")}</strong></div></div>
 			<div className="flex shrink-0 items-center gap-0.5"><details ref={menuRef} className="relative"><summary className={`list-none cursor-pointer rounded-full p-2 hover:bg-neutral-100 [&::-webkit-details-marker]:hidden ${view === "settings" ? "text-blue-700" : "text-neutral-600 hover:text-neutral-900"}`} aria-label={t("agent.panel.menuLabel")}><Settings2 size={18} /></summary><div className="absolute -right-16 top-full z-30 mt-2 flex w-72 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white py-2 text-sm shadow-xl"><button type="button" className="flex items-center gap-2 px-4 py-2 text-left text-neutral-800 hover:bg-neutral-50" onClick={() => { abort.current?.abort(); abort.current = null; runningRef.current = false; queueGenerationRef.current += 1; queuedMessagesRef.current = []; setQueuedMessages([]); setBusy(false); selectedConversationRef.current = null; stickToBottomRef.current = true; if (mailboxId) saveAgentConversationId(mailboxId, null); setConversationId(null); setMessages([]); setLoadingConversation(false); setInput(""); setView("chat"); menuRef.current!.open = false; }}><Plus size={16} /> {t("agent.panel.newChat")}</button><div className="mx-3 my-2 border-t border-neutral-100" />{conversations.length ? <><p className="px-4 pb-1 text-xs font-medium text-neutral-500">{t("agent.panel.previousChats")}</p><div className="max-h-64 overflow-y-auto">{conversations.map((item) => <div key={item.id} className={`group flex items-center hover:bg-neutral-50 ${conversationId === item.id ? "bg-blue-50 text-blue-700" : "text-neutral-700"}`}><button type="button" className="min-w-0 flex-1 truncate py-2 pl-4 pr-2 text-left" onClick={() => void selectConversation(item.id)}>{item.title}</button><button type="button" className="mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-600 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100" aria-label={t("agent.panel.deleteChatLabel", { title: item.title })} title={t("agent.panel.deleteChat")} disabled={deletingConversationId !== null} onClick={() => void deleteConversation(item.id)}><Trash2 size={15} /></button></div>)}</div></> : <p className="px-4 py-3 text-neutral-500">{t("agent.panel.noChats")}</p>}<div className="mx-3 my-2 border-t border-neutral-100" /><button type="button" className="flex items-center gap-2 px-4 py-2 text-left text-neutral-800 hover:bg-neutral-50" onClick={() => { setView((current) => current === "settings" ? "chat" : "settings"); menuRef.current!.open = false; }}><Settings2 size={16} /> {view === "settings" ? t("agent.panel.backToChat") : t("agent.panel.settings")}</button></div></details><button type="button" className="rounded-full p-2 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900" onClick={onToggleFullSize} aria-label={fullSize ? t("agent.panel.exitFull") : t("agent.panel.expandFull")} aria-pressed={fullSize} title={fullSize ? t("agent.panel.exitFullTitle") : t("agent.panel.fullTitle")}>{fullSize ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button><button type="button" className="rounded-full p-2 text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900" onClick={onClose} aria-label={t("agent.panel.close")}><X size={18} /></button></div>
@@ -403,7 +406,8 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 			{openEmailId && <div className="mx-auto flex w-full max-w-3xl px-4 pb-1.5">
 				<span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-1 pl-3 pr-1 text-xs text-neutral-600"><FileText size={12} className="shrink-0" aria-hidden="true" /><span className="truncate">{t("agent.panel.currentEmail", { subject: openEmailSubjects[openEmailId] || t("list.noSubject") })}</span><button type="button" onClick={() => setDismissedMessageId(openEmailId)} className="shrink-0 rounded-full p-0.5 hover:bg-neutral-200" aria-label={t("agent.panel.removeCurrentEmail")} title={t("agent.panel.removeCurrentEmail")}><X size={12} aria-hidden="true" /></button></span>
 			</div>}
-			<form className="relative mx-auto w-full max-w-3xl pb-2 px-3" onSubmit={(event) => { event.preventDefault(); submitMessage(input); }}><div className="relative"><textarea ref={inputRef} rows={1} className="block w-full resize-none rounded-4xl bg-blue-100/40 px-4 py-3 pr-28 text-sm leading-5 outline-none focus:border-blue-300 disabled:opacity-50" value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (!shouldSubmitAgentInput(event)) return; event.preventDefault(); if (input.trim() && settings && providerConfigured && !loadingConversation) event.currentTarget.form?.requestSubmit(); }} placeholder={t("agent.panel.promptPlaceholder")} name="message" disabled={!settings || !providerConfigured || loadingConversation} />
+			<form className="relative mx-auto w-full max-w-3xl pb-2 px-3" onSubmit={(event) => { event.preventDefault(); submitMessage(input); }}><div className="relative"><textarea ref={inputRef} rows={1} className={`block w-full resize-none overflow-hidden rounded-4xl bg-blue-100/40 px-4 py-3 pr-28 text-sm leading-5 outline-none focus:border-blue-300 disabled:opacity-50 ${dictation.state === "recording" ? "text-transparent placeholder:text-transparent" : ""}`} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (!shouldSubmitAgentInput(event)) return; event.preventDefault(); if (input.trim() && settings && providerConfigured && !loadingConversation) event.currentTarget.form?.requestSubmit(); }} placeholder={t("agent.panel.promptPlaceholder")} name="message" disabled={Boolean(settings) && !providerConfigured} />
+				{dictation.state === "recording" && dictation.stream && <DictationWaveform stream={dictation.stream} className="pointer-events-none absolute inset-y-0 left-4 right-28 my-auto overflow-hidden" />}
 				<div className="absolute bottom-1.5 right-1 flex justify-end gap-1">
 					{dictationSupported && !busy && (
 						<Button
@@ -411,7 +415,7 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 							variant="ghost"
 							size="sm"
 							onClick={() => { setDictationError(null); dictation.toggle(); }}
-							disabled={dictation.state === "transcribing" || !settings || !providerConfigured || loadingConversation}
+							disabled={dictation.state === "transcribing" || (Boolean(settings) && !providerConfigured)}
 							className={dictation.state === "recording" ? "rounded-full bg-red-600 text-white hover:bg-red-700 hover:text-white" : "rounded-full"}
 							aria-pressed={dictation.state === "recording"}
 							aria-label={dictation.state === "recording" ? t("agent.dictation.stop") : dictation.state === "transcribing" ? t("agent.dictation.transcribing") : t("agent.dictation.start")}
@@ -422,7 +426,7 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 					)}
 					{busy ? <Button type="button" variant="ghost" size="sm" onClick={() => abort.current?.abort()} className="bg-neutral-500/10 text-neutral-500 rounded-full" aria-label={t("agent.panel.stop")} title={t("agent.panel.stop")}><Pause size={16} /></Button> : <Button type="submit" variant="ghost" size="sm" disabled={!input.trim() || !settings || !providerConfigured || loadingConversation} aria-label={t("agent.panel.send")} title={t("agent.panel.send")}><Send size={18} /></Button>}
 				</div></div>
-				{dictation.state === "recording" && <p role="status" className="px-4 pt-1 text-xs text-red-600">{t("agent.dictation.recording")}</p>}
+				{dictation.state === "recording" && <p role="status" className="sr-only">{t("agent.dictation.recording")}</p>}
 				{dictationError && <p role="alert" className="px-4 pt-1 text-xs text-red-600">{dictationError}</p>}
 			</form>
 		</>}
