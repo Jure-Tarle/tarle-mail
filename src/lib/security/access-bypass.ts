@@ -52,8 +52,8 @@ export const ACCESS_BYPASS_GROUPS: AccessBypassGroup[] = [
 	},
 	{
 		id: "api-clients",
-		reason: "API-key clients that cannot do an Access login: REST API v1, calendar API, MCP, JMAP (+ autodiscovery), the mobile app (APNs registration, avatars) and its password sign-in that issues a device key.",
-		rules: [prefix("/api/v1"), prefix("/api/calendar/events"), prefix("/mcp"), prefix("/jmap"), exact("/.well-known/jmap"), prefix("/api/mobile"), exact("/api/auth/device")],
+		reason: "API-key clients that cannot do an Access login: REST API v1, calendar API, MCP, JMAP (+ autodiscovery), the mobile app (APNs registration, avatars) and its password sign-in that issues a device key, and the Apple app site association Apple fetches for password AutoFill in the native apps.",
+		rules: [prefix("/api/v1"), prefix("/api/calendar/events"), prefix("/mcp"), prefix("/jmap"), exact("/.well-known/jmap"), exact("/.well-known/apple-app-site-association"), prefix("/api/mobile"), exact("/api/auth/device")],
 	},
 	{
 		id: "pwa-assets",

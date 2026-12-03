@@ -27,6 +27,7 @@ export const BYPASS_GROUPS = [
 			{ match: "prefix", path: "/mcp" },
 			{ match: "prefix", path: "/jmap" },
 			{ match: "exact", path: "/.well-known/jmap" },
+			{ match: "exact", path: "/.well-known/apple-app-site-association" },
 			{ match: "prefix", path: "/api/mobile" },
 			{ match: "exact", path: "/api/auth/device" },
 		],
