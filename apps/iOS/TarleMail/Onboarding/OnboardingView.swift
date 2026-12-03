@@ -158,6 +158,10 @@ struct OnboardingView: View {
 
     private var codeStep: some View {
         VStack(alignment: .leading, spacing: 16) {
+            // Without a username field on this step, AutoFill takes the code field for the username and fills the
+            // e-mail address in; with it, Passwords offers the verification code it keeps for this account.
+            AccountUsernameField(email: email, identifier: "onboarding-account")
+                .textFieldStyle(.roundedBorder)
             TextField("Code", text: $code)
                 .textContentType(.oneTimeCode)
                 .textInputAutocapitalization(.never)

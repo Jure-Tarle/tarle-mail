@@ -144,11 +144,19 @@ struct OnboardingView: View {
     }
 
     private var codeStep: some View {
-        TextField("Code", text: $code)
-            .textContentType(.oneTimeCode)
-            .focused($focused, equals: .code)
-            .onSubmit(submitCode)
-            .accessibilityIdentifier("onboarding.code")
+        VStack(alignment: .leading, spacing: 10) {
+            // Without a username field on this step, AutoFill takes the code field for the username and fills the
+            // e-mail address in; with it, Passwords offers the verification code it keeps for this account.
+            TextField("Account", text: .constant(email))
+                .textContentType(.username)
+                .foregroundStyle(TMColor.secondaryLabel)
+                .accessibilityIdentifier("onboarding.account")
+            TextField("Code", text: $code)
+                .textContentType(.oneTimeCode)
+                .focused($focused, equals: .code)
+                .onSubmit(submitCode)
+                .accessibilityIdentifier("onboarding.code")
+        }
     }
 
     private func appPasswordStep(server: URL) -> some View {

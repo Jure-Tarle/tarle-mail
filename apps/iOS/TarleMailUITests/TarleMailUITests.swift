@@ -131,6 +131,9 @@ final class TarleMailUITests: XCTestCase {
         let app = launch(signedIn: false)
         enterServer(app)
         signIn(app, email: "mfa@example.com", password: "whatever")
+        // The account sits in a username field on the code step, so Passwords offers the code, not the address.
+        XCTAssertTrue(app.textFields["onboarding-account"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textFields["onboarding-account"].value as? String, "mfa@example.com")
         type("123456", into: app.textFields["onboarding-code"])
         app.buttons["onboarding-verify"].tap()
         assertMailboxList(app)
