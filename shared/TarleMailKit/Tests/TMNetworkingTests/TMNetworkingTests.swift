@@ -250,6 +250,13 @@ struct HTTPClientTests {
     }
 
     @Test(arguments: ["http://localhost:3000/api", "http://127.0.0.1:3000/api", "http://[::1]:3000/api"])
+    func releaseBuildsRefuseLoopbackHTTPToo(address: String) {
+        #expect(CredentialTransport.isAllowed(url(address), allowingLoopbackHTTP: false) == false)
+        #expect(CredentialTransport.isAllowed(url("https://localhost:3000/api"), allowingLoopbackHTTP: false))
+        #expect(CredentialTransport.allowsLoopbackHTTP, "debug builds keep the exception for the contract tests")
+    }
+
+    @Test(arguments: ["http://localhost:3000/api", "http://127.0.0.1:3000/api", "http://[::1]:3000/api"])
     func credentialOverLoopbackHTTPIsAllowed(address: String) async throws {
         StubURLProtocol.install { _ in .response(status: 200) }
         _ = try await StubURLProtocol.makeClient().send(HTTPRequest(url: url(address), credential: credential))

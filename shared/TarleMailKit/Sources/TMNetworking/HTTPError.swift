@@ -23,7 +23,7 @@ public enum HTTPError: Error, Equatable, Sendable {
     case responseTooLarge
     /// A redirect was refused: https to http downgrade or a non-http(s) target.
     case invalidRedirect
-    /// A credential was about to be sent over a non-https URL (loopback hosts are exempt).
+    /// A credential was about to be sent over a non-https URL (loopback hosts are exempt in debug builds).
     case insecureTransport
 
     public static let maxErrorBodyBytes = 64 * 1024

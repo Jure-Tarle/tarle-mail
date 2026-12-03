@@ -18,7 +18,7 @@ public struct ServerDiscovery: Sendable {
     }
 
     /// Turns what the user typed (`mail.example.com`, `https://mail.example.com/inbox`) into an origin URL.
-    /// Throws ``AuthError/invalidServerAddress`` or ``AuthError/insecureServer`` (http on a non-loopback host).
+    /// Throws ``AuthError/invalidServerAddress`` or ``AuthError/insecureServer`` (http, except to a loopback host in debug builds).
     public static func normalize(_ input: String) throws(AuthError) -> URL {
         var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.contains("://") { text = "https://" + text }

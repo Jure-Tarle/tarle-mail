@@ -4,7 +4,7 @@ import TMNetworking
 public enum AuthError: Error, Equatable, Sendable {
     /// The typed server address is not a usable host.
     case invalidServerAddress
-    /// A key or password would be sent over plain http to a non-loopback host.
+    /// A key or password would be sent over plain http (debug builds exempt loopback hosts).
     case insecureServer
     /// 401 on the password step (or on an app password).
     case invalidCredentials

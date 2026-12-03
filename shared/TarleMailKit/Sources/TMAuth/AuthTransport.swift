@@ -10,14 +10,9 @@ public protocol AuthTransport: Sendable {
 }
 
 enum TransportSecurity {
-    /// https, or any scheme on a loopback host (local contract tests against http://localhost).
+    /// See ``CredentialTransport``.
     static func isAllowed(_ url: URL) -> Bool {
-        url.scheme?.lowercased() == "https" || isLoopback(url)
-    }
-
-    static func isLoopback(_ url: URL) -> Bool {
-        guard let host = url.host()?.lowercased() else { return false }
-        return ["localhost", "127.0.0.1", "::1"].contains(host)
+        CredentialTransport.isAllowed(url)
     }
 
     static func require(_ url: URL) throws(AuthError) {

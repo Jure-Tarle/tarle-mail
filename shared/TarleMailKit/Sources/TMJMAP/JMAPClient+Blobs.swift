@@ -82,11 +82,9 @@ extension JMAPClient {
         return request
     }
 
-    /// https, or any scheme on a loopback host (local contract tests against http://localhost).
+    /// See ``CredentialTransport``.
     static func mayCarryCredential(_ url: URL) -> Bool {
-        if url.scheme?.lowercased() == "https" { return true }
-        guard let host = url.host()?.lowercased() else { return false }
-        return ["localhost", "127.0.0.1", "::1"].contains(host)
+        CredentialTransport.isAllowed(url)
     }
 
     static func transferError(_ error: URLError, redirects: RedirectPolicy) -> any Error {

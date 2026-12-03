@@ -75,6 +75,8 @@ final class DriveBackgroundSession: NSObject, URLSessionDataDelegate, @unchecked
         let task: URLSessionTask
         if let running {
             task = running
+        } else if !CredentialTransport.isAllowed(transfer.url) {
+            throw APIError.other(.insecureTransport)
         } else {
             let file = Self.file(for: transfer.key, in: partsDirectory)
             try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])

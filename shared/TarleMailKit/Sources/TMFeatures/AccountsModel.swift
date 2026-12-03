@@ -6,7 +6,7 @@ import TMModel
 /// What went wrong in the onboarding, one case per branch of the sign-in contract (plans/01 M2.1).
 public enum OnboardingProblem: Equatable, Sendable {
     case invalidServerAddress
-    /// http to a host that is not loopback; keys are never sent in clear text.
+    /// http (debug builds exempt loopback hosts); keys are never sent in clear text.
     case insecureServer
     /// Reachable, but it does not answer like Tarle Mail.
     case notTarleMail
