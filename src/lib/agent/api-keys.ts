@@ -32,7 +32,7 @@ async function selectKeys(env: CloudflareEnv, baseUrl: string) {
  * Moves a key from the old single-key column into the key list, encrypted, the first time the list is
  * read. Returns false while the key table does not exist yet, so callers keep using the old column.
  */
-async function migrateLegacyKey(env: CloudflareEnv, baseUrl: string): Promise<boolean> {
+export async function migrateLegacyKey(env: CloudflareEnv, baseUrl: string): Promise<boolean> {
 	const db = getDb(env);
 	try {
 		const [settings] = await db.select({ apiKey: appSettings.agentApiKey, baseUrl: appSettings.agentBaseUrl }).from(appSettings).where(eq(appSettings.id, AGENT_SETTINGS_ID)).limit(1);

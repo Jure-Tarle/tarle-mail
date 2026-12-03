@@ -5,7 +5,7 @@ import type { AgentProviderConfig, AgentProviderPreset, AgentProviderPublicConfi
 import { AGENT_SETTINGS_ID, DEFAULT_CLOUDFLARE_MODEL, PROVIDER_BASE_URLS } from "./provider-constants";
 import { parseAgentModelIds } from "./model-ids";
 import { parseAgentModelRates } from "./pricing";
-import { getAgentKeysForUse } from "./api-keys";
+import { getAgentKeysForUse, migrateLegacyKey } from "./api-keys";
 
 export function resolveAgentBaseUrl(preset: AgentProviderPreset, customUrl: string) {
 	if (preset !== "custom") return PROVIDER_BASE_URLS[preset];
@@ -22,6 +22,12 @@ export async function getAgentEnabled(env: CloudflareEnv): Promise<boolean> {
 export async function getAgentProviderConfig(env: CloudflareEnv): Promise<AgentProviderConfig> {
 	const [saved] = await getDb(env).select({ provider: appSettings.agentProvider, preset: appSettings.agentPreset, baseUrl: appSettings.agentBaseUrl, apiKey: appSettings.agentApiKey, model: appSettings.agentModel, rates: appSettings.agentModelRates }).from(appSettings).where(eq(appSettings.id, AGENT_SETTINGS_ID)).limit(1);
 	const rates = parseAgentModelRates(saved?.rates ?? null);
+	// A key left in the old plain-text column moves into the encrypted list, whichever provider is chosen now.
+	if (saved?.apiKey && saved.provider !== "compatible") {
+		// A failed move must not stop the assistant; it is tried again on the next request.
+		try { await migrateLegacyKey(env, saved.preset && saved.preset !== "custom" ? PROVIDER_BASE_URLS[saved.preset] : saved.baseUrl || ""); }
+		catch (error) { console.error("agent key migration", error instanceof Error ? error.name : "failed"); }
+	}
 	if (saved?.provider === "cloudflare") {
 		const models = parseAgentModelIds(saved.model || env.AI_MODEL || DEFAULT_CLOUDFLARE_MODEL);
 		return { provider: "cloudflare", preset: "openai", baseUrl: "", apiKey: "", apiKeys: [], model: models[0] || DEFAULT_CLOUDFLARE_MODEL, models, rates, source: "saved" };
