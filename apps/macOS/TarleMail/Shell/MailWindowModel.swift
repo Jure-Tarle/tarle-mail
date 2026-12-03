@@ -54,8 +54,22 @@ final class MailWindowModel {
     var isPickingSnoozeDate = false
     /// The rows the date picker snoozes; nil means the selection.
     var snoozeTargetIDs: Set<String>?
-    /// The notes inspector of the reader is open (plans/01 M6.4).
-    var isNotesShown = false
+    /// The notes inspector of the reader is open (plans/01 M6.4). It and the assistant share the inspector side.
+    var isNotesShown = false {
+        didSet { if isNotesShown { isAssistantShown = false } }
+    }
+    /// The assistant column is open (plans/06 M10).
+    var isAssistantShown = false {
+        didSet {
+            if isAssistantShown {
+                isNotesShown = false
+                makeAssistant()
+            }
+        }
+    }
+    /// The assistant of the account; kept while the column is hidden so the conversation stays.
+    private(set) var assistant: AgentChatModel?
+    private(set) var dictation: DictationModel?
     /// The list shows one row per conversation (View > Show Conversations, plans/01 M3.2).
     var showsConversations = false {
         didSet {
@@ -133,6 +147,14 @@ final class MailWindowModel {
         outbox = OutboxModel(session: session)
         mailboxesTask = Task { await mailboxes.start() }
         select(stored ?? .allInboxes)
+    }
+
+    private func makeAssistant() {
+        guard assistant == nil, let session, session.features.agent else { return }
+        let mailboxes = session.profile?.mailboxes ?? []
+        let mailbox = mailboxes.first(where: \.isPrimary) ?? mailboxes.first
+        assistant = AgentChatModel(api: session.services.api.agent, mailboxID: mailbox?.id ?? "", currentMessageID: openEmailID)
+        dictation = DictationModel(api: session.services.api.agent)
     }
 
     private func makeReader(for session: AccountSession) {
@@ -291,6 +313,10 @@ final class MailWindowModel {
         followUps = nil
         notice = nil
         isNotesShown = false
+        isAssistantShown = false
+        dictation?.cancel()
+        assistant = nil
+        dictation = nil
         listTask?.cancel()
         mailboxesTask?.cancel()
         list?.stop()

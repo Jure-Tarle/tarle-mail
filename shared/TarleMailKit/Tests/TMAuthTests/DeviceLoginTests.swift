@@ -49,7 +49,7 @@ struct DeviceLoginTests {
         #expect(body["email"] as? String == "me@example.com")
         #expect(body["password"] as? String == "hunter2")
         #expect(body["deviceName"] as? String == "My Mac")
-        #expect(body["scopes"] as? [String] == ["mail:extras", "settings", "contacts", "drive"])
+        #expect(body["scopes"] as? [String] == ["mail:extras", "settings", "contacts", "drive", "agent"])
     }
 
     @Test func mfaRequiredReturnsChallenge() async throws {

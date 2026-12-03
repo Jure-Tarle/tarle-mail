@@ -40,7 +40,9 @@ enum UITestFixtures {
         guard let index = arguments.firstIndex(of: "-uiUndoDelay"), arguments.indices.contains(index + 1) else { return nil }
         return Int(arguments[index + 1])
     }
-    static var scopes: [String] { ["jmap", "mail:extras", "settings", "contacts", "drive"] }
+    /// `-uiAgent`: the key also has the `agent` scope and the fake server answers the assistant routes.
+    static var hasAgent: Bool { ProcessInfo.processInfo.arguments.contains("-uiAgent") }
+    static var scopes: [String] { ["jmap", "mail:extras", "settings", "contacts", "drive"] + (hasAgent ? ["agent"] : []) }
 
     static var deviceCredential: AccountCredential {
         AccountCredential(
@@ -143,6 +145,7 @@ struct FakeHTTPClient: HTTPClient {
     let extras: FakeExtrasServer
     let saves: FakeAttachmentSaves
     let drive = FakeDrive()
+    let agent = FakeAgentServer()
     /// Nil for an ordinary account: the administration routes then answer like the real server does to a plain user.
     var admin: FakeAdminServer?
 
@@ -162,6 +165,12 @@ struct FakeHTTPClient: HTTPClient {
             return try Self.checked(response)
         }
         let path = request.url.path
+        if path.hasPrefix("/api/v1/agent/") {
+            guard isDeviceKey, UITestFixtures.hasAgent, let response = agent.handle(request) else {
+                return try Self.checked(FakeAuthTransport.json(403, ["error": "Forbidden"]))
+            }
+            return try Self.checked(response)
+        }
         if path.hasPrefix("/api/v1/admin/") || path == "/api/v1/me/admin-session" || path == "/api/v1/me/step-up" {
             guard let admin, let response = admin.handle(request, isDeviceKey: isDeviceKey) else {
                 return try Self.checked(FakeAuthTransport.json(403, ["error": "admin_required"]))

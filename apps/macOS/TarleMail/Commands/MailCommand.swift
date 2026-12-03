@@ -16,6 +16,8 @@ enum MailCommand: Hashable {
     case openSettings
     /// Shows or hides the notes of the open conversation (plans/01 M6.4).
     case toggleNotes
+    /// Shows or hides the assistant column.
+    case toggleAssistant
     /// The active message in a window of its own (plans/01 M1).
     case openInWindow
     /// The raw source of the active message, in a sheet.
@@ -44,6 +46,7 @@ extension MailWindowModel {
         case .nextMessage, .previousMessage: list?.rows.isEmpty == false && !isSearching && showsMail
         case .search, .openSettings: true
         case .toggleNotes: session?.features.extras == true && openEmailID != nil
+        case .toggleAssistant: session?.features.agent == true
         case .openInWindow, .viewOriginal: activeEmailID != nil && showsMail
         case .saveAttachments: !activeAttachments.isEmpty
         case .go, .fetchAll: session != nil
@@ -82,6 +85,8 @@ extension MailWindowModel {
             context.openSettings()
         case .toggleNotes:
             isNotesShown.toggle()
+        case .toggleAssistant:
+            isAssistantShown.toggle()
         case .openInWindow:
             messageWindowRequest.map(context.openMessage)
         case .viewOriginal:

@@ -19,8 +19,11 @@ struct SettingsTests {
     }
 
     @Test func aFullDeviceKeyGetsEveryTab() {
-        let features = AccountFeatures(keyKind: .device, scopes: ["jmap", "mail:extras", "settings", "contacts", "drive"])
+        let features = AccountFeatures(keyKind: .device, scopes: ["jmap", "mail:extras", "settings", "contacts", "drive", "agent"])
         #expect(SettingsTab.visible(for: features) == SettingsTab.allCases)
+        // Without the assistant scope (a key from before the assistant) the Assistant tab is not offered.
+        let older = AccountFeatures(keyKind: .device, scopes: ["jmap", "mail:extras", "settings", "contacts", "drive"])
+        #expect(SettingsTab.visible(for: older) == SettingsTab.allCases.filter { $0 != .assistant })
     }
 
     @Test func tabsFollowTheScopesOfTheKey() {
@@ -41,7 +44,8 @@ struct SettingsTests {
 
     @Test func theSignedInFakeAccountSeesTheServerTabs() async throws {
         let (_, session) = try await signedInApp()
-        #expect(SettingsTab.visible(for: session.features) == SettingsTab.allCases)
+        // The fake key has no `agent` scope.
+        #expect(SettingsTab.visible(for: session.features) == SettingsTab.allCases.filter { $0 != .assistant })
     }
 
     // MARK: Local preferences

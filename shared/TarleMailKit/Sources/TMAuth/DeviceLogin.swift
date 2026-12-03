@@ -12,7 +12,7 @@ public enum DeviceLoginResult: Equatable, Sendable {
 /// The password only travels in the request body; the result holds the key and metadata.
 public struct DeviceLogin: Sendable {
     /// Non-admin scopes the apps ask for. The server grants the subset it allows (`drive` only with Drive on).
-    public static let defaultScopes = ["mail:extras", "settings", "contacts", "drive"]
+    public static let defaultScopes = ["mail:extras", "settings", "contacts", "drive", "agent"]
 
     private let serverURL: URL
     private let transport: any AuthTransport

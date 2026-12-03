@@ -11,7 +11,8 @@
 | 2 | macOS-Kern | M0–M4 | erledigt (M0.3: Routen-Referenz und 102 Screenshots hell und dunkel in `docs/reference/web/`) |
 | 3 | Ausbau parallel | M5–M9, I0–I9, B2, B5–B10, S10–S12 | erledigt bis auf Push (B10, S10-Betrieb) |
 | 4 | Abnahme | M11, I11 | begonnen: Barrierefreiheit, Lokalisierung und Sicherheitsprüfung durchlaufen; Geräte- und Energiemessung, Signierung und Installation offen |
-| später | Optional | M10, I10, Kalender, Booking | nicht begonnen |
+| 5 | KI-Assistent | B18, S13, M10, I10 (`plans/06`) | gebaut am 03.12.2026; macOS-Oberfläche noch nicht im laufenden Mac geprüft |
+| später | Optional | Kalender, Booking | nicht begonnen |
 
 ## Was fertig ist
 

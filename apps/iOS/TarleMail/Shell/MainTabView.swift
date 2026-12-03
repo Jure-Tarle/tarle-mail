@@ -16,12 +16,23 @@ struct MainTabView: View {
     @State private var keyboard = KeyboardActions()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         @Bindable var router = router
         if let session = environment.activeSession {
             let features = session.features
-            TabView(selection: $router.tab) {
+            TabView(selection: Binding(
+                get: { router.tab },
+                set: { tab in
+                    // The compose button stays a button: it opens a new message and the tab that was open stays selected.
+                    if tab == .compose {
+                        composer.open(.new, in: session)
+                    } else {
+                        router.tab = tab
+                    }
+                })
+            ) {
                 Tab("Mail", systemImage: "envelope", value: AppTab.mail) {
                     MailTab(session: session)
                         .id(session.id)
@@ -48,12 +59,25 @@ struct MainTabView: View {
                             .overlay { ToastOverlay(center: toasts) }
                     }
                 }
+                if sizeClass == .compact {
+                    // "New Message" as the round button the tab bar sets apart at its trailing end, as Mail does. It
+                    // never shows its content: selecting it opens the composer (see the selection binding above).
+                    Tab("New Message", systemImage: "square.and.pencil", value: AppTab.compose, role: .prominent) {
+                        Color.clear
+                    }
+                }
             }
             .tabViewStyle(.sidebarAdaptable)
             // Sheets are presented above the lock screen, so they wait while the app is locked; the dismissal the lock causes is
             // not written back, so an open sheet comes back after the unlock.
             .sheet(isPresented: Binding(get: { router.isSettingsPresented && !lock.isLocked }, set: { if $0 || !lock.isLocked { router.isSettingsPresented = $0 } })) {
                 SettingsView(accountsModel: accountsModel)
+            }
+            .sheet(isPresented: Binding(
+                get: { router.isAssistantPresented && features.agent && !lock.isLocked },
+                set: { if $0 || !lock.isLocked { router.isAssistantPresented = $0 } })
+            ) {
+                AssistantSheet(session: session, currentMessageID: router.emailID)
             }
             .sheet(isPresented: Binding(get: { notificationPrompt.isPresented && !lock.isLocked }, set: { if $0 || !lock.isLocked { notificationPrompt.isPresented = $0 } })) {
                 NotificationPromptView(prompt: notificationPrompt)

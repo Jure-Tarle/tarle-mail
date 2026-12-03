@@ -26,7 +26,7 @@ public final class URLSessionHTTPClient: HTTPClient {
         .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
     ]
 
-    private let session: URLSession
+    let session: URLSession
     private let retryPolicy: RetryPolicy
 
     /// Ephemeral, no cookies, no URL cache, no credential storage.
@@ -82,16 +82,7 @@ public final class URLSessionHTTPClient: HTTPClient {
         if request.credential != nil, !Self.mayCarryCredential(request.url) {
             throw HTTPError.insecureTransport
         }
-        var urlRequest = URLRequest(url: request.url)
-        urlRequest.httpMethod = request.method.rawValue
-        urlRequest.httpBody = request.body
-        for (name, value) in request.headers {
-            urlRequest.setValue(value, forHTTPHeaderField: name)
-        }
-        if let credential = request.credential {
-            urlRequest.setValue("Bearer \(credential.bearerKey)", forHTTPHeaderField: "Authorization")
-        }
-
+        let urlRequest = Self.urlRequest(for: request)
         let delegate = RequestDelegate(maxBytes: request.maxResponseBytes)
         Self.logger.debug(
             "\(request.method.rawValue, privacy: .public) \(request.url.absoluteString, privacy: .private)"
@@ -117,14 +108,27 @@ public final class URLSessionHTTPClient: HTTPClient {
         return response
     }
 
+    static func urlRequest(for request: HTTPRequest) -> URLRequest {
+        var urlRequest = URLRequest(url: request.url)
+        urlRequest.httpMethod = request.method.rawValue
+        urlRequest.httpBody = request.body
+        for (name, value) in request.headers {
+            urlRequest.setValue(value, forHTTPHeaderField: name)
+        }
+        if let credential = request.credential {
+            urlRequest.setValue("Bearer \(credential.bearerKey)", forHTTPHeaderField: "Authorization")
+        }
+        return urlRequest
+    }
+
     /// https, or any scheme on a loopback host (local contract tests against http://localhost).
-    private static func mayCarryCredential(_ url: URL) -> Bool {
+    static func mayCarryCredential(_ url: URL) -> Bool {
         if url.scheme?.lowercased() == "https" { return true }
         guard let host = url.host()?.lowercased() else { return false }
         return ["localhost", "127.0.0.1", "::1"].contains(host)
     }
 
-    private static func stringHeaders(_ response: HTTPURLResponse) -> [String: String] {
+    static func stringHeaders(_ response: HTTPURLResponse) -> [String: String] {
         var result: [String: String] = [:]
         for (key, value) in response.allHeaderFields {
             if let key = key as? String, let value = value as? String { result[key] = value }

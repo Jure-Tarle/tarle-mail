@@ -1,0 +1,24 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSMicrophoneUsageDescription": {
+      "comment": "Microphone permission prompt",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarle Mail verwendet das Mikrofon, wenn du dem Assistenten diktierst. Die Aufnahme wird auf deinem Server in Text umgewandelt und nicht gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarle Mail uses the microphone when you dictate to the assistant. The recording is transcribed on your server and not kept."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -53,11 +53,19 @@ final class RequestDelegate: NSObject, URLSessionDataDelegate, Sendable {
         willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest
     ) async -> URLRequest? {
+        guard let next = Self.redirect(task: task, to: request) else {
+            state.withLock { $0.refusedRedirect = true }
+            return nil
+        }
+        return next
+    }
+
+    /// The request to follow a redirect with, or nil to refuse it. Shared with the streaming transport.
+    static func redirect(task: URLSessionTask, to request: URLRequest) -> URLRequest? {
         guard let from = task.currentRequest?.url, let to = request.url,
               let toScheme = to.scheme?.lowercased(), ["http", "https"].contains(toScheme),
               !(from.scheme?.lowercased() == "https" && toScheme != "https")
         else {
-            state.withLock { $0.refusedRedirect = true }
             return nil
         }
         var next = request

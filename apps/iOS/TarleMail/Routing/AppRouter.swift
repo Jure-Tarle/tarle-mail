@@ -5,6 +5,8 @@ import TMModel
 
 enum AppTab: String, Codable, Hashable, Sendable {
     case mail, drive, contacts, admin
+    /// The separate round button of the iPhone tab bar: it opens a new message and is never the selected tab.
+    case compose
 }
 
 /// One step of the iPhone navigation stack in the Mail tab.
@@ -22,6 +24,8 @@ final class AppRouter {
     var selection: MailSelection?
     var emailID: String?
     var isSettingsPresented = false
+    /// The assistant sheet (accounts with the `agent` scope).
+    var isAssistantPresented = false
     var isAddingAccount = false
     /// Message ids of the list the open message came from, for the previous/next buttons.
     var siblingIDs: [String] = []
@@ -84,6 +88,7 @@ final class AppRouter {
         pendingLink = nil
         environment.activeAccountID = link.account
         isSettingsPresented = false
+        isAssistantPresented = false
         tab = .mail
         selection = link.selection
         emailID = link.emailID

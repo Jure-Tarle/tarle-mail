@@ -9,6 +9,7 @@ public struct AccountFeatures: Sendable, Equatable {
         public static let settings = "settings"
         public static let contacts = "contacts"
         public static let drive = "drive"
+        public static let agent = "agent"
     }
 
     public var mail: Bool
@@ -18,6 +19,9 @@ public struct AccountFeatures: Sendable, Equatable {
     public var settings: Bool
     public var contacts: Bool
     public var drive: Bool
+    /// The assistant: chat, review and send of its drafts, dictation, rewrite, auto-drafts (`agent`). Keys from before
+    /// the assistant lack the scope; the account signs in again to get it.
+    public var agent: Bool
     public var adminUsers: Bool
     public var adminDomains: Bool
     public var adminSystem: Bool
@@ -26,7 +30,7 @@ public struct AccountFeatures: Sendable, Equatable {
     /// may ask for an admin token.
     public var admin: Bool { adminUsers || adminDomains || adminSystem }
 
-    public var isMailOnly: Bool { !(extras || settings || contacts || drive || admin) }
+    public var isMailOnly: Bool { !(extras || settings || contacts || drive || agent || admin) }
 
     public static let mailOnly = AccountFeatures(keyKind: .legacy, scopes: [Scope.jmap])
 
@@ -41,6 +45,7 @@ public struct AccountFeatures: Sendable, Equatable {
         settings = device && scopes.contains(Scope.settings)
         contacts = device && scopes.contains(Scope.contacts)
         drive = device && driveEnabled && scopes.contains(Scope.drive)
+        agent = device && scopes.contains(Scope.agent)
         let admin = device && role == .admin
         adminUsers = admin && (isPrimaryAdmin || canManageUsers)
         adminDomains = admin && (isPrimaryAdmin || canManageDomains)

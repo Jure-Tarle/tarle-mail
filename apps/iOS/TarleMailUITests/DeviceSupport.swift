@@ -67,8 +67,12 @@ extension XCUIApplication {
         _ = rows.waitForNonExistence(timeout: 10)
     }
 
-    /// Taps "New Message" of the message list.
+    /// Taps "New Message": in the toolbar of the iPad, the round button of the tab bar on the iPhone.
     func tapComposeButton() {
+        guard Self.isPad else {
+            tabBars.buttons.matching(identifier: "square.and.pencil").firstMatch.tap()
+            return
+        }
         hideSidebar()
         descendants(matching: .any).matching(identifier: "compose-button").firstMatch.tap()
     }

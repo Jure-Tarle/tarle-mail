@@ -4,7 +4,7 @@ import TMFeatures
 import TMMailContent
 import UIKit
 
-/// The "New Message" button of the Mail tab: in the bottom bar on the iPhone, in the toolbar on the iPad.
+/// The "New Message" button of the Mail tab in the iPad toolbar. The iPhone has it in the tab bar (``MainTabView``).
 struct ComposeButton: View {
     let session: AccountSession
     @Environment(ComposeCoordinator.self) private var composer
@@ -16,53 +16,6 @@ struct ComposeButton: View {
             Label("New Message", systemImage: "square.and.pencil")
         }
         .accessibilityIdentifier("compose-button")
-    }
-}
-
-/// The "New Message" button on the iPhone: a round button at the bottom right above the tab bar. A bottom toolbar
-/// would sit under the tab bar, which the Mail tab always shows.
-struct FloatingComposeButton: View {
-    let session: AccountSession
-    @Environment(ComposeCoordinator.self) private var composer
-
-    var body: some View {
-        Button {
-            composer.open(.new, in: session)
-        } label: {
-            Image(systemName: "square.and.pencil")
-                .font(.title2)
-                .foregroundStyle(TMColor.onAccent)
-                .frame(width: 56, height: 56)
-                .background(TMColor.accent, in: Circle())
-                .shadow(color: .black.opacity(0.2), radius: 6, y: 2)
-        }
-        .accessibilityLabel("New Message")
-        .accessibilityIdentifier("compose-button")
-    }
-}
-
-extension View {
-    /// Puts the floating compose button in a bottom inset of the scrolling content, so the last row can scroll clear of
-    /// it. The `footer` (the sync status line) sits under the button in the same inset and is never covered by it.
-    func floatingComposeButton<Footer: View>(
-        session: AccountSession, isShown: Bool, @ViewBuilder footer: () -> Footer
-    ) -> some View {
-        let footer = footer()
-        return safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                if isShown {
-                    FloatingComposeButton(session: session)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.trailing, 20)
-                        .padding(.vertical, 12)
-                }
-                footer
-            }
-        }
-    }
-
-    func floatingComposeButton(session: AccountSession, isShown: Bool) -> some View {
-        floatingComposeButton(session: session, isShown: isShown) { EmptyView() }
     }
 }
 

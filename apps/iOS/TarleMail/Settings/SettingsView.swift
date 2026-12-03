@@ -180,6 +180,14 @@ struct SettingsView: View {
                     }
                 }
                 .accessibilityIdentifier("settings-rules")
+                if features.agent {
+                    NavigationLink("Assistant") {
+                        MailboxChooser(session: session, title: "Assistant", footer: "Each mailbox has its own assistant settings.") {
+                            AssistantSettingsScreen(session: session, mailbox: $0)
+                        }
+                    }
+                    .accessibilityIdentifier("settings-assistant")
+                }
             } header: {
                 Text("Mailboxes")
             }

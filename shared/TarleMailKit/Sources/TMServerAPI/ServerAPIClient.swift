@@ -28,6 +28,7 @@ public struct ServerAPIClient: Sendable {
     public var adminUsers: AdminUsersAPI { AdminUsersAPI(client: self) }
     public var adminDomains: AdminDomainsAPI { AdminDomainsAPI(client: self) }
     public var adminSystem: AdminSystemAPI { AdminSystemAPI(client: self) }
+    public var agent: AgentAPI { AgentAPI(client: self) }
 
     // MARK: Transport
 
@@ -100,6 +101,44 @@ public struct ServerAPIClient: Sendable {
             return try ServerCoding.decoder().decode(type, from: response.body)
         } catch {
             throw APIError.other(.decoding(String(describing: error)))
+        }
+    }
+
+    /// A call with a JSON body whose answer is read line by line (NDJSON). A transport without streaming hands back
+    /// the whole body at once, split into the same lines. Never retried.
+    func lines(_ method: HTTPMethod, _ path: [String], body: some Encodable) async throws -> HTTPLineStream {
+        let data: Data
+        do {
+            data = try ServerCoding.encoder().encode(body)
+        } catch {
+            throw APIError.other(.decoding(String(describing: error)))
+        }
+        let url = path.reduce(baseURL) { $0.appending(component: $1) }
+        let request = HTTPRequest(
+            method: method, url: url, headers: ["Accept": "application/x-ndjson", "Content-Type": "application/json"], body: data,
+            credential: credential, idempotent: false)
+        do {
+            guard let streaming = http as? any HTTPLineStreamingClient else {
+                return HTTPLineStream.splitting(try await http.send(request))
+            }
+            let stream = try await streaming.lines(request)
+            // Transport failures while reading surface as APIError too.
+            let lines = AsyncThrowingStream<String, any Error> { continuation in
+                let reader = Task {
+                    do {
+                        for try await line in stream.lines { continuation.yield(line) }
+                        continuation.finish()
+                    } catch let error as HTTPError {
+                        continuation.finish(throwing: APIError.map(error))
+                    } catch {
+                        continuation.finish(throwing: error)
+                    }
+                }
+                continuation.onTermination = { _ in reader.cancel() }
+            }
+            return HTTPLineStream(status: stream.status, headers: stream.headers, lines: lines)
+        } catch let error as HTTPError {
+            throw APIError.map(error)
         }
     }
 

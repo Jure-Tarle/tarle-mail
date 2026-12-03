@@ -33,6 +33,7 @@ struct MailCommands: Commands {
     private var snoozeTitle: LocalizedStringKey { window?.isSnoozedList == true ? "Unsnooze" : "Snooze" }
 
     private var notesTitle: LocalizedStringKey { window?.isNotesShown == true ? "Hide Notes" : "Show Notes" }
+    private var assistantTitle: LocalizedStringKey { window?.isAssistantShown == true ? "Hide Assistant" : "Show Assistant" }
 
     private var snoozeEnabled: Bool {
         guard let window else { return false }
@@ -79,6 +80,9 @@ struct MailCommands: Commands {
             Button(notesTitle) { run(.toggleNotes) }
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .disabled(!enabled(.toggleNotes))
+            Button(assistantTitle) { run(.toggleAssistant) }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
+                .disabled(!enabled(.toggleAssistant))
             Divider()
             Button("Focus Sidebar") { window?.focusRequest = .sidebar }
                 .keyboardShortcut("1", modifiers: [.command, .option])

@@ -4,7 +4,7 @@ import TMFeatures
 /// The tabs of the settings window (plans/01 section 2 and M6.7). What the key of the active account cannot reach is
 /// not offered: an app password (`legacy`) keeps Accounts, General, Reading and Keyboard, whose settings stay on this Mac.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case accounts, general, notifications, reading, compose, signatures, autoReply, rules, forwarding, spamAndTrash, devices, security, keyboard, storage
+    case accounts, general, notifications, reading, compose, signatures, autoReply, rules, assistant, forwarding, spamAndTrash, devices, security, keyboard, storage
 
     var id: String { rawValue }
 
@@ -18,6 +18,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .signatures: "Signatures"
         case .autoReply: "Auto-Reply"
         case .rules: "Rules"
+        case .assistant: "Assistant"
         case .forwarding: "Forwarding"
         case .spamAndTrash: "Spam & Trash"
         case .devices: "Devices"
@@ -37,6 +38,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .signatures: "signature"
         case .autoReply: "arrowshape.turn.up.left.circle"
         case .rules: "arrow.triangle.branch"
+        case .assistant: "sparkles"
         case .forwarding: "arrowshape.turn.up.right"
         case .spamAndTrash: "xmark.bin"
         case .devices: "laptopcomputer.and.iphone"
@@ -55,6 +57,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
             case .compose: features.settings || features.extras
             case .signatures, .autoReply, .rules, .forwarding, .spamAndTrash, .devices: features.settings
             case .security: !features.isMailOnly
+            case .assistant: features.agent
             }
         }
     }
@@ -117,6 +120,7 @@ struct SettingsView: View {
         case .signatures: SignatureSettingsPane(session: session)
         case .autoReply: AutoReplySettingsPane(session: session)
         case .rules: RoutingRulesPane(session: session)
+        case .assistant: AssistantSettingsPane(session: session)
         case .forwarding: ForwardingSettingsPane(session: session)
         case .spamAndTrash: SpamAndTrashSettingsPane(session: session)
         case .devices: DevicesSettingsPane(session: session)

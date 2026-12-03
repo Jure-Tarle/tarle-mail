@@ -3,6 +3,7 @@ import SwiftUI
 import TMDesign
 import TMFeatures
 import TMModel
+import TMServerAPI
 import UniformTypeIdentifiers
 
 /// The composer (plans/02 I5.1): a sheet on the iPhone and a window on the iPad. `close` closes whichever it is.
@@ -27,6 +28,11 @@ struct ComposerView: View {
         }
         .task { await session.load() }
     }
+}
+
+private struct RewriteTarget {
+    var offset: Int
+    var original: String
 }
 
 private struct Baseline {
@@ -67,6 +73,9 @@ private struct ComposerForm: View {
     @State private var attachmentFailure: String?
     @State private var sendError: String?
     @State private var lastPersisted: Draft?
+    @State private var rewriter: RewriteModel?
+    /// Where the passage being rewritten sits in the body, and what it said.
+    @State private var rewriteTarget: RewriteTarget?
     @FocusState private var bodyFocused: Bool
 
     /// The message differs from what the composer started with: a reply or forward the user did not touch is not worth
@@ -109,6 +118,10 @@ private struct ComposerForm: View {
                 Divider()
                 notices
                 attachmentList
+                if let rewriter {
+                    RewriteSuggestionView(model: rewriter) { applyRewrite($0) }
+                        .padding(.vertical, 6)
+                }
                 TextEditor(text: $text, selection: $selection)
                     .focused($bodyFocused)
                     .scrollDisabled(true)
@@ -431,6 +444,14 @@ private struct ComposerForm: View {
                     }
                     .accessibilityIdentifier("composer-follow-up")
                 }
+                if session.account.features.agent {
+                    Menu {
+                        RewriteMenuContent { startRewrite($0, language: $1) }
+                    } label: {
+                        Label("Rewrite with AI", systemImage: "sparkles")
+                    }
+                    .accessibilityIdentifier("composer-rewrite")
+                }
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
             }
@@ -459,6 +480,14 @@ private struct ComposerForm: View {
                 }
             }
             Spacer()
+            if session.account.features.agent {
+                Menu {
+                    RewriteMenuContent { startRewrite($0, language: $1) }
+                } label: {
+                    Label("Rewrite with AI", systemImage: "sparkles")
+                }
+                .accessibilityIdentifier("keyboard-rewrite")
+            }
             Button("Done") { bodyFocused = false }
         }
     }
@@ -564,6 +593,49 @@ private struct ComposerForm: View {
         if template.html == nil { piece = AttributedString(template.text ?? "") }
         if !text.characters.isEmpty, text.characters.last != "\n" { text.append(AttributedString("\n")) }
         text.append(piece)
+    }
+
+    // MARK: Rewrite with AI
+
+    /// Rewrites the selection, or without one the part of the body the user wrote (not the quoted original).
+    private func startRewrite(_ action: AgentRewriteAction, language: String?) {
+        guard let mailboxID = model.selectedIdentityID?.mailboxId else { return }
+        let characters = text.characters
+        var offset = 0
+        var length = RewriteModel.ownLength(of: String(characters), openedWith: baseline?.text ?? "")
+        if case .ranges(let ranges) = selection.indices(in: text), let range = ranges.ranges.first, !range.isEmpty {
+            offset = characters.distance(from: characters.startIndex, to: range.lowerBound)
+            length = characters.distance(from: range.lowerBound, to: range.upperBound)
+        }
+        let start = characters.index(characters.startIndex, offsetBy: offset)
+        let original = String(characters[start..<characters.index(start, offsetBy: length)])
+        guard RewriteModel.canRewrite(original) else {
+            toasts.show(Toast(message: String(localized: "Write or select some text to rewrite.")))
+            return
+        }
+        let rewriter = rewriter ?? RewriteModel(api: session.account.services.api.agent, mailboxID: mailboxID)
+        self.rewriter = rewriter
+        rewriteTarget = RewriteTarget(offset: offset, original: original)
+        bodyFocused = false
+        Task { await rewriter.rewrite(original, action: action, language: language) }
+    }
+
+    /// Puts the suggestion in place of the passage, if the passage is still there unchanged.
+    private func applyRewrite(_ rewritten: String) {
+        guard let target = rewriteTarget else { return }
+        rewriteTarget = nil
+        let characters = text.characters
+        guard characters.count >= target.offset + target.original.count else { return rewriteMoved() }
+        let start = characters.index(characters.startIndex, offsetBy: target.offset)
+        let end = characters.index(start, offsetBy: target.original.count)
+        guard String(characters[start..<end]) == target.original else { return rewriteMoved() }
+        // The model drops surrounding blank lines; the gap to the quoted original stays.
+        let trailing = String(target.original.reversed().prefix { $0.isWhitespace }.reversed())
+        text.replaceSubrange(start..<end, with: AttributedString(rewritten.trimmingCharacters(in: .whitespacesAndNewlines) + trailing))
+    }
+
+    private func rewriteMoved() {
+        toasts.show(Toast(message: String(localized: "The text changed in the meantime. Rewrite it again.")))
     }
 
     // MARK: Attachments

@@ -23,6 +23,7 @@ targets:
         excludes:
           - "*.entitlements"
       - path: apps/Shared/AppIcon.icon
+      - path: apps/Shared/Assistant
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).mac
@@ -31,6 +32,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_CFBundleDisplayName: Tarle Mail
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Tarle Mail uses the microphone when you dictate to the assistant. The recording is transcribed on your server and not kept.
         CODE_SIGN_ENTITLEMENTS: apps/macOS/TarleMail/TarleMail.entitlements
         ENABLE_HARDENED_RUNTIME: YES
     dependencies:
@@ -91,6 +93,7 @@ targets:
       - path: apps/iOS/Shared
       - path: apps/iOS/PushShared
       - path: apps/Shared/AppIcon.icon
+      - path: apps/Shared/Assistant
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios
@@ -100,6 +103,7 @@ targets:
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         INFOPLIST_FILE: apps/iOS/TarleMail/Info.plist
         INFOPLIST_KEY_NSFaceIDUsageDescription: Tarle Mail uses Face ID to unlock the app when you turn on the app lock.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Tarle Mail uses the microphone when you dictate to the assistant. The recording is transcribed on your server and not kept.
         INFOPLIST_KEY_NSCameraUsageDescription: Tarle Mail uses the camera to attach photos and scanned documents to a message and to upload photos to Drive.
         CODE_SIGN_ENTITLEMENTS: apps/iOS/TarleMail/TarleMail.entitlements
         PRODUCT_NAME: TarleMail

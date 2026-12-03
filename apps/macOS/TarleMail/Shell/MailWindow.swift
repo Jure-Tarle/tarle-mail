@@ -129,6 +129,10 @@ struct MailWindow: View {
             }
         }
         .navigationTitle(model.title)
+        .inspector(isPresented: Bindable(model).isAssistantShown) {
+            MacAssistantPanel(model: model)
+                .inspectorColumnWidth(min: 300, ideal: 360, max: 520)
+        }
     }
 
     /// The search field in the title bar with its scope picker and recent searches (plans/01 M4.3).
@@ -237,6 +241,13 @@ struct MailToolbar: ToolbarContent {
             MailActionButton(model: model, action: model.flagAction(), identifier: "toolbar.flag")
             SnoozeToolbarButton(model: model)
             notesButton
+        }
+        if model.session?.features.agent == true {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Assistant", systemImage: "sparkles") { model.run(.toggleAssistant, in: context) }
+                    .help(Text("Show or hide the assistant"))
+                    .accessibilityIdentifier("toolbar.assistant")
+            }
         }
     }
 

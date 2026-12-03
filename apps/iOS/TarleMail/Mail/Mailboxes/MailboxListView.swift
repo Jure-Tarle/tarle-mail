@@ -33,7 +33,7 @@ struct MailboxListView: View {
                 list
             }
         }
-        .floatingComposeButton(session: model.session, isShown: style == .push) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if showsList { SyncStatusLine(session: model.session) }
         }
         .navigationTitle("Mailboxes")

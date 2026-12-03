@@ -44,7 +44,6 @@ struct MessageListView: View {
             .toolbar { toolbar }
             // The edit bar takes the place of the tab bar, as in Mail.
             .toolbarVisibility(isEditing ? .hidden : .automatic, for: .tabBar)
-            .floatingComposeButton(session: session, isShown: style == .push && !isEditing)
             .sheet(isPresented: $isMoving) {
                 MoveToFolderSheet(session: session, model: model) { target in
                     run(.move(to: target))
@@ -312,6 +311,11 @@ struct MessageListView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        if !isEditing, session.features.agent {
+            ToolbarItem(placement: .topBarTrailing) {
+                AssistantButton()
+            }
+        }
         if !isEditing, model.canFilter {
             ToolbarItem(placement: .topBarTrailing) {
                 filterMenu

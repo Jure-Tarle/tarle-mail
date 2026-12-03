@@ -117,6 +117,11 @@ struct ConversationView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        if session.features.agent {
+            ToolbarItem(placement: .topBarTrailing) {
+                AssistantButton()
+            }
+        }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button {
                 go(by: -1)

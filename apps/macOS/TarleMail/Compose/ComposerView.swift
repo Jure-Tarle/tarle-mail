@@ -28,6 +28,10 @@ struct ComposerView: View {
     @State private var loadedText: AttributedString?
     @State private var pushedHTML = ""
     @State private var initialKey: String?
+    @State private var rewriter: RewriteModel?
+    /// Where the passage being rewritten sits in the body, and what it said.
+    @State private var rewriteTarget: (offset: Int, original: String)?
+    @State private var rewriteNotice: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,6 +40,18 @@ struct ComposerView: View {
             if !isPlain {
                 FormattingBar(editor: editor)
                 Divider()
+            }
+            if let rewriter {
+                RewriteSuggestionView(model: rewriter) { applyRewrite($0) }
+                    .padding(8)
+            }
+            if let rewriteNotice {
+                Label(rewriteNotice, systemImage: "info.circle")
+                    .font(.footnote)
+                    .foregroundStyle(TMColor.secondaryLabel)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             TextEditor(text: $editor.text, selection: $editor.selection)
                 .font(.body)
@@ -147,6 +163,52 @@ struct ComposerView: View {
         pushedHTML = html
     }
 
+    // MARK: Rewrite with AI
+
+    /// Rewrites the selection, or without one the part of the body the user wrote (not the quoted original).
+    private func startRewrite(_ action: AgentRewriteAction, language: String?) {
+        rewriteNotice = nil
+        guard let mailboxID = model.selectedIdentityID?.mailboxId else { return }
+        let characters = editor.text.characters
+        var offset = 0
+        var length = RewriteModel.ownLength(of: String(characters), openedWith: loadedText.map { String($0.characters) } ?? "")
+        if case .ranges(let ranges) = editor.selection.indices(in: editor.text), let range = ranges.ranges.first, !range.isEmpty {
+            offset = characters.distance(from: characters.startIndex, to: range.lowerBound)
+            length = characters.distance(from: range.lowerBound, to: range.upperBound)
+        }
+        let start = characters.index(characters.startIndex, offsetBy: offset)
+        let original = String(characters[start..<characters.index(start, offsetBy: length)])
+        guard RewriteModel.canRewrite(original) else {
+            rewriteNotice = String(localized: "Write or select some text to rewrite.")
+            return
+        }
+        let rewriter = rewriter ?? RewriteModel(api: model.session.services.api.agent, mailboxID: mailboxID)
+        self.rewriter = rewriter
+        rewriteTarget = (offset, original)
+        Task { await rewriter.rewrite(original, action: action, language: language) }
+    }
+
+    /// Puts the suggestion in place of the passage, if the passage is still there unchanged.
+    private func applyRewrite(_ rewritten: String) {
+        guard let target = rewriteTarget else { return }
+        rewriteTarget = nil
+        let characters = editor.text.characters
+        let moved = String(localized: "The text changed in the meantime. Rewrite it again.")
+        guard characters.count >= target.offset + target.original.count else {
+            rewriteNotice = moved
+            return
+        }
+        let start = characters.index(characters.startIndex, offsetBy: target.offset)
+        let end = characters.index(start, offsetBy: target.original.count)
+        guard String(characters[start..<end]) == target.original else {
+            rewriteNotice = moved
+            return
+        }
+        // The model drops surrounding blank lines; the gap to the quoted original stays.
+        let trailing = String(target.original.reversed().prefix { $0.isWhitespace }.reversed())
+        editor.text.replaceSubrange(start..<end, with: AttributedString(rewritten.trimmingCharacters(in: .whitespacesAndNewlines) + trailing))
+    }
+
     /// The sent message now exists on the server: ask it for the reminder.
     private func armReminder(days: Int) async {
         guard let emailID = model.makeDraft()?.emailId,
@@ -244,6 +306,15 @@ struct ComposerView: View {
             Button("Attach", systemImage: "paperclip") { isImporting = true }
                 .help("Attach files")
                 .accessibilityIdentifier("composer.attach")
+            if model.session.features.agent {
+                Menu {
+                    RewriteMenuContent { startRewrite($0, language: $1) }
+                } label: {
+                    Label("Rewrite with AI", systemImage: "sparkles")
+                }
+                .help("Rewrite the selection, or what you wrote, with the assistant")
+                .accessibilityIdentifier("composer.rewrite")
+            }
             if model.session.features.extras {
                 TemplatesMenu(session: model.session) { insert($0) }
                 FollowUpMenu(days: $followUpDays)
