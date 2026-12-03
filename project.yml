@@ -22,6 +22,7 @@ targets:
       - path: apps/macOS/TarleMail
         excludes:
           - "*.entitlements"
+      - path: apps/Shared/AppIcon.icon
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).mac
@@ -89,6 +90,7 @@ targets:
           - "*.entitlements"
       - path: apps/iOS/Shared
       - path: apps/iOS/PushShared
+      - path: apps/Shared/AppIcon.icon
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios
