@@ -16,3 +16,21 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
 	),
 );
 Checkbox.displayName = "Checkbox";
+
+/**
+ * A list-row checkbox with a 40 px round hit area around the 16 px box, so a click that lands next to
+ * it still toggles it instead of opening the row behind. The negative margin keeps the layout unchanged.
+ */
+export const ListCheckbox = React.forwardRef<HTMLInputElement, CheckboxProps & { wrapperClassName?: string }>(
+	({ wrapperClassName, className, ...props }, ref) => (
+		<label
+			className={cn(
+				"relative z-10 -m-3 flex shrink-0 cursor-pointer items-center justify-self-start justify-center rounded-full p-3 transition-colors hover:bg-neutral-200/70 has-[:disabled]:cursor-not-allowed has-[:disabled]:hover:bg-transparent",
+				wrapperClassName,
+			)}
+		>
+			<Checkbox ref={ref} className={cn("cursor-pointer disabled:cursor-not-allowed", className)} {...props} />
+		</label>
+	),
+);
+ListCheckbox.displayName = "ListCheckbox";

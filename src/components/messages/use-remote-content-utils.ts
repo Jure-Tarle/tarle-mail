@@ -12,9 +12,18 @@ export const REMOTE_CONTENT_CHANGE_EVENT = "tarle-mail:remote-content-changed";
 
 const ENDPOINT = "/api/settings/remote-content";
 
-/** Spam never loads remote content on its own, whatever the setting. */
-export function shouldAutoLoadRemote(policy: RemoteContentPolicy | null, spam: boolean): boolean {
-	if (!policy || spam) return false;
+/**
+ * Whether a message is too risky to load remote content on its own, whatever the setting: it sits in
+ * Spam, or the spam check rated it spam or suspicious (as Gmail does for suspicious mail).
+ */
+export function isRemoteContentRisky(message: { status?: string | null; spamVerdict?: string | null } | undefined): boolean {
+	if (!message) return false;
+	return message.status === "spam" || message.spamVerdict === "spam" || message.spamVerdict === "suspicious";
+}
+
+/** Risky messages never load remote content on their own, whatever the setting. */
+export function shouldAutoLoadRemote(policy: RemoteContentPolicy | null, risky: boolean): boolean {
+	if (!policy || risky) return false;
 	if (policy.mode === "allow") return true;
 	return policy.mode === "new_sender" && policy.senderAllowed === true;
 }

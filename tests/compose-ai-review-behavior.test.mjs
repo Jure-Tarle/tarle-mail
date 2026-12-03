@@ -62,6 +62,12 @@ export function RecipientInput() { return null; }
   ["@/components/compose/schedule-send-menu", `
 export function ScheduleSendMenu() { return null; }
 `],
+  ["@/components/compose/compose-ai-writer", `
+export function ComposeAiWriter() { return null; }
+`],
+  ["@/app/(dashboard)/use-assistant-availability", `
+export function useAssistantAvailability() { return false; }
+`],
   ["@/components/agent/send-review", `
 import React from "react";
 export function SendReview({ onClose, approvalId }) {
@@ -106,6 +112,7 @@ await build({
           "./recipient-input": "@/components/compose/recipient-input",
           "./schedule-send-menu": "@/components/compose/schedule-send-menu",
           "./use-sheet-viewport": "@/components/compose/use-sheet-viewport",
+          "./compose-ai-writer": "@/components/compose/compose-ai-writer",
         };
         if (args.importer.endsWith("compose-form.tsx") && relativeMocks[args.path])
           return { path: relativeMocks[args.path], namespace: "review-test-stub" };

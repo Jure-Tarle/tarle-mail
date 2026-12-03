@@ -1,0 +1,5 @@
+# One command per line, run from the project root when the agent is about to stop.
+# Keep them fast (typecheck, lint, unit tests). A failing command blocks the stop once.
+npx --no-install tsc --noEmit
+npm run -s lint
+node --test tests/*.test.mjs

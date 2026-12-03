@@ -8,6 +8,7 @@ import { QuotedEmailToggle } from "@/components/messages/quoted-email-toggle";
 import { runSingleMessageAction } from "@/components/message-actions/utils";
 import { EmailHtmlRenderer } from "./email-html-renderer";
 import { useRemoteContent } from "./use-remote-content";
+import { isRemoteContentRisky } from "./use-remote-content-utils";
 import { getMessageBodyDisplay, resolveInlineAttachmentUrls } from "@/app/(dashboard)/inbox/[messageId]/utils";
 
 import { useLanguage } from "@/components/language-provider";
@@ -155,7 +156,7 @@ export function ConversationMessageCard({
 	const expanded = locallyExpanded;
 	const sender = getConversationSender(message, currentAccountName);
 	const senderEmail = getConversationSenderEmail(message);
-	const remote = useRemoteContent(senderEmail, message.status === "spam");
+	const remote = useRemoteContent(senderEmail, isRemoteContentRisky(message));
 	const recipients = getConversationRecipients(message, showFullRecipientAddresses ? "full" : "address");
 	// const href = `${getMessageBackHref(message.direction, message.status)}/${message.id}`;
 	const outbound = message.direction === "outbound";

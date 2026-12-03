@@ -58,7 +58,7 @@ export async function POST(request: Request) {
 	await db.insert(users).values({
 		id: userId,
 		// Opening a message must not tell the sender; the column default predates this and stays "allow".
-		remoteContentMode: "ask",
+		remoteContentMode: "allow",
 		email,
 		resetEmail: firstRunParsed.data.resetEmail,
 		passwordHash: usePasskey ? PASSWORDLESS_PASSWORD_HASH : hashPassword(password!),
@@ -106,8 +106,9 @@ export async function POST(request: Request) {
 			domainId: domain.id,
 			localPart: username,
 			displayName: username,
+			useAllDomains: false,
 		});
-		await ensureMailboxDomainRouting(env, db, { id: mailboxId, domainId: domain.id, localPart: username, useAllDomains: true });
+		await ensureMailboxDomainRouting(env, db, { id: mailboxId, domainId: domain.id, localPart: username, useAllDomains: false });
 	} catch (err) {
 		if (changes) await rollbackDomainProvisioning(env, changes);
 		try {
