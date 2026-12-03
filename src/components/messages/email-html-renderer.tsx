@@ -5,9 +5,17 @@ import { useEffect, useRef, useState } from "react";
 import { prepareReaderEmailHtml } from "@/lib/remote-images/reader";
 import { collapseQuotedEmailHtml } from "@/app/(dashboard)/inbox/[messageId]/quote-collapse-utils";
 
+/**
+ * Contrast applied after the dark-theme inversion. Mail paper is white; inverted alone it turns pure
+ * black and stands out from the reading pane as a slab whose edge the text touches. This contrast lifts
+ * that black to the pane's dark surface (#292a2d, `--color-white` under `.dark`) so mail paper and pane
+ * become one surface: (1 - 0.678) / 2 * 255 ≈ 41.
+ */
+export const DARK_MAIL_CONTRAST = 0.678;
+
 const BASE_STYLE = `
 :host { display:block; min-width:0; isolation:isolate; contain:paint; }
-:host(.mf-dark) { filter:invert(1) hue-rotate(180deg); }
+:host(.mf-dark) { filter:invert(1) hue-rotate(180deg) contrast(${DARK_MAIL_CONTRAST}); }
 :host(.mf-dark) img, :host(.mf-dark) video, :host(.mf-dark) picture { filter:invert(1) hue-rotate(180deg); }
 .email-quote-toggle { margin-top:1.4em; }
 .email-quote-toggle > summary { cursor:pointer; list-style:none; width:26px; border-radius:20px; background:#ececec; text-align:center; }
