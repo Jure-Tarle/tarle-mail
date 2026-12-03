@@ -81,10 +81,12 @@ struct MailWebView: UIViewRepresentable {
     /// The renderer's HTML (its images already point at the app's scheme) on a light page. Mail HTML is written for a
     /// white page and sets its own backgrounds without text colours (or the reverse), so in dark mode it would show
     /// white text on white tables; like the web app and the Mac app, the reader shows every message light.
+    /// Text autosizing is off: for a message wider than the phone, iOS enlarged the font but not a line height set in
+    /// pixels, so lines overlapped. ``fitScript`` shrinks wide messages as a whole instead.
     static func document(for rendered: RenderedMail) -> String {
         var html = rendered.html
         let style = """
-            <style>:root{color-scheme:light;background:#fff}\
+            <style>:root{color-scheme:light;background:#fff;-webkit-text-size-adjust:100%;text-size-adjust:100%}\
             body{font:-apple-system-body;margin:0;padding:12px;overflow-wrap:anywhere;color:#202124;background:#fff}\
             img{max-width:100%;height:auto}</style>
             """
