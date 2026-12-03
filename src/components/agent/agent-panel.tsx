@@ -403,8 +403,8 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 			{openEmailId && <div className="mx-auto flex w-full max-w-3xl px-4 pb-1.5">
 				<span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-1 pl-3 pr-1 text-xs text-neutral-600"><FileText size={12} className="shrink-0" aria-hidden="true" /><span className="truncate">{t("agent.panel.currentEmail", { subject: openEmailSubjects[openEmailId] || t("list.noSubject") })}</span><button type="button" onClick={() => setDismissedMessageId(openEmailId)} className="shrink-0 rounded-full p-0.5 hover:bg-neutral-200" aria-label={t("agent.panel.removeCurrentEmail")} title={t("agent.panel.removeCurrentEmail")}><X size={12} aria-hidden="true" /></button></span>
 			</div>}
-			<form className="relative mx-auto w-full max-w-3xl pb-2 px-3" onSubmit={(event) => { event.preventDefault(); submitMessage(input); }}><textarea ref={inputRef} rows={1} className="block w-full resize-none rounded-4xl bg-blue-100/40 px-4 py-3 pr-28 text-sm leading-5 outline-none focus:border-blue-300 disabled:opacity-50" value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (!shouldSubmitAgentInput(event)) return; event.preventDefault(); if (input.trim() && settings && providerConfigured && !loadingConversation) event.currentTarget.form?.requestSubmit(); }} placeholder={t("agent.panel.promptPlaceholder")} name="message" disabled={!settings || !providerConfigured || loadingConversation} />
-				<div className="absolute bottom-3.5 right-4 flex justify-end gap-1">
+			<form className="relative mx-auto w-full max-w-3xl pb-2 px-3" onSubmit={(event) => { event.preventDefault(); submitMessage(input); }}><div className="relative"><textarea ref={inputRef} rows={1} className="block w-full resize-none rounded-4xl bg-blue-100/40 px-4 py-3 pr-28 text-sm leading-5 outline-none focus:border-blue-300 disabled:opacity-50" value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (!shouldSubmitAgentInput(event)) return; event.preventDefault(); if (input.trim() && settings && providerConfigured && !loadingConversation) event.currentTarget.form?.requestSubmit(); }} placeholder={t("agent.panel.promptPlaceholder")} name="message" disabled={!settings || !providerConfigured || loadingConversation} />
+				<div className="absolute bottom-1.5 right-1 flex justify-end gap-1">
 					{dictationSupported && !busy && (
 						<Button
 							type="button"
@@ -421,7 +421,7 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 						</Button>
 					)}
 					{busy ? <Button type="button" variant="ghost" size="sm" onClick={() => abort.current?.abort()} className="bg-neutral-500/10 text-neutral-500 rounded-full" aria-label={t("agent.panel.stop")} title={t("agent.panel.stop")}><Pause size={16} /></Button> : <Button type="submit" variant="ghost" size="sm" disabled={!input.trim() || !settings || !providerConfigured || loadingConversation} aria-label={t("agent.panel.send")} title={t("agent.panel.send")}><Send size={18} /></Button>}
-				</div>
+				</div></div>
 				{dictation.state === "recording" && <p role="status" className="px-4 pt-1 text-xs text-red-600">{t("agent.dictation.recording")}</p>}
 				{dictationError && <p role="alert" className="px-4 pt-1 text-xs text-red-600">{dictationError}</p>}
 			</form>
