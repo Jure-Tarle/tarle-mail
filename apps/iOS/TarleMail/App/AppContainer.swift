@@ -25,6 +25,8 @@ struct LaunchOptions {
     /// `-uiDiscardScenes`: once the main window is active, the scene sessions the system restored from the previous run
     /// (composer windows on the iPad) are destroyed, so a test starts from one window.
     var discardsRestoredScenes = false
+    /// `-uiIntentWrite <text>`: starts as if Siri was asked to write a mail with AI.
+    var intentWrite: String?
 
     /// The test switches exist in debug builds only: a release build never swaps in the fake server.
     init(arguments: [String]) {
@@ -43,6 +45,9 @@ struct LaunchOptions {
         }
         if isUITesting, let index = arguments.firstIndex(of: "-uiVault"), arguments.indices.contains(index + 1) {
             vaultName = arguments[index + 1]
+        }
+        if isUITesting, let index = arguments.firstIndex(of: "-uiIntentWrite"), arguments.indices.contains(index + 1) {
+            intentWrite = arguments[index + 1]
         }
         #endif
     }
@@ -82,6 +87,7 @@ final class AppContainer {
         var defaults = UserDefaults.standard
         #if DEBUG
         if launch.isUITesting {
+            if let text = launch.intentWrite { IntentHandoff.shared.hand(.write(text)) }
             configuration = UITestFixtures.configuration(dueFollowUp: launch.hasDueFollowUp)
             if !launch.keepsDefaults { UserDefaults.standard.removePersistentDomain(forName: "tm.uitesting") }
             defaults = UserDefaults(suiteName: "tm.uitesting") ?? defaults

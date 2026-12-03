@@ -237,6 +237,46 @@ struct RewriteModelTests {
 }
 
 @MainActor
+struct ComposeWriteModelTests {
+    @Test func anEmptyDraftIsWrittenAndATextIsRevised() async throws {
+        let http = FakeHTTP()
+        http.json("POST", "/api/v1/agent/compose", #"{"subject":"Lunch","body":"Gerne am Freitag."}"#)
+        let model = ComposeWriteModel(api: agentAPI(http), mailboxID: "mb1")
+        await model.write("  Sag Anna zu  ", draft: "  ", subject: "", context: "Freitag?")
+        #expect(model.state == .result(AgentComposition(subject: "Lunch", body: "Gerne am Freitag."), mode: .write))
+        var body = try jsonBody(http.requests("POST", "/api/v1/agent/compose").first)
+        #expect(body["mode"] as? String == "write")
+        #expect(body["instruction"] as? String == "Sag Anna zu")
+        #expect(body["context"] as? String == "Freitag?")
+
+        await model.write("kürzer", draft: "Hallo Anna, sehr gerne komme ich am Freitag.", subject: "Lunch", context: "")
+        body = try jsonBody(http.requests("POST", "/api/v1/agent/compose").last)
+        #expect(body["mode"] as? String == "revise")
+        #expect(model.accept()?.body == "Gerne am Freitag.")
+        #expect(model.state == .idle)
+    }
+
+    @Test func anEmptyInstructionIsNotSent() async {
+        let http = FakeHTTP()
+        let model = ComposeWriteModel(api: agentAPI(http), mailboxID: "mb1")
+        await model.write("   ", draft: "", subject: "", context: "")
+        #expect(http.requests("POST", "/api/v1/agent/compose").isEmpty)
+        #expect(model.state == .idle)
+    }
+
+    @Test func aProviderErrorIsShown() async {
+        let http = FakeHTTP()
+        http.fail("POST", "/api/v1/agent/compose", .server(status: 502, body: Data(#"{"error":"The AI provider failed"}"#.utf8)))
+        let model = ComposeWriteModel(api: agentAPI(http), mailboxID: "mb1")
+        await model.write("Schreib was", draft: "", subject: "", context: "")
+        guard case .failed = model.state else {
+            Issue.record("expected a failure, got \(model.state)")
+            return
+        }
+    }
+}
+
+@MainActor
 struct AgentSettingsModelTests {
     private let settings = #"{"settings":{"mailboxId":"mb1","enabled":true,"modelId":"m","autoDraftEnabled":false,"reviewerUserId":"u1","instructions":"","autoDraftSkipSenders":"","dailyLimit":25},"models":["m"],"canManage":true,"providerConfigured":true,"provider":null,"autoReplyEnabled":false,"reviewers":[]}"#
 

@@ -75,6 +75,7 @@ private struct ComposerForm: View {
     @State private var sendError: String?
     @State private var lastPersisted: Draft?
     @State private var rewriter: RewriteModel?
+    @State private var writeRequest: WriteRequest?
     /// Where the passage being rewritten sits in the body, and what it said.
     @State private var rewriteTarget: RewriteTarget?
     @FocusState private var bodyFocused: Bool
@@ -134,6 +135,9 @@ private struct ComposerForm: View {
             .padding(.horizontal)
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if bodyFocused { keyboardBar }
+        }
         .navigationTitle(titleKey)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(removing: typeSize.isAccessibilitySize ? .title : nil)
@@ -152,6 +156,12 @@ private struct ComposerForm: View {
         }
         .sheet(isPresented: $isChoosingReminderDay) {
             ReminderDaySheet { day in session.reminder = .on(day) }
+        }
+        .sheet(item: $writeRequest) { request in
+            WriteWithAISheet(
+                api: session.account.services.api.agent, mailboxID: request.mailboxID, draft: request.draft,
+                subject: model.subject, context: request.context, instruction: request.instruction
+            ) { composition, _ in applyWritten(composition, replacing: request) }
         }
         .sheet(isPresented: $isPickingTemplate) {
             TemplateSheet(session: session.account) { template in insert(template) }
@@ -425,6 +435,10 @@ private struct ComposerForm: View {
                     reminderMenu
                 }
                 if session.account.features.agent {
+                    Button(action: startWriting) {
+                        Label("Write with AI…", systemImage: "mic.badge.plus")
+                    }
+                    .accessibilityIdentifier("composer-write-ai")
                     Menu {
                         RewriteMenuContent { startRewrite($0, language: $1) }
                     } label: {
@@ -444,34 +458,118 @@ private struct ComposerForm: View {
             .disabled(!model.canSend)
             .accessibilityIdentifier("composer-send")
         }
-        ToolbarItemGroup(placement: .keyboard) {
-            if preferences.composeFormat == .rich {
-                formattingButton("Bold", systemImage: "bold", isOn: typing.bold) { toggleBold() }
-                formattingButton("Italic", systemImage: "italic", isOn: typing.italic) { toggleItalic() }
-                formattingButton("Underline", systemImage: "underline", isOn: typing.underline) {
-                    text.transformAttributes(in: &selection) { $0.underlineStyle = $0.underlineStyle == nil ? .single : nil }
+    }
+
+    /// The bar above the keyboard: three glass groups with room between them and a gap to the keys.
+    /// Its own view rather than a `.keyboard` toolbar, which merges everything into one capsule flush on the keys.
+    private var keyboardBar: some View {
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                if preferences.composeFormat == .rich {
+                    barGroup {
+                        formattingButton("Bold", systemImage: "bold", isOn: typing.bold) { toggleBold() }
+                        formattingButton("Italic", systemImage: "italic", isOn: typing.italic) { toggleItalic() }
+                        formattingButton("Underline", systemImage: "underline", isOn: typing.underline) { toggleUnderline() }
+                    }
+                    barGroup {
+                        formattingButton("Link", systemImage: "link", isOn: typing.link != nil) {
+                            linkText = ""
+                            isAddingLink = true
+                        }
+                        stylesMenu
+                        Button(action: clearFormatting) {
+                            Label("Clear Formatting", systemImage: "eraser")
+                                .labelStyle(.iconOnly)
+                                .frame(width: 40, height: 40)
+                        }
+                        .accessibilityIdentifier("format-clear")
+                    }
                 }
-                formattingButton("Strikethrough", systemImage: "strikethrough", isOn: typing.strike) {
-                    text.transformAttributes(in: &selection) { $0.strikethroughStyle = $0.strikethroughStyle == nil ? .single : nil }
-                }
-                formattingButton("Link", systemImage: "link", isOn: typing.link != nil) {
-                    linkText = ""
-                    isAddingLink = true
+                Spacer(minLength: 0)
+                barGroup {
+                    if session.account.features.agent {
+                        Menu {
+                            Button(action: startWriting) {
+                                Label("Write with AI…", systemImage: "mic.badge.plus")
+                            }
+                            Divider()
+                            RewriteMenuContent { startRewrite($0, language: $1) }
+                        } label: {
+                            Label("Rewrite with AI", systemImage: "sparkles")
+                                .labelStyle(.iconOnly)
+                                .frame(width: 40, height: 40)
+                        }
+                        .accessibilityIdentifier("keyboard-rewrite")
+                    } else {
+                        Button { bodyFocused = false } label: {
+                            Label("Done", systemImage: "keyboard.chevron.compact.down")
+                                .labelStyle(.iconOnly)
+                                .frame(width: 40, height: 40)
+                        }
+                    }
                 }
             }
-            Spacer()
-            if session.account.features.agent {
-                Menu {
-                    RewriteMenuContent { startRewrite($0, language: $1) }
-                } label: {
-                    Label("Rewrite with AI", systemImage: "sparkles")
-                        .labelStyle(.iconOnly)
-                }
-                .accessibilityIdentifier("keyboard-rewrite")
-            } else {
-                Button("Done") { bodyFocused = false }
-            }
+            .buttonStyle(.plain)
+            .font(.body.weight(.medium))
         }
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+    }
+
+    private func barGroup(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: 2) { content() }
+            .padding(.horizontal, 6)
+            .glassEffect(.regular.interactive(), in: .capsule)
+    }
+
+    /// Everything that does not fit on the bar: strikethrough, highlighter, text colour and lists.
+    private var stylesMenu: some View {
+        Menu {
+            Toggle(isOn: Binding(get: { typing.strike }, set: { _ in toggleStrike() })) {
+                Label("Strikethrough", systemImage: "strikethrough")
+            }
+            Menu {
+                ForEach(RichText.Marker.allCases) { marker in
+                    Button { setMarker(marker) } label: {
+                        Label { Text(marker.title) } icon: { swatch(marker.color) }
+                    }
+                }
+                Divider()
+                Button { setMarker(nil) } label: { Label("No Highlight", systemImage: "circle.slash") }
+            } label: {
+                Label("Highlight", systemImage: "highlighter")
+            }
+            Menu {
+                ForEach(RichText.Ink.allCases) { ink in
+                    Button { setInk(ink) } label: {
+                        Label { Text(ink.title) } icon: { swatch(ink.color) }
+                    }
+                }
+                Divider()
+                Button { setInk(nil) } label: { Label("Default Color", systemImage: "circle.slash") }
+            } label: {
+                Label("Text Color", systemImage: "paintpalette")
+            }
+            Divider()
+            Button { toggleList(.bulleted) } label: { Label("Bulleted List", systemImage: "list.bullet") }
+            Button { toggleList(.numbered) } label: { Label("Numbered List", systemImage: "list.number") }
+        } label: {
+            Label("More Styles", systemImage: "textformat")
+                .labelStyle(.iconOnly)
+                .frame(width: 40, height: 40)
+        }
+        .accessibilityIdentifier("format-styles")
+    }
+
+    /// A colour dot for menus, which only show template images otherwise.
+    private func swatch(_ color: Color) -> Image {
+        let size = CGSize(width: 18, height: 18)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor(color).setFill()
+            UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)).fill()
+        }
+        return Image(uiImage: image.withRenderingMode(.alwaysOriginal))
     }
 
     private func formattingButton(_ title: LocalizedStringKey, systemImage: String, isOn: Bool, action: @escaping () -> Void) -> some View {
@@ -480,6 +578,9 @@ private struct ComposerForm: View {
                 .labelStyle(.iconOnly)
                 .symbolVariant(isOn ? .fill : .none)
                 .fontWeight(isOn ? .bold : .regular)
+                .foregroundStyle(isOn ? Color.accentColor : Color.primary)
+                .frame(width: 40, height: 40)
+                .contentShape(.rect)
         }
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityIdentifier("format-\(systemImage)")
@@ -516,6 +617,54 @@ private struct ComposerForm: View {
         text.transformAttributes(in: &selection) { $0.link = url }
     }
 
+    private func toggleUnderline() {
+        text.transformAttributes(in: &selection) { $0.underlineStyle = $0.underlineStyle == nil ? .single : nil }
+    }
+
+    private func toggleStrike() {
+        text.transformAttributes(in: &selection) { $0.strikethroughStyle = $0.strikethroughStyle == nil ? .single : nil }
+    }
+
+    private func setMarker(_ marker: RichText.Marker?) {
+        text.transformAttributes(in: &selection) { $0.backgroundColor = marker?.color }
+    }
+
+    private func setInk(_ ink: RichText.Ink?) {
+        text.transformAttributes(in: &selection) { $0.foregroundColor = ink?.color }
+    }
+
+    private func clearFormatting() {
+        text.transformAttributes(in: &selection) { container in
+            container.font = nil
+            container.underlineStyle = nil
+            container.strikethroughStyle = nil
+            container.link = nil
+            container.backgroundColor = nil
+            container.foregroundColor = nil
+        }
+    }
+
+    /// Turns the paragraphs the selection touches into a list, or back; the cursor ends after the last of them.
+    private func toggleList(_ kind: RichText.ListKind) {
+        let bounds: (Int, Int)
+        switch selection.indices(in: text) {
+        case .insertionPoint(let index):
+            let offset = text.characters.distance(from: text.startIndex, to: index)
+            bounds = (offset, offset)
+        case .ranges(let ranges):
+            guard let first = ranges.ranges.first, let last = ranges.ranges.last else { return }
+            bounds = (text.characters.distance(from: text.startIndex, to: first.lowerBound),
+                      text.characters.distance(from: text.startIndex, to: last.upperBound))
+        }
+        let characters = Array(text.characters)
+        let lineOf = { (offset: Int) in characters[..<min(offset, characters.count)].count { $0 == "\n" } }
+        let lines = lineOf(bounds.0)...lineOf(bounds.1)
+        text = RichText.togglingList(kind, in: text, lines: lines)
+        let all = String(text.characters).split(separator: "\n", omittingEmptySubsequences: false)
+        let end = all.prefix(lines.upperBound + 1).reduce(0) { $0 + $1.count + 1 } - 1
+        selection = AttributedTextSelection(insertionPoint: text.characters.index(text.startIndex, offsetBy: max(0, min(end, text.characters.count))))
+    }
+
     // MARK: Editor and model
 
     private func load() async {
@@ -536,6 +685,9 @@ private struct ComposerForm: View {
         }
         selection = AttributedTextSelection(insertionPoint: text.startIndex)
         showsCopies = !model.cc.isEmpty || !model.bcc.isEmpty
+        if session.request.writesWithAI == true, session.account.features.agent {
+            startWriting(instruction: session.request.aiInstruction)
+        }
     }
 
     /// The editor is the source of the body; the model gets HTML and plain text after each change. Loading the text
@@ -576,6 +728,38 @@ private struct ComposerForm: View {
         if template.html == nil { piece = AttributedString(template.text ?? "") }
         if !text.characters.isEmpty, text.characters.last != "\n" { text.append(AttributedString("\n")) }
         text.append(piece)
+    }
+
+    // MARK: Write with AI
+
+    /// Opens "Write with AI" for the part of the body the user wrote; signature and quoted original go along as context.
+    private func startWriting() {
+        startWriting(instruction: nil)
+    }
+
+    /// `instruction` (from Siri) is written at once.
+    private func startWriting(instruction: String?) {
+        guard let mailboxID = model.selectedIdentityID?.mailboxId else { return }
+        let plain = String(text.characters)
+        let own = RewriteModel.ownLength(of: plain, openedWith: baseline?.text ?? "")
+        let draft = String(plain.prefix(own))
+        bodyFocused = false
+        writeRequest = WriteRequest(
+            mailboxID: mailboxID, draft: draft, context: String(plain.dropFirst(own)), instruction: instruction)
+    }
+
+    /// Puts the written text in place of the user's part, if the body did not change meanwhile; fills an empty subject.
+    private func applyWritten(_ composition: AgentComposition, replacing request: WriteRequest) {
+        let characters = text.characters
+        let length = request.draft.count
+        guard characters.count >= length, String(characters.prefix(length)) == request.draft else { return rewriteMoved() }
+        let end = characters.index(characters.startIndex, offsetBy: length)
+        var written = composition.body.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The gap to the signature or the quoted original stays.
+        let gap = String(request.draft.reversed().prefix { $0.isWhitespace }.reversed())
+        if !request.context.isEmpty { written += gap.isEmpty ? "\n\n" : gap }
+        text.replaceSubrange(characters.startIndex..<end, with: AttributedString(written))
+        if model.subject.trimmingCharacters(in: .whitespaces).isEmpty, let subject = composition.subject { model.subject = subject }
     }
 
     // MARK: Rewrite with AI
@@ -1014,4 +1198,13 @@ private struct TemplateSheet: View {
             state = .failed(LoadFailure(error))
         }
     }
+}
+
+/// What "Write with AI" works on: the user's part of the body and what follows it.
+private struct WriteRequest: Identifiable {
+    let id = UUID()
+    let mailboxID: String
+    let draft: String
+    let context: String
+    let instruction: String?
 }

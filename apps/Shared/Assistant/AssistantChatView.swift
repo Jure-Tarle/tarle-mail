@@ -11,18 +11,22 @@ struct AssistantChatView: View {
     let mailboxes: [MeProfile.Mailbox]
     /// The user's server: links in answers open only there (``AgentLink/init(answerURL:server:)``).
     let server: URL
+    /// Asked outside the chat (Siri): sent when the conversation shows.
+    let initialQuestion: String?
     let open: (AgentLink) -> Void
 
     @AppStorage("assistant.privacyNoticeAccepted") private var acceptedNotice = false
     @State private var input = ""
+    @State private var askedInitialQuestion = false
     @State private var review: AgentReviewTarget?
     @State private var api: AgentAPI
     @FocusState private var inputFocused: Bool
 
     init(
         chat: AgentChatModel, dictation: DictationModel, mailboxes: [MeProfile.Mailbox], api: AgentAPI, server: URL,
-        open: @escaping (AgentLink) -> Void
+        initialQuestion: String? = nil, open: @escaping (AgentLink) -> Void
     ) {
+        self.initialQuestion = initialQuestion
         self.chat = chat
         self.dictation = dictation
         self.mailboxes = mailboxes
@@ -69,9 +73,12 @@ struct AssistantChatView: View {
     private var conversation: some View {
         VStack(spacing: 0) {
             if mailboxes.count > 1 {
+                // The full address: several mailboxes can share a display name.
                 Picker("Mailbox", selection: Bindable(chat).mailboxID) {
+                    Text("All Mailboxes").tag(AgentChatModel.allMailboxes)
+                    Divider()
                     ForEach(mailboxes) { mailbox in
-                        Text(verbatim: mailbox.displayName ?? mailbox.address).tag(mailbox.id)
+                        Text(verbatim: mailbox.address).tag(mailbox.id)
                     }
                 }
                 .pickerStyle(.menu)
@@ -84,6 +91,11 @@ struct AssistantChatView: View {
             transcript
             Divider()
             inputBar
+        }
+        .task {
+            guard let initialQuestion, !askedInitialQuestion else { return }
+            askedInitialQuestion = true
+            chat.send(initialQuestion)
         }
     }
 

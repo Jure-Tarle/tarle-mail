@@ -107,6 +107,14 @@ public struct AgentAPI: Sendable {
         return answer.text
     }
 
+    /// Writes a body from `instruction`, or revises `body` by it. `context` is the mail replied to or forwarded.
+    public func compose(
+        mailboxID: String, mode: AgentComposeMode, instruction: String, body: String, subject: String, context: String
+    ) async throws -> AgentComposition {
+        try await client.send(.post, Self.base + ["compose"], body: ComposeBody(
+            mailboxId: mailboxID, mode: mode, instruction: instruction, body: body, subject: subject, context: context))
+    }
+
     // MARK: Bodies and envelopes
 
     private struct Availability: Decodable { var enabled: Bool }
@@ -133,4 +141,12 @@ public struct AgentAPI: Sendable {
         var language: String?
     }
     private struct Rewritten: Decodable { var text: String }
+    private struct ComposeBody: Encodable {
+        var mailboxId: String
+        var mode: AgentComposeMode
+        var instruction: String
+        var body: String
+        var subject: String
+        var context: String
+    }
 }

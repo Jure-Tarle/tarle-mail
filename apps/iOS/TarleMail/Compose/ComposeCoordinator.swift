@@ -145,8 +145,12 @@ final class ComposeCoordinator {
 
     // MARK: Opening
 
-    func open(_ kind: ComposeRequest.Kind, in account: AccountSession, id: UUID = UUID()) {
-        let request = ComposeRequest(id: id, account: account.id, kind: kind)
+    func open(
+        _ kind: ComposeRequest.Kind, in account: AccountSession, id: UUID = UUID(), writesWithAI: Bool = false,
+        aiInstruction: String? = nil
+    ) {
+        let request = ComposeRequest(
+            id: id, account: account.id, kind: kind, writesWithAI: writesWithAI ? true : nil, aiInstruction: aiInstruction)
         let session = self.session(for: request, account: account)
         if opensInWindow { windowRequest = request } else { presented = session }
     }

@@ -1,0 +1,56 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Ask ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frag ${applicationName}"
+          }
+        }
+      }
+    },
+    "Ask the ${applicationName} assistant": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frag den ${applicationName}-Assistenten"
+          }
+        }
+      }
+    },
+    "Open the ${applicationName} assistant": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne den ${applicationName}-Assistenten"
+          }
+        }
+      }
+    },
+    "Write a mail with ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreib eine E-Mail mit ${applicationName}"
+          }
+        }
+      }
+    },
+    "Write with AI in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit KI schreiben in ${applicationName}"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -29,6 +29,12 @@ final class FakeAgentServer: Sendable {
         switch (request.method, route.first ?? "", route.count) {
         case (.get, "availability", 1):
             return Self.json(200, ["enabled": true])
+        case (.post, "chat", 1) where body["mailboxId"] as? String == "all":
+            return Self.ndjson([
+                ["type": "conversation", "conversationId": "c-all"],
+                ["type": "text", "text": "Across all mailboxes you received 12 mails in the last 7 days."],
+                ["type": "done"],
+            ])
         case (.post, "chat", 1):
             return chat(text: body["text"] as? String ?? "")
         case (.get, "conversations", 1):
@@ -78,6 +84,12 @@ final class FakeAgentServer: Sendable {
             let saved = request.body
             state.withLock { $0.settings = saved }
             return Self.json(200, ["settings": body])
+        case (.post, "compose", 1):
+            let revising = body["mode"] as? String == "revise"
+            return Self.json(200, [
+                "subject": revising ? NSNull() as Any : "Lunch on Friday",
+                "body": revising ? "Hi Grace, Friday works. See you then!" : "Hi Grace,\n\nFriday at noon works for me. Is there parking nearby?",
+            ])
         case (.post, "rewrite", 1):
             let text = body["text"] as? String ?? ""
             let action = body["action"] as? String ?? ""
@@ -117,8 +129,13 @@ final class FakeAgentServer: Sendable {
             lines.append(["type": "text", "text": chunk])
         }
         lines.append(["type": "done"])
+        return Self.ndjson(lines)
+    }
+
+    private static func ndjson(_ lines: [[String: Any]]) -> HTTPResponse {
         let body = lines.compactMap { try? JSONSerialization.data(withJSONObject: $0) }.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n")
-        return HTTPResponse(status: 200, headers: ["Content-Type": "application/x-ndjson", "X-Conversation-Id": "c1"], body: Data(body.utf8))
+        let conversation = lines.first?["conversationId"] as? String ?? "c1"
+        return HTTPResponse(status: 200, headers: ["Content-Type": "application/x-ndjson", "X-Conversation-Id": conversation], body: Data(body.utf8))
     }
 
     private static let now = "2026-12-01T09:00:00.000Z"

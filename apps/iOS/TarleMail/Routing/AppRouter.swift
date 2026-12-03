@@ -26,6 +26,8 @@ final class AppRouter {
     var isSettingsPresented = false
     /// The assistant sheet (accounts with the `agent` scope).
     var isAssistantPresented = false
+    /// A question Siri was asked for the assistant; the sheet sends it when it opens.
+    var assistantQuestion: String?
     var isAddingAccount = false
     /// Message ids of the list the open message came from, for the previous/next buttons.
     var siblingIDs: [String] = []

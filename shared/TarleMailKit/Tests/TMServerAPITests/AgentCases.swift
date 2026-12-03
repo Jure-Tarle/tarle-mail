@@ -100,6 +100,16 @@ let agentCases: [APICase] = [
         let text = try await client.agent.rewrite(mailboxID: "mb1", text: "hallo", action: .translate, language: "English")
         #expect(text == "Hello")
     },
+    APICase(
+        name: "agent compose", method: "POST", path: "/api/v1/agent/compose",
+        body: #"{"mailboxId":"mb1","mode":"write","instruction":"Sag zu","body":"","subject":"","context":"Lunch?"}"#,
+        response: #"{"subject":"Re: Lunch","body":"Gerne!"}"#,
+        idempotent: false
+    ) { client in
+        let answer = try await client.agent.compose(
+            mailboxID: "mb1", mode: .write, instruction: "Sag zu", body: "", subject: "", context: "Lunch?")
+        #expect(answer == AgentComposition(subject: "Re: Lunch", body: "Gerne!"))
+    },
 ]
 
 @Suite struct AgentStreamTests {

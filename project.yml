@@ -103,7 +103,7 @@ targets:
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         INFOPLIST_FILE: apps/iOS/TarleMail/Info.plist
         INFOPLIST_KEY_NSFaceIDUsageDescription: Tarle Mail uses Face ID to unlock the app when you turn on the app lock.
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: Tarle Mail uses the microphone when you dictate to the assistant. The recording is transcribed on your server and not kept.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Tarle Mail uses the microphone when you dictate to the assistant or to Write with AI. The recording is transcribed on your server and not kept.
         INFOPLIST_KEY_NSCameraUsageDescription: Tarle Mail uses the camera to attach photos and scanned documents to a message and to upload photos to Drive.
         CODE_SIGN_ENTITLEMENTS: apps/iOS/TarleMail/TarleMail.entitlements
         PRODUCT_NAME: TarleMail

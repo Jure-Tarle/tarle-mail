@@ -13,10 +13,13 @@ struct AssistantSheet: View {
     @State private var chat: AgentChatModel
     @State private var dictation: DictationModel
     @State private var showsHistory = false
+    /// A question asked through Siri: sent once the chat is ready.
+    private let question: String?
     @AppStorage("assistant.privacyNoticeAccepted") private var acceptedNotice = false
 
-    init(session: AccountSession, currentMessageID: String?) {
+    init(session: AccountSession, currentMessageID: String?, question: String? = nil) {
         self.session = session
+        self.question = question
         let mailboxes = session.profile?.mailboxes ?? []
         let mailbox = mailboxes.first(where: \.isPrimary) ?? mailboxes.first
         _chat = State(initialValue: AgentChatModel(api: session.services.api.agent, mailboxID: mailbox?.id ?? "", currentMessageID: currentMessageID))
@@ -27,7 +30,7 @@ struct AssistantSheet: View {
         NavigationStack {
             AssistantChatView(
                 chat: chat, dictation: dictation, mailboxes: session.profile?.mailboxes ?? [], api: session.services.api.agent,
-                server: session.services.api.baseURL, open: open
+                server: session.services.api.baseURL, initialQuestion: question, open: open
             )
             .navigationTitle("Assistant")
             .navigationBarTitleDisplayMode(.inline)

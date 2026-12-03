@@ -111,6 +111,10 @@ public final class AgentChatModel {
     public private(set) var queued: [String] = []
     public private(set) var conversationID: String?
     public private(set) var conversations: [AgentConversation] = []
+    /// The `mailboxID` for a chat across all mailboxes the user can read (counts, search; changes act in each mail's
+    /// own mailbox).
+    public nonisolated static let allMailboxes = "all"
+
     public var mailboxID: String {
         didSet { if mailboxID != oldValue { startNewConversation() } }
     }

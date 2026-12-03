@@ -77,22 +77,28 @@ struct MessageRowActions: ViewModifier {
     let row: MessageRow
     /// Opens the snooze sheet for the row.
     let onSnooze: (MessageRow) -> Void
+    /// Opens a reply that starts in "Write with AI".
+    let onReplyWithAI: (MessageRow) -> Void
     @Environment(ToastCenter.self) private var toasts
     @Environment(LocalPreferences.self) private var preferences
     @State private var confirmsPermanentDelete = false
 
     private var isSnoozedList: Bool { model.selection == .snoozed }
     private var hasExtras: Bool { model.session.features.extras }
+    /// "Reply with AI" sits last on the leading swipe, so a full swipe keeps doing what the settings say.
+    private var offersAIReply: Bool { model.session.features.agent && !isSnoozedList }
 
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 ForEach(swipes(preferences.leadingSwipes, unsnoozes: true), id: \.self) { swipeButton($0) }
+                if offersAIReply { aiReplyButton.tint(.purple) }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 ForEach(swipes(preferences.trailingSwipes, unsnoozes: false), id: \.self) { swipeButton($0) }
             }
             .contextMenu {
+                if offersAIReply { aiReplyButton }
                 ForEach(menuActions, id: \.self) { action in
                     Button(role: action == .delete ? .destructive : nil) {
                         run(action)
@@ -106,6 +112,7 @@ struct MessageRowActions: ViewModifier {
                 RowPreview(email: row.email)
             }
             .accessibilityActions {
+                if offersAIReply { Button("Reply with AI") { onReplyWithAI(row) } }
                 ForEach(menuActions.filter(isAvailable), id: \.self) { action in
                     Button(action.title(for: row)) { run(action) }
                 }
@@ -142,6 +149,15 @@ struct MessageRowActions: ViewModifier {
         }
         .tint(Self.tint(action))
         .accessibilityIdentifier("swipe-\(action.identifier)")
+    }
+
+    private var aiReplyButton: some View {
+        Button {
+            onReplyWithAI(row)
+        } label: {
+            Label("Reply with AI", systemImage: "sparkles")
+        }
+        .accessibilityIdentifier("swipe-ai-reply")
     }
 
     private func isAvailable(_ action: RowAction) -> Bool {

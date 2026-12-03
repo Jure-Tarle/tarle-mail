@@ -159,7 +159,9 @@ struct MessageListView: View {
     private var messageRows: some View {
         ForEach(model.rows) { row in
             rowView(row)
-                .modifier(MessageRowActions(model: model, row: row, onSnooze: { snoozing = $0 }))
+                .modifier(MessageRowActions(model: model, row: row, onSnooze: { snoozing = $0 }) {
+                    composer.open(.reply($0.id), in: model.session, writesWithAI: true)
+                })
                 .onAppear {
                     if row.id == model.rows.last?.id { Task { await model.loadOlder() } }
                 }

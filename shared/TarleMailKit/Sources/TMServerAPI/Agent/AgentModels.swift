@@ -376,3 +376,19 @@ public struct AgentSettingsResponse: Decodable, Sendable, Equatable {
 public enum AgentRewriteAction: String, Codable, Sendable, CaseIterable {
     case improve, shorten, expand, formal, friendly, fix, translate
 }
+
+/// "Write with AI": a new body from an instruction, or the draft revised by it.
+public enum AgentComposeMode: String, Codable, Sendable {
+    case write, revise
+}
+
+/// The answer of `POST /api/v1/agent/compose`. `subject` only when a new mail with an empty subject was written.
+public struct AgentComposition: Codable, Sendable, Equatable {
+    public var subject: String?
+    public var body: String
+
+    public init(subject: String?, body: String) {
+        self.subject = subject
+        self.body = body
+    }
+}

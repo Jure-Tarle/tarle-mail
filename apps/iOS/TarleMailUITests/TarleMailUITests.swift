@@ -326,6 +326,94 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(rewrite.waitForExistence(timeout: 10), "the keyboard bar has no Rewrite with AI")
         keepScreenshot(app, "keyboard-bar")
         XCTAssertTrue(rewrite.isHittable, "Rewrite with AI is hidden in the overflow menu of the keyboard bar")
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists {
+            XCTAssertLessThan(rewrite.frame.maxY, keyboard.frame.minY - 4, "the keyboard bar sits flush on the keys")
+        }
+    }
+
+    func testWriteWithAIWritesTheMailFromAnInstruction() {
+        let app = launch(signedIn: true, agent: true)
+        assertMailboxList(app)
+        app.tapComposeButton()
+        let editor = app.textViews["composer-body"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15), "the composer did not open")
+        element(app, "composer-more").tap()
+        let write = element(app, "composer-write-ai")
+        XCTAssertTrue(write.waitForExistence(timeout: 5), "the More menu has no Write with AI")
+        write.tap()
+        let instruction = element(app, "write-ai-instruction")
+        XCTAssertTrue(instruction.waitForExistence(timeout: 5), "Write with AI did not open")
+        XCTAssertTrue(element(app, "write-ai-dictate").exists, "Write with AI cannot be spoken")
+        instruction.tap()
+        instruction.typeText("Accept lunch on Friday and ask about parking")
+        element(app, "write-ai-go").tap()
+        let result = element(app, "write-ai-result")
+        XCTAssertTrue(result.waitForExistence(timeout: 10), "no text came back")
+        keepScreenshot(app, "write-ai-result")
+        element(app, "write-ai-insert").tap()
+        XCTAssertTrue(instruction.waitForNonExistence(timeout: 5), "the sheet stayed open")
+        XCTAssertTrue((editor.value as? String ?? "").hasPrefix("Hi Grace,"), "the text was not inserted: \(editor.value ?? "")")
+        XCTAssertEqual(element(app, "composer-subject").value as? String, "Lunch on Friday")
+    }
+
+    func testSiriWriteMailOpensANewMailWrittenFromTheInstruction() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-uiTesting", "-uiDiscardScenes", "-uiSignedIn", "-uiAgent", "-uiIntentWrite", "Invite Grace to lunch on Friday",
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+        ]
+        app.launch()
+        let result = element(app, "write-ai-result")
+        XCTAssertTrue(result.waitForExistence(timeout: 30), "the Siri request did not open a mail written with AI")
+        XCTAssertEqual(element(app, "write-ai-instruction").exists, false, "the sheet shows the instruction instead of the text")
+        keepScreenshot(app, "siri-write")
+        element(app, "write-ai-insert").tap()
+        XCTAssertEqual(element(app, "composer-subject").waitForExistence(timeout: 5), true)
+        XCTAssertEqual(element(app, "composer-subject").value as? String, "Lunch on Friday")
+    }
+
+    func testAssistantNamesMailboxesByAddressAndAsksAcrossAllMailboxes() {
+        let app = launch(signedIn: true, agent: true)
+        openAllInboxes(app)
+        element(app, "open-assistant").tap()
+        let accept = element(app, "assistant-accept-notice")
+        if accept.waitForExistence(timeout: 5) { accept.tap() }
+        let picker = element(app, "assistant-mailbox")
+        XCTAssertTrue(picker.waitForExistence(timeout: 10), "the assistant has no mailbox picker")
+        picker.tap()
+        XCTAssertTrue(menuEntry(app, "ada@example.com").waitForExistence(timeout: 5), "the mailbox picker does not show the address")
+        XCTAssertTrue(menuEntry(app, "team@example.com").exists)
+        keepScreenshot(app, "assistant-mailboxes")
+        menuEntry(app, "All Mailboxes").tap()
+        let input = element(app, "assistant-input")
+        input.tap()
+        input.typeText("How many mails did I get in the last 7 days?")
+        element(app, "assistant-send").tap()
+        let answer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Across all mailboxes")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 10), "the question did not go out for all mailboxes")
+        XCTAssertFalse(element(app, "assistant-read-aloud").exists, "the read-aloud button is still there")
+    }
+
+    func testKeyboardBarClearsFormattingAndMakesLists() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        app.tapComposeButton()
+        let editor = app.textViews["composer-body"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15), "the composer did not open")
+        editor.tap()
+        XCTAssertTrue(app.buttons["format-clear"].waitForExistence(timeout: 10), "the keyboard bar has no Clear Formatting")
+        app.buttons["format-styles"].tap()
+        for entry in ["Strikethrough", "Highlight", "Text Color", "Numbered List"] {
+            XCTAssertTrue(menuEntry(app, entry).waitForExistence(timeout: 5), "More Styles has no \(entry)")
+        }
+        keepScreenshot(app, "keyboard-styles-menu")
+        let bulleted = menuEntry(app, "Bulleted List")
+        // The menu grows out of its button; entries take taps only once it has settled.
+        let settled = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: bulleted)
+        wait(for: [settled], timeout: 5)
+        bulleted.tap()
+        XCTAssertEqual(editor.value as? String, "• ", "Bulleted List did not turn the line into a list item")
     }
 
     func testSendLaterAndReplyReminderOfferApplesChoices() {
@@ -603,6 +691,27 @@ final class TarleMailUITests: XCTestCase {
         app.revealMailboxList()
         element(app, "account-button").tap()
         XCTAssertTrue(element(app, "settings-general").waitForExistence(timeout: 10), "the settings sheet did not open")
+    }
+
+    func testReplyWithAIBySwipeOpensTheReplyInWriteWithAI() {
+        let app = launch(signedIn: true, agent: true)
+        openAllInboxes(app)
+        element(app, "message-e2").swipeRight()
+        let aiReply = app.buttons["Reply with AI"]
+        XCTAssertTrue(aiReply.waitForExistence(timeout: 5), "the swipe has no Reply with AI")
+        aiReply.tap()
+        let instruction = element(app, "write-ai-instruction")
+        XCTAssertTrue(instruction.waitForExistence(timeout: 15), "the reply did not open in Write with AI")
+        keepScreenshot(app, "reply-with-ai")
+        instruction.typeText("Say yes")
+        element(app, "write-ai-go").tap()
+        XCTAssertTrue(element(app, "write-ai-result").waitForExistence(timeout: 10), "no reply came back")
+        element(app, "write-ai-insert").tap()
+        let editor = app.textViews["composer-body"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        let body = editor.value as? String ?? ""
+        XCTAssertTrue(body.hasPrefix("Hi Grace,"), "the reply was not written: \(body)")
+        XCTAssertTrue(body.contains("wrote:") || body.contains(">") || body.count > 60, "the quoted original is gone: \(body)")
     }
 
     func testSnoozeBySwipeAppearsInSnoozedAndComesBack() {

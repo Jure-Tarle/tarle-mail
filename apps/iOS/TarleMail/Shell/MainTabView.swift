@@ -77,8 +77,10 @@ struct MainTabView: View {
                 get: { router.isAssistantPresented && features.agent && !lock.isLocked },
                 set: { if $0 || !lock.isLocked { router.isAssistantPresented = $0 } })
             ) {
-                AssistantSheet(session: session, currentMessageID: router.emailID)
+                AssistantSheet(session: session, currentMessageID: router.emailID, question: router.assistantQuestion)
+                    .onAppear { router.assistantQuestion = nil }
             }
+            .onChange(of: IntentHandoff.shared.pending, initial: true) { runIntent(in: session) }
             .sheet(isPresented: Binding(get: { notificationPrompt.isPresented && !lock.isLocked }, set: { if $0 || !lock.isLocked { notificationPrompt.isPresented = $0 } })) {
                 NotificationPromptView(prompt: notificationPrompt)
             }
@@ -120,6 +122,19 @@ struct MainTabView: View {
 
     /// What the hardware keyboard can do in this scene (``MailCommands``). The actions on a message need one to be open.
     /// A composer window waits for the unlock too.
+    /// Runs what Siri or a shortcut asked for. Without the assistant on the account, a new mail opens plain.
+    private func runIntent(in session: AccountSession) {
+        guard let request = IntentHandoff.shared.take() else { return }
+        switch request {
+        case .ask(let question):
+            guard session.features.agent else { return }
+            router.assistantQuestion = question
+            router.isAssistantPresented = true
+        case .write(let instruction):
+            composer.open(.new, in: session, writesWithAI: session.features.agent, aiInstruction: instruction)
+        }
+    }
+
     private func openPendingComposerWindow() {
         guard let request = composer.takeWindowRequest(isLocked: lock.isLocked) else { return }
         openWindow(id: "compose", value: request)
