@@ -13,7 +13,7 @@ final class TarleMailUITests: XCTestCase {
     private func launch(
         signedIn: Bool, deepLink: String? = nil, undoSeconds: Int? = nil, vault: String? = nil, dueFollowUp: Bool = false,
         drive: Bool = false, driveUploadFile: Bool = false, admin: String? = nil, keepDefaults: Bool = false,
-        notificationPrompt: Bool = false, attachmentMail: Bool = false, longIdentity: Bool = false,
+        notificationPrompt: Bool = false, attachmentMail: Bool = false, longIdentity: Bool = false, agent: Bool = false,
         app existing: XCUIApplication? = nil
     ) -> XCUIApplication {
         let app = existing ?? XCUIApplication()
@@ -24,6 +24,7 @@ final class TarleMailUITests: XCTestCase {
         if notificationPrompt { app.launchArguments.append("-uiNotificationPrompt") }
         if attachmentMail { app.launchArguments.append("-uiAttachmentMail") }
         if longIdentity { app.launchArguments.append("-uiLongIdentity") }
+        if agent { app.launchArguments.append("-uiAgent") }
         if drive || driveUploadFile { app.launchArguments.append("-uiDrive") }
         if driveUploadFile { app.launchArguments.append("-uiDriveUploadFile") }
         if let admin { app.launchArguments.append(admin) }
@@ -301,6 +302,74 @@ final class TarleMailUITests: XCTestCase {
         shotLong.name = "composer-from-long"
         shotLong.lifetime = .keepAlways
         add(shotLong)
+    }
+
+    private func keepScreenshot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func menuEntry(_ app: XCUIApplication, _ title: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+    }
+
+    func testKeyboardBarShowsRewriteWithAIDirectly() {
+        let app = launch(signedIn: true, agent: true)
+        assertMailboxList(app)
+        app.tapComposeButton()
+        let editor = app.textViews["composer-body"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15), "the composer did not open")
+        editor.tap()
+        let rewrite = app.buttons["keyboard-rewrite"]
+        XCTAssertTrue(rewrite.waitForExistence(timeout: 10), "the keyboard bar has no Rewrite with AI")
+        keepScreenshot(app, "keyboard-bar")
+        XCTAssertTrue(rewrite.isHittable, "Rewrite with AI is hidden in the overflow menu of the keyboard bar")
+    }
+
+    func testSendLaterAndReplyReminderOfferApplesChoices() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        app.tapComposeButton()
+        fillComposer(app, to: "grace@example.com", subject: "Timing")
+        element(app, "composer-more").tap()
+        let sendLater = element(app, "composer-send-later")
+        XCTAssertTrue(sendLater.waitForExistence(timeout: 5), "the More menu has no Send Later")
+        sendLater.tap()
+        // Entries of a submenu carry no identifiers: they are found by their titles (en_US).
+        // The time has a narrow space before AM.
+        let tomorrow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tomorrow at 8:00")).firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "Send Later has no Tomorrow at 8 AM")
+        keepScreenshot(app, "send-later-menu")
+        menuEntry(app, "Choose Date and Time…").tap()
+        XCTAssertTrue(element(app, "schedule-confirm").waitForExistence(timeout: 5), "Choose Date and Time did not open the calendar")
+        app.buttons["Cancel"].firstMatch.tap()
+
+        element(app, "composer-more").tap()
+        let reminder = element(app, "composer-reminder")
+        XCTAssertTrue(reminder.waitForExistence(timeout: 5), "the More menu has no reminder")
+        reminder.tap()
+        for title in ["Off", "Tomorrow", "In 3 Days", "End of Week (Sunday)", "Choose Date…"] {
+            XCTAssertTrue(menuEntry(app, title).waitForExistence(timeout: 5), "the reminder menu has no \(title)")
+        }
+        XCTAssertFalse(menuEntry(app, "In 1 week").exists, "the reminder menu still offers the old list")
+        keepScreenshot(app, "reminder-menu")
+        menuEntry(app, "Choose Date…").tap()
+        XCTAssertTrue(element(app, "reminder-confirm").waitForExistence(timeout: 5), "Choose Date did not open the calendar")
+        keepScreenshot(app, "reminder-date")
+    }
+
+    func testComposeSettingsSetTheDefaultReplyReminder() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        openSettings(app)
+        let compose = element(app, "settings-compose")
+        scrollTo(compose, in: app)
+        compose.tap()
+        let picker = element(app, "pref-reply-reminder")
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "the compose settings have no default reminder")
+        keepScreenshot(app, "reminder-setting")
     }
 
     func testComposeSendAndUndo() {

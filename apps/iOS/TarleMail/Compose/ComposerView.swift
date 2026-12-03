@@ -62,6 +62,7 @@ private struct ComposerForm: View {
     @State private var showsCopies = false
     @State private var isConfirmingClose = false
     @State private var isScheduling = false
+    @State private var isChoosingReminderDay = false
     @State private var isPickingTemplate = false
     @State private var isPickingPhoto = false
     @State private var isImportingFile = false
@@ -147,18 +148,10 @@ private struct ComposerForm: View {
             Button("Keep Editing", role: .cancel) {}
         }
         .sheet(isPresented: $isScheduling) {
-            ScheduleSheet { date in
-                Task {
-                    await model.schedule(at: date, followUpDays: session.followUpDays)
-                    if case .scheduled = model.sendState {
-                        var message = String(localized: "Scheduled for \(date.formatted(date: .abbreviated, time: .shortened))")
-                        if session.followUpDays != nil { message += " " + String(localized: "Reminder set.") }
-                        toasts.show(Toast(message: message))
-                        await coordinator.finish(session, keepDraft: false)
-                        close()
-                    }
-                }
-            }
+            ScheduleSheet { date in scheduleSend(at: date) }
+        }
+        .sheet(isPresented: $isChoosingReminderDay) {
+            ReminderDaySheet { day in session.reminder = .on(day) }
         }
         .sheet(isPresented: $isPickingTemplate) {
             TemplateSheet(session: session.account) { template in insert(template) }
@@ -421,28 +414,15 @@ private struct ComposerForm: View {
                 }
                 .accessibilityIdentifier("composer-attach")
                 if session.account.features.extras {
-                    Button {
-                        isScheduling = true
-                    } label: {
-                        Label("Send Later…", systemImage: "clock")
-                    }
-                    .disabled(!model.canSend)
+                    sendLaterMenu
+                        .disabled(!model.canSend)
                     Button {
                         isPickingTemplate = true
                     } label: {
                         Label("Insert Template…", systemImage: "doc.text")
                     }
                     .accessibilityIdentifier("composer-insert-template")
-                    Picker(
-                        selection: Binding(
-                            get: { session.followUpDays ?? 0 }, set: { session.followUpDays = $0 == 0 ? nil : $0 })
-                    ) {
-                        Text("Off").tag(0)
-                        ForEach(FollowUpChoice.allCases) { Text($0.title).tag($0.rawValue) }
-                    } label: {
-                        Label("Remind If No Reply", systemImage: "bell")
-                    }
-                    .accessibilityIdentifier("composer-follow-up")
+                    reminderMenu
                 }
                 if session.account.features.agent {
                     Menu {
@@ -485,10 +465,12 @@ private struct ComposerForm: View {
                     RewriteMenuContent { startRewrite($0, language: $1) }
                 } label: {
                     Label("Rewrite with AI", systemImage: "sparkles")
+                        .labelStyle(.iconOnly)
                 }
                 .accessibilityIdentifier("keyboard-rewrite")
+            } else {
+                Button("Done") { bodyFocused = false }
             }
-            Button("Done") { bodyFocused = false }
         }
     }
 
@@ -539,6 +521,7 @@ private struct ComposerForm: View {
     private func load() async {
         guard !didLoad else { return }
         didLoad = true
+        if session.reminder == nil, session.account.features.extras { session.reminder = preferences.replyReminder }
         let html = model.htmlBody
         text = html.isEmpty ? AttributedString(model.textBody) : RichText.attributed(fromHTML: html)
         lastEditorText = text
@@ -809,6 +792,135 @@ private struct AttachmentRow: View {
                     .accessibilityIdentifier("drive-link-retry")
             }
         }
+    }
+}
+
+// MARK: Send later and reminder
+
+extension ComposerForm {
+    /// As in Mail: tonight at 9 PM and tomorrow at 8 AM send right away from the menu; the calendar picks any time.
+    @ViewBuilder
+    fileprivate var sendLaterMenu: some View {
+        Menu {
+            ForEach(SendLaterChoice.choices(at: .now), id: \.self) { choice in
+                Button {
+                    scheduleSend(at: choice.date)
+                } label: {
+                    let time = choice.date.formatted(date: .omitted, time: .shortened)
+                    switch choice.kind {
+                    case .tonight: Label("Tonight at \(time)", systemImage: "moon")
+                    case .tomorrowMorning: Label("Tomorrow at \(time)", systemImage: "sunrise")
+                    }
+                }
+                .accessibilityIdentifier("send-later-\(choice.kind == .tonight ? "tonight" : "tomorrowMorning")")
+            }
+            Button {
+                isScheduling = true
+            } label: {
+                Label("Choose Date and Time…", systemImage: "calendar")
+            }
+            .accessibilityIdentifier("send-later-custom")
+        } label: {
+            Label("Send Later", systemImage: "clock")
+        }
+        .accessibilityIdentifier("composer-send-later")
+    }
+
+    /// When nobody has replied by the chosen day, the message comes back on top of All Inboxes.
+    @ViewBuilder
+    fileprivate var reminderMenu: some View {
+        let current = session.reminder ?? .off
+        Menu {
+            Section("If nobody has replied by then, the message comes back on top of All Inboxes.") {
+                ForEach(ReplyReminder.defaults, id: \.self) { choice in
+                    Button {
+                        session.reminder = choice
+                    } label: {
+                        if choice == current {
+                            Label(choice.title, systemImage: "checkmark")
+                        } else {
+                            Text(choice.title)
+                        }
+                    }
+                    .accessibilityIdentifier("reminder-\(choice.storedName)")
+                }
+                Button {
+                    isChoosingReminderDay = true
+                } label: {
+                    if case .on = current {
+                        Label(current.title, systemImage: "checkmark")
+                    } else {
+                        Text("Choose Date…")
+                    }
+                }
+                .accessibilityIdentifier("reminder-custom")
+            }
+        } label: {
+            Label {
+                Text("Remind If No Reply")
+                Text(current.title)
+            } icon: {
+                Image(systemName: current == .off ? "bell.slash" : "bell")
+            }
+        }
+        .accessibilityIdentifier("composer-reminder")
+    }
+
+    fileprivate func scheduleSend(at date: Date) {
+        let days = session.reminder?.days(from: date)
+        Task {
+            await model.schedule(at: date, followUpDays: days)
+            if case .scheduled = model.sendState {
+                var message = String(localized: "Scheduled for \(date.formatted(date: .abbreviated, time: .shortened))")
+                if days != nil { message += " " + String(localized: "Reminder set.") }
+                toasts.show(Toast(message: message))
+                await coordinator.finish(session, keepDraft: false)
+                close()
+            }
+        }
+    }
+}
+
+extension ReplyReminder {
+    var title: String {
+        switch self {
+        case .off: String(localized: "Off")
+        case .tomorrow: String(localized: "Tomorrow")
+        case .threeDays: String(localized: "In 3 Days")
+        case .endOfWeek: String(localized: "End of Week (Sunday)")
+        case .on(let day): String(localized: "On \(day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+        }
+    }
+}
+
+private struct ReminderDaySheet: View {
+    let onPick: (Date) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var day = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker(
+                    "Remind on", selection: $day,
+                    in: (Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)...ReplyReminder.latestDay(from: .now),
+                    displayedComponents: [.date])
+                    .datePickerStyle(.graphical)
+            }
+            .navigationTitle("Remind If No Reply")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        dismiss()
+                        onPick(day)
+                    }
+                    .accessibilityIdentifier("reminder-confirm")
+                }
+            }
+        }
+        .presentationDetents([.large])
     }
 }
 

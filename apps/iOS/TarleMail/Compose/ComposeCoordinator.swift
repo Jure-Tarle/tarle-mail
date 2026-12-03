@@ -13,8 +13,9 @@ final class ComposeSession: Identifiable {
     let account: AccountSession
     private(set) var model: ComposerModel?
     private(set) var failure: LoadFailure?
-    /// Days to wait for a reply before a reminder (`mail:extras`); armed on the sent message once it is out.
-    var followUpDays: Int?
+    /// When to be reminded if nobody replies (`mail:extras`); armed on the sent message once it is out. Nil until the
+    /// composer has shown and taken the default from the settings.
+    var reminder: ReplyReminder?
     /// How often the composer was brought back into a window after Undo; each window gets a request of its own.
     private var reopenings = 0
     /// Files of a shared item that are added once the model is ready.
@@ -248,7 +249,7 @@ final class ComposeCoordinator {
             switch model.sendState {
             case .sent:
                 var message = String(localized: "Message sent")
-                if let days = session.followUpDays, let emailID = model.makeDraft()?.emailId {
+                if let days = session.reminder?.days(from: .now), let emailID = model.makeDraft()?.emailId {
                     let armed = (try? await session.account.services.api.mailExtras.armFollowUp(messageID: emailID, days: days)) != nil
                     message += " " + (armed ? String(localized: "Reminder set.") : String(localized: "The reminder could not be set."))
                 }

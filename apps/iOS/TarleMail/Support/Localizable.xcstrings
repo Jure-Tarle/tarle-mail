@@ -8150,7 +8150,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erinnern, wenn keine Antwort kommt"
+            "value": "Erinnern, falls niemand antwortet"
           }
         }
       }
@@ -14392,6 +14392,116 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Tonight at %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute um %@"
+          }
+        }
+      }
+    },
+    "Tomorrow at %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morgen um %@"
+          }
+        }
+      }
+    },
+    "Choose Date and Time…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum und Uhrzeit wählen …"
+          }
+        }
+      }
+    },
+    "If nobody has replied by then, the message comes back on top of All Inboxes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kommt bis dahin keine Antwort, erscheint die Mail wieder oben in „Alle Eingänge“."
+          }
+        }
+      }
+    },
+    "Choose Date…": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum wählen …"
+          }
+        }
+      }
+    },
+    "In 3 Days": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 3 Tagen"
+          }
+        }
+      }
+    },
+    "End of Week (Sunday)": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ende der Woche (Sonntag)"
+          }
+        }
+      }
+    },
+    "On %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Am %@"
+          }
+        }
+      }
+    },
+    "Remind on": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnern am"
+          }
+        }
+      }
+    },
+    "New messages start with this reminder; you can change it in each message. If nobody has replied by then, the message comes back on top of All Inboxes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Nachrichten starten mit dieser Erinnerung; du kannst sie in jeder Nachricht ändern. Kommt bis dahin keine Antwort, erscheint die Mail wieder oben in „Alle Eingänge“."
           }
         }
       }

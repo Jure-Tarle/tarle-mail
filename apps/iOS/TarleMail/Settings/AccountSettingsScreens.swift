@@ -219,6 +219,14 @@ struct ComposeSettingsView: View {
             }
             if session.features.extras {
                 Section {
+                    Picker("Remind If No Reply", selection: $preferences.replyReminder) {
+                        ForEach(ReplyReminder.defaults, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("pref-reply-reminder")
+                } footer: {
+                    Text("New messages start with this reminder; you can change it in each message. If nobody has replied by then, the message comes back on top of All Inboxes.")
+                }
+                Section {
                     NavigationLink("Templates") { TemplatesView(session: session) }
                         .accessibilityIdentifier("settings-templates")
                 }

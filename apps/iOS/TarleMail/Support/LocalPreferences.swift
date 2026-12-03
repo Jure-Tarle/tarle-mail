@@ -73,6 +73,7 @@ final class LocalPreferences {
         static let expandsAll = "tm.pref.expandsAll"
         static let showsConversations = "tm.pref.showsConversations"
         static let composeFormat = "tm.pref.composeFormat"
+        static let replyReminder = "tm.pref.replyReminder"
         static let leading = "tm.pref.swipe.leading"
         static let trailing = "tm.pref.swipe.trailing"
     }
@@ -95,6 +96,10 @@ final class LocalPreferences {
     var composeFormat: ComposeFormat {
         didSet { defaults.set(composeFormat.rawValue, forKey: Key.composeFormat) }
     }
+    /// The reminder every new message starts with, when nobody replies (`mail:extras`).
+    var replyReminder: ReplyReminder {
+        didSet { defaults.set(replyReminder.storedName, forKey: Key.replyReminder) }
+    }
     var leadingSwipes: [SwipeChoice] {
         didSet { defaults.set(leadingSwipes.map(\.rawValue), forKey: Key.leading) }
     }
@@ -111,6 +116,7 @@ final class LocalPreferences {
         expandsAllMessages = defaults.bool(forKey: Key.expandsAll)
         showsConversations = defaults.bool(forKey: Key.showsConversations)
         composeFormat = defaults.string(forKey: Key.composeFormat).flatMap(ComposeFormat.init(rawValue:)) ?? .rich
+        replyReminder = defaults.string(forKey: Key.replyReminder).flatMap(ReplyReminder.init(storedName:)) ?? .off
         leadingSwipes = Self.slots(defaults, Key.leading, count: Self.leadingSlots, fallback: [.archive, .snooze])
         trailingSwipes = Self.slots(defaults, Key.trailing, count: Self.trailingSlots, fallback: [.toggleRead, .toggleFlag, .delete])
     }
