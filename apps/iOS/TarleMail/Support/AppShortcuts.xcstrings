@@ -50,6 +50,36 @@
           }
         }
       }
+    },
+    "Reply with ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antworte mit ${applicationName}"
+          }
+        }
+      }
+    },
+    "Reply with AI in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit KI antworten in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Answer the mail with ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beantworte die E-Mail mit ${applicationName}"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

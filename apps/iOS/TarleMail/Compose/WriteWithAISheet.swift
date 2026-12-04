@@ -92,13 +92,31 @@ struct WriteWithAISheet: View {
             .lineLimit(3...10)
             .focused($instructionFocused)
             .disabled(isBusy)
-            .padding(12)
-            .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+            .padding(14)
+            .padding(.leading, 26)
+            .overlay(alignment: .topLeading) {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(Self.aiGradient)
+                    .padding(.top, 16)
+                    .padding(.leading, 14)
+                    .accessibilityHidden(true)
+            }
+            .glassEffect(.regular, in: .rect(cornerRadius: 20, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(
+                        instructionFocused ? AnyShapeStyle(Self.aiGradient) : AnyShapeStyle(.separator),
+                        lineWidth: instructionFocused ? 1.5 : 0.5)
+            }
+            .animation(.smooth(duration: 0.2), value: instructionFocused)
             .accessibilityIdentifier("write-ai-instruction")
             dictationButton
             status
         }
     }
+
+    /// The assistant's colours, as on the assistant's input field.
+    private static let aiGradient = LinearGradient(colors: [.purple, .blue, .cyan], startPoint: .leading, endPoint: .trailing)
 
     private var dictationButton: some View {
         Button {

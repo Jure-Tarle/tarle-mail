@@ -11,6 +11,8 @@ final class IntentHandoff {
         case ask(String?)
         /// Opens a new mail in "Write with AI"; an instruction is written at once.
         case write(String?)
+        /// Opens a reply to the mail that is open (or the next one the user opens) in "Write with AI".
+        case reply(String?)
     }
 
     static let shared = IntentHandoff()
@@ -21,7 +23,15 @@ final class IntentHandoff {
         pending = request
     }
 
+    /// Asked to reply but no mail is open: the request waits for the next mail the user opens.
+    private(set) var waitsForMail = false
+
+    func wait() {
+        waitsForMail = true
+    }
+
     func take() -> Request? {
+        waitsForMail = false
         defer { pending = nil }
         return pending
     }
@@ -62,6 +72,22 @@ struct WriteMailIntent: AppIntent {
     }
 }
 
+struct ReplyWithAIIntent: AppIntent {
+    static let title: LocalizedStringResource = "Reply with AI"
+    static let description = IntentDescription(
+        "Answers the mail that is open in Tarle Mail, written from what you say. Nothing is sent until you send it.")
+    static let openAppWhenRun = true
+
+    @Parameter(title: "What should the reply say?", requestValueDialog: "What should the reply say?")
+    var instruction: String?
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        IntentHandoff.shared.hand(.reply(AskAssistantIntent.cleaned(instruction)))
+        return .result()
+    }
+}
+
 struct TarleMailShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -72,5 +98,9 @@ struct TarleMailShortcuts: AppShortcutsProvider {
             intent: WriteMailIntent(),
             phrases: ["Write a mail with \(.applicationName)", "Write with AI in \(.applicationName)"],
             shortTitle: "Write with AI", systemImageName: "square.and.pencil")
+        AppShortcut(
+            intent: ReplyWithAIIntent(),
+            phrases: ["Reply with \(.applicationName)", "Reply with AI in \(.applicationName)", "Answer the mail with \(.applicationName)"],
+            shortTitle: "Reply with AI", systemImageName: "arrowshape.turn.up.left")
     }
 }

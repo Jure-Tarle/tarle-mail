@@ -497,7 +497,7 @@ struct SwipeSettingsView: View {
 
     private func picker(_ title: LocalizedStringKey, selection: Binding<LocalPreferences.SwipeChoice>) -> some View {
         Picker(title, selection: selection) {
-            ForEach(LocalPreferences.SwipeChoice.allCases.filter { $0 != .snooze || session.features.extras }) { Text($0.title).tag($0) }
+            ForEach(LocalPreferences.SwipeChoice.allCases.filter { ($0 != .snooze || session.features.extras) && ($0 != .replyWithAI || session.features.agent) }) { Text($0.title).tag($0) }
         }
     }
 

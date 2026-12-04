@@ -27,6 +27,8 @@ struct LaunchOptions {
     var discardsRestoredScenes = false
     /// `-uiIntentWrite <text>`: starts as if Siri was asked to write a mail with AI.
     var intentWrite: String?
+    /// `-uiIntentReply <text>`: starts as if Siri was asked to reply with AI.
+    var intentReply: String?
 
     /// The test switches exist in debug builds only: a release build never swaps in the fake server.
     init(arguments: [String]) {
@@ -48,6 +50,9 @@ struct LaunchOptions {
         }
         if isUITesting, let index = arguments.firstIndex(of: "-uiIntentWrite"), arguments.indices.contains(index + 1) {
             intentWrite = arguments[index + 1]
+        }
+        if isUITesting, let index = arguments.firstIndex(of: "-uiIntentReply"), arguments.indices.contains(index + 1) {
+            intentReply = arguments[index + 1]
         }
         #endif
     }
@@ -88,6 +93,7 @@ final class AppContainer {
         #if DEBUG
         if launch.isUITesting {
             if let text = launch.intentWrite { IntentHandoff.shared.hand(.write(text)) }
+            if let text = launch.intentReply { IntentHandoff.shared.hand(.reply(text)) }
             configuration = UITestFixtures.configuration(dueFollowUp: launch.hasDueFollowUp)
             if !launch.keepsDefaults { UserDefaults.standard.removePersistentDomain(forName: "tm.uitesting") }
             defaults = UserDefaults(suiteName: "tm.uitesting") ?? defaults

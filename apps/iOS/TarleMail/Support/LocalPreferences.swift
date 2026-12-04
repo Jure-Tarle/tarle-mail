@@ -47,7 +47,7 @@ final class LocalPreferences {
 
     /// What one swipe slot does. `snooze` needs the Tarle Mail extras; the list leaves it out without them.
     enum SwipeChoice: String, CaseIterable, Identifiable {
-        case none, archive, toggleRead, toggleFlag, snooze, markSpam, delete
+        case none, archive, toggleRead, toggleFlag, snooze, markSpam, delete, replyWithAI
 
         var id: String { rawValue }
 
@@ -60,6 +60,7 @@ final class LocalPreferences {
             case .snooze: "Snooze"
             case .markSpam: "Move to Spam"
             case .delete: "Delete"
+            case .replyWithAI: "Reply with AI"
             }
         }
     }

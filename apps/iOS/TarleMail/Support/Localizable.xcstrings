@@ -14875,6 +14875,36 @@
           }
         }
       }
+    },
+    "Answers the mail that is open in Tarle Mail, written from what you say. Nothing is sent until you send it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beantwortet die E-Mail, die in Tarle Mail offen ist, nach dem, was du sagst. Gesendet wird erst, wenn du sendest."
+          }
+        }
+      }
+    },
+    "Open the mail you want to reply to.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne die E-Mail, auf die du antworten willst."
+          }
+        }
+      }
+    },
+    "What should the reply say?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was soll in der Antwort stehen?"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

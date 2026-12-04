@@ -95,13 +95,16 @@ final class KeyboardActions {
     /// Deleting from the trash or drafts waits for the user to confirm.
     private(set) var pendingDelete: ConversationModel?
 
-    func compose(_ make: @escaping (String) -> ComposeRequest.Kind, session: AccountSession, router: AppRouter, composer: ComposeCoordinator) {
+    func compose(
+        _ make: @escaping (String) -> ComposeRequest.Kind, session: AccountSession, router: AppRouter, composer: ComposeCoordinator,
+        writesWithAI: Bool = false, aiInstruction: String? = nil
+    ) {
         guard let id = router.emailID else { return }
         Task {
             let model = ConversationModel(session: session, emailID: id)
             await model.load()
             guard let opened = model.opened else { return }
-            composer.open(make(opened.id), in: session)
+            composer.open(make(opened.id), in: session, writesWithAI: writesWithAI, aiInstruction: aiInstruction)
         }
     }
 

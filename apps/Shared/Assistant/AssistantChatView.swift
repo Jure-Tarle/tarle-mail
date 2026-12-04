@@ -89,7 +89,6 @@ struct AssistantChatView: View {
                 Divider()
             }
             transcript
-            Divider()
             inputBar
         }
         .task {
@@ -209,39 +208,63 @@ struct AssistantChatView: View {
 
     // MARK: Input
 
+    /// One rounded glass field, as in Messages: the text, the microphone inside it, and a round send (or stop) button.
     private var inputBar: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            dictationButton
+        HStack(alignment: .bottom, spacing: 4) {
             TextField("Ask the assistant", text: $input, axis: .vertical)
+                .textFieldStyle(.plain)
                 .lineLimit(1...6)
-                .textFieldStyle(.roundedBorder)
                 .focused($inputFocused)
                 .onSubmit(send)
                 .disabled(dictation.state == .recording || dictation.state == .transcribing)
+                .padding(.leading, 14)
+                .padding(.vertical, 9)
                 .accessibilityIdentifier("assistant-input")
+            dictationButton
             if chat.isResponding, input.isEmpty {
                 Button {
                     chat.stop()
                 } label: {
-                    Label("Stop", systemImage: "stop.circle.fill")
+                    roundIcon("stop.fill", label: "Stop", filled: true)
                 }
-                .labelStyle(.iconOnly)
-                .font(.title2)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("assistant-stop")
             } else {
+                let isEmpty = input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 Button(action: send) {
-                    Label("Send", systemImage: "arrow.up.circle.fill")
+                    roundIcon("arrow.up", label: "Send", filled: !isEmpty)
                 }
-                .labelStyle(.iconOnly)
-                .font(.title2)
-                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .buttonStyle(.plain)
+                .disabled(isEmpty)
                 .keyboardShortcut(.return, modifiers: .command)
                 .accessibilityIdentifier("assistant-send")
             }
         }
-        .padding(.horizontal)
+        .padding(4)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(inputFocused ? AnyShapeStyle(Self.aiGradient) : AnyShapeStyle(.separator), lineWidth: inputFocused ? 1.5 : 0.5)
+        }
+        .animation(.smooth(duration: 0.2), value: inputFocused)
+        .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .overlay(alignment: .top) { dictationStatus }
+    }
+
+    /// The assistant's colours, used to outline the field while it has focus.
+    private static let aiGradient = LinearGradient(
+        colors: [.purple, .blue, .cyan], startPoint: .leading, endPoint: .trailing)
+
+    /// A 32 pt round button face; filled with the accent colour when the action is ready.
+    private func roundIcon(_ systemImage: String, label: LocalizedStringKey, filled: Bool) -> some View {
+        Image(systemName: systemImage)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(filled ? Color.white : Color.secondary)
+            .frame(width: 32, height: 32)
+            .background(filled ? AnyShapeStyle(.tint) : AnyShapeStyle(.fill.tertiary), in: Circle())
+            .contentShape(Circle())
+            .accessibilityLabel(Text(label))
     }
 
     private var dictationButton: some View {
@@ -257,14 +280,21 @@ struct AssistantChatView: View {
                 }
             }
         } label: {
-            switch dictation.state {
-            case .recording: Label("Stop Dictation", systemImage: "stop.circle")
-            case .transcribing: Label("Transcribing", systemImage: "waveform")
-            default: Label("Dictate", systemImage: "mic")
+            Group {
+                switch dictation.state {
+                case .recording:
+                    Image(systemName: "stop.circle.fill").foregroundStyle(.red).accessibilityLabel(Text("Stop Dictation"))
+                case .transcribing:
+                    Image(systemName: "waveform").foregroundStyle(.secondary).accessibilityLabel(Text("Transcribing"))
+                default:
+                    Image(systemName: "mic").foregroundStyle(.secondary).accessibilityLabel(Text("Dictate"))
+                }
             }
+            .font(.title3)
+            .frame(width: 32, height: 32)
+            .contentShape(Rectangle())
         }
-        .labelStyle(.iconOnly)
-        .font(.title2)
+        .buttonStyle(.plain)
         .symbolEffect(.pulse, isActive: dictation.state == .recording)
         .disabled(dictation.state == .transcribing)
         .accessibilityIdentifier("assistant-dictate")

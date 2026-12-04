@@ -81,6 +81,7 @@ struct MainTabView: View {
                     .onAppear { router.assistantQuestion = nil }
             }
             .onChange(of: IntentHandoff.shared.pending, initial: true) { runIntent(in: session) }
+            .onChange(of: router.emailID) { if IntentHandoff.shared.waitsForMail { runIntent(in: session) } }
             .sheet(isPresented: Binding(get: { notificationPrompt.isPresented && !lock.isLocked }, set: { if $0 || !lock.isLocked { notificationPrompt.isPresented = $0 } })) {
                 NotificationPromptView(prompt: notificationPrompt)
             }
@@ -124,7 +125,16 @@ struct MainTabView: View {
     /// A composer window waits for the unlock too.
     /// Runs what Siri or a shortcut asked for. Without the assistant on the account, a new mail opens plain.
     private func runIntent(in session: AccountSession) {
-        guard let request = IntentHandoff.shared.take() else { return }
+        let handoff = IntentHandoff.shared
+        if case .reply = handoff.pending, session.features.agent, router.emailID == nil {
+            // Siri was asked to reply but no mail is open: the reply opens with the next mail the user opens.
+            if !handoff.waitsForMail {
+                handoff.wait()
+                toasts.show(Toast(message: String(localized: "Open the mail you want to reply to.")))
+            }
+            return
+        }
+        guard let request = handoff.take() else { return }
         switch request {
         case .ask(let question):
             guard session.features.agent else { return }
@@ -132,6 +142,10 @@ struct MainTabView: View {
             router.isAssistantPresented = true
         case .write(let instruction):
             composer.open(.new, in: session, writesWithAI: session.features.agent, aiInstruction: instruction)
+        case .reply(let instruction):
+            guard session.features.agent else { return }
+            keyboard.compose(
+                { .reply($0) }, session: session, router: router, composer: composer, writesWithAI: true, aiInstruction: instruction)
         }
     }
 

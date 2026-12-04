@@ -389,6 +389,7 @@ final class TarleMailUITests: XCTestCase {
         let input = element(app, "assistant-input")
         input.tap()
         input.typeText("How many mails did I get in the last 7 days?")
+        keepScreenshot(app, "assistant-input")
         element(app, "assistant-send").tap()
         let answer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Across all mailboxes")).firstMatch
         XCTAssertTrue(answer.waitForExistence(timeout: 10), "the question did not go out for all mailboxes")
@@ -712,6 +713,58 @@ final class TarleMailUITests: XCTestCase {
         let body = editor.value as? String ?? ""
         XCTAssertTrue(body.hasPrefix("Hi Grace,"), "the reply was not written: \(body)")
         XCTAssertTrue(body.contains("wrote:") || body.contains(">") || body.count > 60, "the quoted original is gone: \(body)")
+    }
+
+    func testReaderMenuRepliesWithAI() {
+        let app = launch(signedIn: true, agent: true)
+        openAllInboxes(app)
+        element(app, "message-e2").tap()
+        XCTAssertTrue(element(app, "reader-subject").waitForExistence(timeout: 20))
+        element(app, "reader-more").tap()
+        let aiReply = element(app, "reader-reply-ai")
+        XCTAssertTrue(aiReply.waitForExistence(timeout: 5), "the reader menu has no Reply with AI")
+        aiReply.tap()
+        XCTAssertTrue(element(app, "write-ai-instruction").waitForExistence(timeout: 15), "the reply did not open in Write with AI")
+    }
+
+    func testSwipeSettingPutsReplyWithAIOnTheLongSwipe() {
+        let app = launch(signedIn: true, agent: true)
+        assertMailboxList(app)
+        openSettings(app)
+        element(app, "settings-swipes").tap()
+        let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'First Action'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "the swipe settings did not open")
+        first.tap()
+        let choice = menuEntry(app, "Reply with AI")
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "Reply with AI is not a swipe choice")
+        choice.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        element(app, "settings-done").tap()
+        openAllInboxes(app)
+        let row = element(app, "message-e2")
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 1.4, dy: 0.5)))
+        XCTAssertTrue(element(app, "write-ai-instruction").waitForExistence(timeout: 15), "the long swipe did not reply with AI")
+    }
+
+    func testSiriReplyWaitsForAMailAndRepliesWithAI() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-uiTesting", "-uiDiscardScenes", "-uiSignedIn", "-uiAgent", "-uiIntentReply", "Say yes",
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-uiVault", UUID().uuidString,
+        ]
+        app.launch()
+        let hint = app.staticTexts["Open the mail you want to reply to."]
+        XCTAssertTrue(hint.waitForExistence(timeout: 20), "Siri's reply does not ask for a mail")
+        openAllInboxes(app)
+        element(app, "message-e2").tap()
+        let result = element(app, "write-ai-result")
+        XCTAssertTrue(result.waitForExistence(timeout: 30), "opening a mail did not write the reply")
+        element(app, "write-ai-insert").tap()
+        let editor = app.textViews["composer-body"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        XCTAssertTrue((editor.value as? String ?? "").hasPrefix("Hi Grace,"), "the reply was not written")
     }
 
     func testSnoozeBySwipeAppearsInSnoozedAndComesBack() {

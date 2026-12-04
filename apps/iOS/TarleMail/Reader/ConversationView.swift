@@ -162,6 +162,15 @@ struct ConversationView: View {
             .accessibilityIdentifier("reader-reply")
             Spacer()
             Menu {
+                if session.features.agent {
+                    Button {
+                        compose(.replyWithAI)
+                    } label: {
+                        Label("Reply with AI", systemImage: "sparkles")
+                    }
+                    .accessibilityIdentifier("reader-reply-ai")
+                    Divider()
+                }
                 Button {
                     compose(.replyAll)
                 } label: {
@@ -221,7 +230,7 @@ struct ConversationView: View {
         }
     }
 
-    private enum Compose { case reply, replyAll, forward }
+    private enum Compose { case reply, replyAll, forward, replyWithAI }
 
     /// Opens the composer for the message the user opened (the newest one when it is not in the list).
     private func compose(_ kind: Compose) {
@@ -230,6 +239,7 @@ struct ConversationView: View {
         case .reply: composer.open(.reply(id), in: session)
         case .replyAll: composer.open(.replyAll(id), in: session)
         case .forward: composer.open(.forward(id), in: session)
+        case .replyWithAI: composer.open(.reply(id), in: session, writesWithAI: true)
         }
     }
 

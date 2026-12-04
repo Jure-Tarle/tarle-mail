@@ -6,7 +6,7 @@ import TMModel
 /// What can be done to a row. Swipe, context menu and VoiceOver actions all read from here, so a gesture always has
 /// a visible and an accessible twin (plans/03 section 5, rule 8).
 private enum RowAction: CaseIterable {
-    case archive, toggleRead, toggleFlag, snooze, unsnooze, markSpam, delete
+    case archive, toggleRead, toggleFlag, snooze, unsnooze, markSpam, delete, replyWithAI
 
     /// The action a swipe slot of the preferences stands for.
     init?(_ choice: LocalPreferences.SwipeChoice) {
@@ -18,6 +18,7 @@ private enum RowAction: CaseIterable {
         case .snooze: self = .snooze
         case .markSpam: self = .markSpam
         case .delete: self = .delete
+        case .replyWithAI: self = .replyWithAI
         }
     }
 
@@ -30,6 +31,7 @@ private enum RowAction: CaseIterable {
         case .unsnooze: "Unsnooze"
         case .markSpam: "Move to Spam"
         case .delete: "Delete"
+        case .replyWithAI: "Reply with AI"
         }
     }
 
@@ -41,6 +43,7 @@ private enum RowAction: CaseIterable {
         case .snooze, .unsnooze: "moon.zzz"
         case .markSpam: "xmark.bin"
         case .delete: "trash"
+        case .replyWithAI: "sparkles"
         }
     }
 
@@ -52,7 +55,7 @@ private enum RowAction: CaseIterable {
         case .toggleFlag: .setFlagged(!row.isFlagged)
         case .markSpam: .markSpam
         case .delete: .delete
-        case .snooze, .unsnooze: nil
+        case .snooze, .unsnooze, .replyWithAI: nil
         }
     }
 
@@ -65,6 +68,7 @@ private enum RowAction: CaseIterable {
         case .unsnooze: "unsnooze"
         case .markSpam: "spam"
         case .delete: "delete"
+        case .replyWithAI: "ai-reply"
         }
     }
 }
@@ -85,14 +89,18 @@ struct MessageRowActions: ViewModifier {
 
     private var isSnoozedList: Bool { model.selection == .snoozed }
     private var hasExtras: Bool { model.session.features.extras }
-    /// "Reply with AI" sits last on the leading swipe, so a full swipe keeps doing what the settings say.
     private var offersAIReply: Bool { model.session.features.agent && !isSnoozedList }
+    /// Unless the settings put "Reply with AI" in a swipe slot (a long swipe then runs it), it sits last on the leading
+    /// swipe, so a long swipe keeps doing what the settings say.
+    private var addsAIReplyToLeadingSwipe: Bool {
+        offersAIReply && !preferences.leadingSwipes.contains(.replyWithAI) && !preferences.trailingSwipes.contains(.replyWithAI)
+    }
 
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 ForEach(swipes(preferences.leadingSwipes, unsnoozes: true), id: \.self) { swipeButton($0) }
-                if offersAIReply { aiReplyButton.tint(.purple) }
+                if addsAIReplyToLeadingSwipe { aiReplyButton.tint(.purple) }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 ForEach(swipes(preferences.trailingSwipes, unsnoozes: false), id: \.self) { swipeButton($0) }
@@ -137,7 +145,7 @@ struct MessageRowActions: ViewModifier {
     }
 
     private var menuActions: [RowAction] {
-        isSnoozedList ? [.unsnooze] : RowAction.allCases.filter { $0 != .unsnooze && ($0 != .snooze || hasExtras) }
+        isSnoozedList ? [.unsnooze] : RowAction.allCases.filter { $0 != .unsnooze && $0 != .replyWithAI && ($0 != .snooze || hasExtras) }
     }
 
     @ViewBuilder
@@ -164,6 +172,7 @@ struct MessageRowActions: ViewModifier {
         switch action {
         case .snooze: hasExtras && !row.isServerBacked && row.capabilities.canMove
         case .unsnooze: hasExtras && isSnoozedList
+        case .replyWithAI: offersAIReply
         default: action.mailAction(for: row).map { model.availability(of: $0, ids: [row.id]).isEnabled } ?? false
         }
     }
@@ -172,6 +181,8 @@ struct MessageRowActions: ViewModifier {
         switch action {
         case .snooze:
             onSnooze(row)
+        case .replyWithAI:
+            onReplyWithAI(row)
         case .unsnooze:
             Task {
                 await SnoozeRunner.unsnooze([row.id], session: model.session, toasts: toasts)
@@ -194,6 +205,7 @@ struct MessageRowActions: ViewModifier {
         case .toggleFlag: .orange
         case .snooze, .unsnooze: .indigo
         case .markSpam, .delete: TMColor.danger
+        case .replyWithAI: .purple
         }
     }
 }
