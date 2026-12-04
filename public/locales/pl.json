@@ -453,6 +453,7 @@
 	"admin.nav.branding": "Branding",
 	"admin.nav.licenses": "Licencje",
 	"settings.nav.personal": "Personal",
+	"settings.backToMail": "Back to mail",
 	"settings.search.placeholder": "Search settings",
 	"settings.search.clear": "Clear search",
 	"settings.search.results": "Search results",

@@ -442,6 +442,7 @@
 	"admin.nav.branding": "브랜딩",
 	"admin.nav.licenses": "라이선스",
 	"settings.nav.personal": "Personal",
+	"settings.backToMail": "Back to mail",
 	"settings.search.placeholder": "Search settings",
 	"settings.search.clear": "Clear search",
 	"settings.search.results": "Search results",
