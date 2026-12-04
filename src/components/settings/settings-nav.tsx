@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowLeft } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
+import { useModeHref } from "@/components/mode-switch";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { cn } from "@/lib/utils";
 import { NavItem } from "../components-nav";
@@ -21,6 +23,7 @@ export function SettingsNav({ className }: { className?: string }) {
 	const { minimal } = useSidebar();
 	const user = useCurrentUser();
 	const [query, setQuery] = useState("");
+	const mailHref = useModeHref("mail");
 	const canManageMailboxes = user?.canManageMailboxes === true;
 	const sections = settingsNavSections.map((section) => ({
 		...section,
@@ -39,6 +42,7 @@ export function SettingsNav({ className }: { className?: string }) {
 
 	return (
 		<SidebarScaffold className={className} header={<SidebarHeader href="/inbox" label={t("account.settings")} />} footer={<SidebarFooter />}>
+			<div className={cn("mb-2", minimal && "pl-1")}><NavItem link={{ href: mailHref, label: t("settings.backToMail"), icon: ArrowLeft }} /></div>
 			{!minimal && <NavSearchInput value={query} onChange={setQuery} placeholder={t("settings.search.placeholder")} clearLabel={t("settings.search.clear")} />}
 			{needle && !minimal ? (
 				<NavSearchResults

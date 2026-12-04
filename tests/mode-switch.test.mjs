@@ -16,7 +16,7 @@ await build({
 	platform: "node",
 	logLevel: "silent",
 });
-const { adminRoutePrefixes, defaultModePaths, getActiveMode, isAdminRoute, modeStorageKey, resolveModeHref } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
+const { adminRoutePrefixes, defaultModePaths, getActiveMode, isAdminRoute, modeStorageKey, resolveModeHref, shouldRememberModePath } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 
 test("every route directory of the admin layout group is an admin route", () => {
 	const directories = readdirSync(join(root, "src/app/(admin)"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `/${entry.name}`);
@@ -38,7 +38,7 @@ test("everything else is mail mode", () => {
 
 test("a remembered path is used only for its own mode", () => {
 	assert.equal(resolveModeHref("admin", "/domains/example.com"), "/domains/example.com");
-	assert.equal(resolveModeHref("mail", "/settings/account"), "/settings/account");
+	assert.equal(resolveModeHref("mail", "/calendar"), "/calendar");
 	assert.equal(resolveModeHref("admin", "/inbox"), defaultModePaths.admin);
 	assert.equal(resolveModeHref("mail", "/mailboxes"), defaultModePaths.mail);
 });
@@ -52,4 +52,13 @@ test("missing or unsafe remembered paths fall back to the default", () => {
 
 test("each mode has its own storage key", () => {
 	assert.notEqual(modeStorageKey("mail"), modeStorageKey("admin"));
+});
+
+test("settings pages are not remembered as the last mail page, so Mail leads back out of settings", () => {
+	assert.equal(resolveModeHref("mail", "/settings/account"), "/inbox");
+	assert.equal(resolveModeHref("mail", "/settings"), "/inbox");
+	assert.equal(resolveModeHref("mail", "/inbox/thread-1"), "/inbox/thread-1");
+	assert.equal(shouldRememberModePath("/settings/account"), false);
+	assert.equal(shouldRememberModePath("/inbox/thread-1"), true);
+	assert.equal(shouldRememberModePath("/domains/example.com"), true);
 });

@@ -20,7 +20,6 @@ import { SidebarResizeBoundary } from "@/components/sidebar-resize-boundary";
 import { ShortcutsProvider } from "@/components/shortcuts";
 import { CommandPaletteButton } from "@/components/command-palette";
 import { RouteTitle } from "@/components/route-title";
-import { ModeSwitch } from "@/components/mode-switch";
 
 
 const primaryOnlyPrefixes = [
@@ -69,7 +68,6 @@ export default function DashboardLayout({
             </SidebarAside>
             <div className="relative flex min-h-0 min-w-0 flex-col">
               <MobileTopBar title={mobileTitle} />
-              <ModeSwitch className="absolute left-6 top-4 z-90 max-md:hidden lg:left-12" />
               <header className="fixed top-2 right-4 flex items-center gap-4 z-90">
                 <CommandPaletteButton />
                 <MailboxSelector />

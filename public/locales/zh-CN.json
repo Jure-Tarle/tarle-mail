@@ -438,6 +438,7 @@
 	"admin.nav.branding": "品牌",
 	"admin.nav.licenses": "许可证",
 	"settings.nav.personal": "Personal",
+	"settings.backToMail": "Back to mail",
 	"settings.search.placeholder": "Search settings",
 	"settings.search.clear": "Clear search",
 	"settings.search.results": "Search results",
