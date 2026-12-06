@@ -22,6 +22,7 @@ struct MessageCardView: View {
     @State private var reader: ReaderModel
     @State private var webHeight: CGFloat = 24
     @State private var showsDetails = false
+    @State private var showsSenderInfo = false
     @State private var pendingLink: LinkDecision?
     @State private var preview: PreviewItem?
     @State private var attachmentFailure: String?
@@ -80,6 +81,9 @@ struct MessageCardView: View {
             case .block: EmptyView()
             }
         }
+        .sheet(isPresented: $showsSenderInfo) {
+            SenderInfoSheet(session: session, messageID: email.id, sender: sender)
+        }
         .fullScreenCover(item: $preview) { item in
             QuickLookPreview(url: item.url) { preview = nil }
                 .ignoresSafeArea()
@@ -103,46 +107,93 @@ struct MessageCardView: View {
 
     // MARK: Header
 
+    @ViewBuilder
     private var header: some View {
-        Button(action: toggle) {
+        if isExpanded {
             HStack(alignment: .top, spacing: 12) {
-                // At accessibility sizes the avatar gives way, so the texts get the whole width and may wrap.
                 if !typeSize.isAccessibilitySize {
-                    AvatarView(name: sender?.name, email: sender?.email ?? "", size: 40)
+                    Button(action: toggle) { avatar }
+                        .buttonStyle(.plain)
+                        .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    let line = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
-                    line {
-                        Text(verbatim: senderName)
-                            .font(TMTypography.sender)
-                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                        if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
-                        Text(verbatim: email.receivedAt.rowTimestamp)
-                            .font(TMTypography.timestamp)
-                            .foregroundStyle(TMColor.secondaryLabel)
+                    Button(action: toggle) {
+                        nameLine
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
-                    if isExpanded {
-                        Text(verbatim: recipientsLine)
-                            .font(TMTypography.secondary)
-                            .foregroundStyle(TMColor.secondaryLabel)
-                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                    } else {
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: "\(senderName), \(email.receivedAt.rowTimestamp)"))
+                    .accessibilityHint("Collapses the message")
+                    .accessibilityIdentifier("message-card-\(email.id)")
+                    recipientsToggle
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 12)
+        } else {
+            Button(action: toggle) {
+                HStack(alignment: .top, spacing: 12) {
+                    // At accessibility sizes the avatar gives way, so the texts get the whole width and may wrap.
+                    if !typeSize.isAccessibilitySize { avatar }
+                    VStack(alignment: .leading, spacing: 2) {
+                        nameLine
                         Text(verbatim: email.preview)
                             .font(TMTypography.preview)
                             .foregroundStyle(TMColor.secondaryLabel)
                             .lineLimit(2)
                     }
                 }
+                .padding(.horizontal)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal)
-            .padding(.vertical, 12)
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: "\(senderName), \(email.receivedAt.rowTimestamp)"))
+            .accessibilityHint("Opens the message")
+            .accessibilityIdentifier("message-card-\(email.id)")
+        }
+    }
+
+    private var avatar: some View {
+        AvatarView(name: sender?.name, email: sender?.email ?? "", size: 40)
+    }
+
+    private var nameLine: some View {
+        let line = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        return line {
+            Text(verbatim: senderName)
+                .font(TMTypography.sender)
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
+            Text(verbatim: email.receivedAt.rowTimestamp)
+                .font(TMTypography.timestamp)
+                .foregroundStyle(TMColor.secondaryLabel)
+        }
+    }
+
+    /// "To kontakt@tarle.de ⌄": like Mail, the recipients line itself opens the full addresses, so no extra row is needed.
+    private var recipientsToggle: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .snappy) { showsDetails.toggle() }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(verbatim: recipientsLine)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .rotationEffect(.degrees(showsDetails ? 180 : 0))
+                    .accessibilityHidden(true)
+            }
+            .font(TMTypography.secondary)
+            .foregroundStyle(TMColor.secondaryLabel)
+            .frame(minHeight: 28, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: "\(senderName), \(email.receivedAt.rowTimestamp)"))
-        .accessibilityHint(isExpanded ? "Collapses the message" : "Opens the message")
-        .accessibilityIdentifier("message-card-\(email.id)")
+        .accessibilityHint(showsDetails ? "Hides the details" : "Shows all addresses and the date")
+        .accessibilityIdentifier("message-details-toggle")
     }
 
     private var recipientsLine: String {
@@ -156,9 +207,12 @@ struct MessageCardView: View {
     @ViewBuilder
     private var expandedContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            details
+            if showsDetails {
+                details
+                    .transition(.opacity)
+            }
             if session.features.extras {
-                MessageExtrasBar(session: session, messageID: email.id, sender: sender)
+                UnsubscribeBanner(session: session, messageID: email.id)
             }
             switch reader.state {
             case .idle, .loading:
@@ -181,25 +235,33 @@ struct MessageCardView: View {
         .padding(.bottom, 12)
     }
 
+    /// All addresses and the full date, and the way to the sender checks, in one quiet panel.
     private var details: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Button {
-                withAnimation(reduceMotion ? nil : .snappy) { showsDetails.toggle() }
-            } label: {
-                Text(showsDetails ? "Hide Details" : "Details")
-                    .font(TMTypography.secondary)
-                    .frame(minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            if showsDetails {
-                detailLine("From", [sender].compactMap { $0 })
-                detailLine("To", email.to)
-                detailLine("Cc", reader.detail?.cc ?? [])
-                Text(verbatim: email.receivedAt.formatted(date: .complete, time: .shortened))
-                    .font(TMTypography.secondary)
-                    .foregroundStyle(TMColor.secondaryLabel)
+        VStack(alignment: .leading, spacing: 6) {
+            detailLine("From", [sender].compactMap { $0 })
+            detailLine("To", email.to)
+            detailLine("Cc", reader.detail?.cc ?? [])
+            Text(verbatim: email.receivedAt.formatted(date: .complete, time: .shortened))
+                .font(TMTypography.secondary)
+                .foregroundStyle(TMColor.secondaryLabel)
+            if session.features.extras {
+                Button {
+                    showsSenderInfo = true
+                } label: {
+                    Label("Sender Info", systemImage: "checkmark.shield")
+                        .font(TMTypography.secondary)
+                        .frame(minHeight: 32, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityHint("Shows who sent the message and whether the sender checks passed")
+                .accessibilityIdentifier("sender-info-button")
             }
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(TMColor.secondaryBackground, in: .rect(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("message-details")
     }
 
     @ViewBuilder

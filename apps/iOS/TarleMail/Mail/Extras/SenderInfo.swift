@@ -227,55 +227,32 @@ private struct BIMILogoView: UIViewRepresentable {
 }
 
 /// The extras of a message header: the sender info and, when the sender offers it, the unsubscribe button.
-struct MessageExtrasBar: View {
+/// Shown under the header when the sender offers to unsubscribe, as Mail does: one quiet line that says why, with the
+/// action at its end. Nothing shows for other mail.
+struct UnsubscribeBanner: View {
     let session: AccountSession
     let messageID: String
-    let sender: EmailAddress?
     @State private var unsubscribe: UnsubscribeModel
-    @State private var showsInfo = false
     @State private var confirmsUnsubscribe = false
     @State private var pendingPage: URL?
     @Environment(\.openURL) private var openURL
     @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(session: AccountSession, messageID: String, sender: EmailAddress?) {
+    init(session: AccountSession, messageID: String) {
         self.session = session
         self.messageID = messageID
-        self.sender = sender
         _unsubscribe = State(initialValue: UnsubscribeModel(session: session, messageID: messageID))
     }
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     var body: some View {
-        // Side by side the two buttons break their labels letter by letter at accessibility sizes: stack them there.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            Button {
-                showsInfo = true
-            } label: {
-                Label("Sender Info", systemImage: "info.circle")
-            }
-            .accessibilityIdentifier("sender-info-button")
+        // A VStack, not a Group: an empty Group drops its modifiers, and the check below would never run.
+        VStack(spacing: 0) {
             if case .available(let name, _) = unsubscribe.availability {
-                Button {
-                    confirmsUnsubscribe = true
-                } label: {
-                    Label("Unsubscribe", systemImage: "envelope.badge.shield.half.filled")
-                }
-                .disabled(unsubscribe.isWorking)
-                .accessibilityHint(Text("Stops mail from \(name)"))
-                .accessibilityIdentifier("unsubscribe-button")
+                banner(name: name)
             }
-            Spacer(minLength: 0)
         }
-        .font(TMTypography.secondary)
-        .buttonStyle(.bordered)
-        .controlSize(.small)
         .task(id: messageID) { await unsubscribe.check() }
-        .sheet(isPresented: $showsInfo) {
-            SenderInfoSheet(session: session, messageID: messageID, sender: sender)
-        }
         .confirmationDialog(
             "Unsubscribe from this sender?", isPresented: $confirmsUnsubscribe, titleVisibility: .visible
         ) {
@@ -298,6 +275,28 @@ struct MessageExtrasBar: View {
         } message: { url in
             Text(verbatim: url.absoluteString)
         }
+    }
+
+    private func banner(name: String) -> some View {
+        // Side by side the text and the action squeeze each other at accessibility sizes: stack them there.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        return layout {
+            Label("This message is from a mailing list.", systemImage: "envelope.badge")
+                .font(TMTypography.secondary)
+                .foregroundStyle(TMColor.secondaryLabel)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Unsubscribe") { confirmsUnsubscribe = true }
+                .font(TMTypography.secondary.weight(.semibold))
+                .disabled(unsubscribe.isWorking)
+                .accessibilityHint(Text("Stops mail from \(name)"))
+                .accessibilityIdentifier("unsubscribe-button")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(TMColor.secondaryBackground, in: .rect(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("unsubscribe-banner")
     }
 
     private func run(andTrash: Bool) {

@@ -14905,6 +14905,46 @@
           }
         }
       }
+    },
+    "This message is from a mailing list.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese E-Mail stammt von einer Mailingliste."
+          }
+        }
+      }
+    },
+    "Shows all addresses and the date": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt alle Adressen und das Datum"
+          }
+        }
+      }
+    },
+    "Hides the details": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blendet die Details aus"
+          }
+        }
+      }
+    },
+    "Shows who sent the message and whether the sender checks passed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt, wer die E-Mail gesendet hat und ob die Absenderprüfungen bestanden sind"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
