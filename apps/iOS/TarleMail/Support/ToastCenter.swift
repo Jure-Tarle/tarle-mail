@@ -57,6 +57,8 @@ struct ToastOverlay: View {
                 .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
+        // The overlay centres its content; filling the space puts the toast at the bottom, above the tab bar.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy, value: center.current?.id)
     }
 }

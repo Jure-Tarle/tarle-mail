@@ -565,6 +565,14 @@ final class TarleMailUITests: XCTestCase {
         target.tap()
         XCTAssertTrue(element(app, "message-e2").waitForNonExistence(timeout: 10), "the moved row is still listed")
         XCTAssertTrue(element(app, "toast-action").waitForExistence(timeout: 5), "no undo toast after moving")
+        // The toast sits at the bottom above the tab bar, as in Mail, not in the middle of the list.
+        let toast = element(app, "toast").frame
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(toast.midY, window.height * 0.75, "the undo toast is not at the bottom: \(toast) in \(window)")
+        let tabBar = app.tabBars.firstMatch
+        if tabBar.exists {
+            XCTAssertLessThanOrEqual(toast.maxY, tabBar.frame.minY + 1, "the undo toast is under the tab bar: \(toast), \(tabBar.frame)")
+        }
         // Undo brings it back.
         element(app, "toast-action").tap()
         XCTAssertTrue(element(app, "message-e2").waitForExistence(timeout: 10), "undo did not bring the row back")
