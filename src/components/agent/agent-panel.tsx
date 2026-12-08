@@ -20,7 +20,7 @@ import { SendReview } from "./send-review";
 import type { ReviewSnapshot } from "./send-review-types";
 import { approveAgentAction, requestDraftReview } from "./client-actions";
 import type { AgentConversation, AgentConversationsResponse, AgentErrorResponse, AgentEvent, AgentHistoryResponse, AgentJob, AgentJobsResponse, AgentMessage, AgentPanelProps, AgentPanelView, AgentSettings, AgentSettingsResponse, QueuedAgentMessage } from "./types";
-import { activeAgentTool, activeAgentToolLabel, appendAgentReasoning, consumeAgentStream, editQueuedAgentMessage, enqueueAgentMessage, groupAgentMessages, isAgentScrollAtBottom, markAgentDraftSent, normalizeAgentHistory, readAgentConversationId, removeQueuedAgentMessage, resizeAgentInput, saveAgentConversationId, shouldSubmitAgentInput, steerQueuedAgentMessage, uniqueAgentDraftActions } from "./utils";
+import { activeAgentTool, activeAgentToolLabel, agentInputExpanded, appendAgentReasoning, consumeAgentStream, editQueuedAgentMessage, enqueueAgentMessage, groupAgentMessages, isAgentScrollAtBottom, markAgentDraftSent, normalizeAgentHistory, readAgentConversationId, removeQueuedAgentMessage, resizeAgentInput, saveAgentConversationId, shouldSubmitAgentInput, steerQueuedAgentMessage, uniqueAgentDraftActions } from "./utils";
 import { Select } from "@/components/ui/select";
 import { DictationWaveform } from "./dictation-waveform";
 import { isDictationSupported, useDictation } from "./use-dictation";
@@ -177,7 +177,20 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 		};
 	}, []);
 
-	useLayoutEffect(() => { resizeAgentInput(inputRef.current); }, [input, view]);
+	const [inputExpanded, setInputExpanded] = useState(false);
+	useLayoutEffect(() => {
+		const layout = resizeAgentInput(inputRef.current);
+		setInputExpanded((expanded) => agentInputExpanded({ value: input, wraps: layout?.wraps ?? false, expanded }));
+	}, [input, view, inputExpanded]);
+	useEffect(() => {
+		const field = inputRef.current;
+		if (!field || typeof ResizeObserver === "undefined") return;
+		// The panel opens with an animation; measure again once the field has its final width.
+		let width = field.clientWidth;
+		const observer = new ResizeObserver(() => { if (field.clientWidth === width) return; width = field.clientWidth; resizeAgentInput(field); });
+		observer.observe(field);
+		return () => observer.disconnect();
+	}, [view]);
 	useLayoutEffect(() => {
 		const container = chatScrollRef.current;
 		if (container && stickToBottomRef.current) container.scrollTop = container.scrollHeight;
@@ -406,9 +419,9 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 			{openEmailId && <div className="mx-auto flex w-full max-w-3xl px-4 pb-1.5">
 				<span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-neutral-100 py-1 pl-3 pr-1 text-xs text-neutral-600"><FileText size={12} className="shrink-0" aria-hidden="true" /><span className="truncate">{t("agent.panel.currentEmail", { subject: openEmailSubjects[openEmailId] || t("list.noSubject") })}</span><button type="button" onClick={() => setDismissedMessageId(openEmailId)} className="shrink-0 rounded-full p-0.5 hover:bg-neutral-200" aria-label={t("agent.panel.removeCurrentEmail")} title={t("agent.panel.removeCurrentEmail")}><X size={12} aria-hidden="true" /></button></span>
 			</div>}
-			<form className="relative mx-auto w-full max-w-3xl pb-2 px-3" onSubmit={(event) => { event.preventDefault(); submitMessage(input); }}><div className="relative"><textarea ref={inputRef} rows={1} className={`block w-full resize-none overflow-hidden rounded-4xl bg-blue-100/40 px-4 py-3 pr-28 text-sm leading-5 outline-none focus:border-blue-300 disabled:opacity-50 ${dictation.state === "recording" ? "text-transparent placeholder:text-transparent" : ""}`} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (!shouldSubmitAgentInput(event)) return; event.preventDefault(); if (input.trim() && settings && providerConfigured && !loadingConversation) event.currentTarget.form?.requestSubmit(); }} placeholder={t("agent.panel.promptPlaceholder")} name="message" disabled={Boolean(settings) && !providerConfigured} />
-				{dictation.state === "recording" && dictation.stream && <DictationWaveform stream={dictation.stream} className="pointer-events-none absolute inset-y-0 left-4 right-28 my-auto overflow-hidden" />}
-				<div className="absolute bottom-1.5 right-1 flex justify-end gap-1">
+			<form className="relative mx-auto w-full max-w-3xl pb-2 px-3" onSubmit={(event) => { event.preventDefault(); submitMessage(input); }}><div className={`flex rounded-[1.375rem] bg-blue-100/40 ${inputExpanded ? "flex-col" : "items-end"}`}><div className={`relative min-w-0 flex-1 ${inputExpanded ? "pr-1.5 pt-3" : ""}`}><textarea ref={inputRef} rows={1} className={`block w-full resize-none overflow-hidden bg-transparent px-4 text-sm ${inputExpanded ? "pb-1" : "py-3"} leading-5 outline-none [scrollbar-color:rgb(115_115_115/0.45)_transparent] [scrollbar-width:thin] disabled:opacity-50 ${input ? "" : "whitespace-nowrap text-ellipsis"} ${dictation.state === "recording" ? "text-transparent placeholder:text-transparent" : ""}`} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (!shouldSubmitAgentInput(event)) return; event.preventDefault(); if (input.trim() && settings && providerConfigured && !loadingConversation) event.currentTarget.form?.requestSubmit(); }} placeholder={t("agent.panel.promptPlaceholder")} name="message" disabled={Boolean(settings) && !providerConfigured} />
+				{dictation.state === "recording" && dictation.stream && <DictationWaveform stream={dictation.stream} className="pointer-events-none absolute inset-y-0 left-4 right-1 my-auto overflow-hidden" />}</div>
+				<div className={`flex shrink-0 justify-end gap-1 ${inputExpanded ? "px-1.5 pb-1.5" : "py-1.5 pr-1.5"}`}>
 					{dictationSupported && !busy && (
 						<Button
 							type="button"

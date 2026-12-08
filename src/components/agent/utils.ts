@@ -91,28 +91,35 @@ export function saveAgentConversationId(mailboxId: string, conversationId: strin
 
 const AGENT_INPUT_MAX_LINES = 8;
 
-/** Height for the assistant input: grows with its content (or a wrapping placeholder) and scrolls only past eight lines. */
+/** Height for the assistant input: one line to start, grows with its text and scrolls only past eight lines. */
 export function agentInputLayout({ contentHeight, lineHeight, spacing }: { contentHeight: number; lineHeight: number; spacing: number }) {
 	const minHeight = lineHeight + spacing;
 	const maxHeight = lineHeight * AGENT_INPUT_MAX_LINES + spacing;
-	return { height: Math.min(maxHeight, Math.max(minHeight, contentHeight)), scroll: contentHeight > maxHeight };
+	return { height: Math.min(maxHeight, Math.max(minHeight, contentHeight)), scroll: contentHeight > maxHeight, wraps: contentHeight > minHeight + lineHeight / 2 };
+}
+
+/**
+ * Whether the buttons sit below the text (full-width field) instead of beside it.
+ * Once expanded the field stays so until it is emptied, because the wider field could fit the text on one line again.
+ */
+export function agentInputExpanded({ value, wraps, expanded }: { value: string; wraps: boolean; expanded: boolean }) {
+	if (!value) return false;
+	return expanded || wraps || value.includes("\n");
 }
 
 export function resizeAgentInput(input: HTMLTextAreaElement | null) {
-	if (!input) return;
+	if (!input) return null;
 	const style = getComputedStyle(input);
 	const border = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
 	const lineHeight = parseFloat(style.lineHeight) || 20;
 	const spacing = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + border;
-	// An empty field is measured with its placeholder, which wraps on narrow panels.
-	const value = input.value;
-	if (!value) input.value = input.placeholder;
 	input.style.height = "auto";
-	const contentHeight = input.scrollHeight + border;
-	if (!value) input.value = "";
+	// An empty field is always one line; its placeholder is cut off rather than wrapped.
+	const contentHeight = input.value ? input.scrollHeight + border : 0;
 	const layout = agentInputLayout({ contentHeight, lineHeight, spacing });
 	input.style.height = `${layout.height}px`;
 	input.style.overflowY = layout.scroll ? "auto" : "hidden";
+	return layout;
 }
 
 export function isAgentScrollAtBottom(container: HTMLElement): boolean {
