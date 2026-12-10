@@ -24,8 +24,8 @@ import {
 
 function DetailRow({ label, children, warning }: { label: string; children: ReactNode; warning?: string | null }) {
 	return (
-		<div className="grid gap-0.5 sm:grid-cols-[92px_minmax(0,1fr)] sm:gap-3">
-			<dt className="text-neutral-500">{label}</dt>
+		<div className="grid gap-0.5 @[20rem]:col-span-2 @[20rem]:grid-cols-subgrid">
+			<dt className="text-neutral-500 @[20rem]:max-w-[9rem]">{label}</dt>
 			<dd className="min-w-0 break-words text-neutral-900">
 				{children}
 				{warning && (
@@ -97,7 +97,7 @@ export function MessageDetailsPanel({ message, onClose, className }: MessageDeta
 	return (
 		<section
 			aria-label={t("message.detailsTitle")}
-			className={cn("overflow-hidden rounded-xl border border-neutral-200 bg-white text-xs", className)}
+			className={cn("@container overflow-hidden rounded-xl border border-neutral-200 bg-white text-xs", className)}
 		>
 			<header className="flex items-center justify-between gap-2 border-b border-neutral-100 bg-neutral-50/80 px-3 py-2">
 				<h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
@@ -118,14 +118,14 @@ export function MessageDetailsPanel({ message, onClose, className }: MessageDeta
 			<div
 				className={cn(
 					"grid gap-4 px-3 py-3",
-					message.direction === "inbound" && "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] sm:gap-6",
+					message.direction === "inbound" && "@[44rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @[44rem]:gap-8",
 				)}
 			>
-				<section aria-labelledby={messageSectionId}>
+				<section aria-labelledby={messageSectionId} className="@container">
 					<h3 id={messageSectionId} className="text-[10px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
 						{t("message.detailsMessageSection")}
 					</h3>
-					<dl className="mt-2 space-y-2">
+					<dl className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-y-2.5 @[20rem]:grid-cols-[minmax(0,max-content)_minmax(0,1fr)] @[20rem]:gap-x-4">
 						<DetailRow
 							label={t("message.detailsFrom")}
 							warning={senderNameWarning ? t("message.detailsSenderWarning") : null}
