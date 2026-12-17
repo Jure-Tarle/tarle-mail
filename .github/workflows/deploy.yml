@@ -9,6 +9,10 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # The native iOS and macOS apps in native/ are not part of the Worker; a push
+    # that only changes them does not redeploy mail.tarle.de.
+    paths-ignore:
+      - "native/**"
   workflow_dispatch:
 
 permissions:

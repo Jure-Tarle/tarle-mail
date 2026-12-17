@@ -15,6 +15,14 @@ Queues, Workers AI. Live at mail.tarle.de behind Cloudflare Access.
 - The vite dev server cannot reach remote bindings (Workers AI); verify AI features with a throwaway
   worker under `wrangler dev --remote`.
 
+## Native apps (`native/`)
+
+- The iOS and macOS apps (SwiftUI, XcodeGen) live in `native/`, with their own notes in
+  `native/CLAUDE.md`; run their commands from `native/`. They use the `/api/v1` routes, so a route
+  change and the app change that needs it can go in one pull request.
+- `native/` is not part of the Worker: it is excluded from lint, Docker and the deploy workflow, so a
+  push to `main` that only changes `native/` does not redeploy.
+
 ## Workflow
 
 - Every change gets its own branch from an up-to-date `main` and ends in a pull request.

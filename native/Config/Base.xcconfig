@@ -1,0 +1,15 @@
+// Shared build settings. No secrets: signing identities and profiles stay out of the repo.
+// Bundle prefix is a placeholder until S0 (plans/03) fixes it.
+TM_BUNDLE_PREFIX = com.tarle.mail
+DEVELOPMENT_TEAM =
+// The server whose saved passwords and verification codes iOS offers in the sign-in fields (Associated Domains,
+// `webcredentials:`). The server serves /.well-known/apple-app-site-association for it (web repo, B17).
+TM_WEBCREDENTIALS_DOMAIN = mail.tarle.de
+// APNs environment of the push entitlement: development for builds signed with a development profile, production for
+// distribution (TestFlight, App Store). The app reports the same value to the server (TMAPSEnvironment in the Info.plist).
+TM_APS_ENVIRONMENT = development
+
+SWIFT_VERSION = 6
+SWIFT_STRICT_CONCURRENCY = complete
+MACOSX_DEPLOYMENT_TARGET = 27.0
+IPHONEOS_DEPLOYMENT_TARGET = 27.0

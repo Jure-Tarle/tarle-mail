@@ -1,0 +1,27 @@
+{
+  "configurations" : [
+    {
+      "id" : "5D2F8C13-0A4B-4E96-8B7C-1F3A9E6D2C02",
+      "name" : "Configuration 1",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "language" : "en",
+    "region" : "US",
+    "testTimeoutsEnabled" : true
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:TarleMail.xcodeproj",
+        "identifier" : "61CD783693CA2426907E87B0",
+        "name" : "TarleMailUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

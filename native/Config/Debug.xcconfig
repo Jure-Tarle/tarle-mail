@@ -1,0 +1,5 @@
+#include "Base.xcconfig"
+
+// Ad-hoc signing so the macOS app builds and runs locally without a team.
+CODE_SIGN_IDENTITY = -
+SWIFT_OPTIMIZATION_LEVEL = -Onone
