@@ -23,7 +23,7 @@
 
 - The disk is nearly full. Delete rebuildable `.build` folders and stale `~/Library/Developer/Xcode/DerivedData/TarleMail-*` after use; run one `xcodebuild` at a time.
 - Offline builds in a new DerivedData folder: copy `SourcePackages` from the existing `TarleMail-*` DerivedData and pass `-disableAutomaticPackageResolution`.
-- macOS XCUITests take over the screen and need an unlocked Mac with Developer Mode; do not run them unattended. The harness fix in `.agent/patches/T39-harness.patch` must be rebased before use.
+- macOS XCUITests take over the screen and need an unlocked Mac with Developer Mode; do not run them unattended. The harness fix in `scripts/patches/T39-harness.patch` must be rebased before use.
 - Parallel `xcodebuild` runs on the shared "iPhone 17e" simulator jam it; use a private simulator (`xcrun simctl create`) and delete it afterwards.
 - `CONTRACT_PORT` does not move the web dev server (the web repo hard-codes port 3000).
-- Run state, evidence and reviews live in `.agent/` (git-excluded).
+- Run state, evidence and reviews live in `.agent/` (gitignored).

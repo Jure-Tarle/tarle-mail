@@ -272,7 +272,8 @@ public final class AccountsModel {
             isPasskeyOnly = true
             if let server { step = .appPassword(server: server) }
             problem = .passkeyOnly
-        case .challengeExpired:
+        case .challengeExpired, .codeMismatch:
+            // The server allows one code per challenge, so a wrong code also starts over at the password.
             challengeToken = nil
             if let server { step = .credentials(server: server) }
             problem = mapped

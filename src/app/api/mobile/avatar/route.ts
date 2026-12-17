@@ -7,6 +7,7 @@ import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { tracksAccountIdentity } from "@/lib/profile/identity-utils";
 import { authenticateApiRequest, hasScope } from "@/lib/api/key-auth";
 import { getAvatarImageResponse } from "@/lib/avatar-images";
+import { isMailboxInKeyScope } from "@/lib/api/native-mailbox-scope";
 
 /**
  * The signed-in user's profile picture for the mobile app. `GET /api/profile/avatar`
@@ -22,6 +23,7 @@ export async function GET(request: Request) {
 	if (!hasScope(auth.scopes, "jmap")) return NextResponse.json({ error: "This key does not have the jmap scope" }, { status: 403 });
 	const mailboxId = new URL(request.url).searchParams.get("mailbox");
 	if (mailboxId) {
+		if (!isMailboxInKeyScope(auth.mailboxIds, mailboxId)) return new Response("Not found", { status: 404 });
 		const db = getDb(env);
 		const access = await getMailboxAccessLevel(db, auth.user, mailboxId);
 		if (!access?.canRead) return new Response("Not found", { status: 404 });

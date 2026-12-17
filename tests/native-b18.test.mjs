@@ -58,7 +58,7 @@ await build({
 				const stubs = {
 					"next/server": "export const NextResponse = { json: (data, init) => Response.json(data, init) };",
 					"@/lib/cloudflare": "export function getEnv() { return globalThis.nativeB18Env; }",
-					"@/lib/auth/rate-limit": "export async function allowDeviceLoginAttempt() { return true; }",
+					"@/lib/auth/rate-limit": "export async function allowDeviceLoginAttempt() { return true; } export async function allowDeviceAccountAttempt() { return true; }",
 					"@/lib/auth/activity": "export async function recordAuthActivity() {}",
 					"@/lib/auth/cookies": "export async function getCurrentUser() { return globalThis.nativeB18Session ?? null; }",
 					"@/lib/auth/origin": "export function hasValidSessionMutationOrigin() { return true; }",

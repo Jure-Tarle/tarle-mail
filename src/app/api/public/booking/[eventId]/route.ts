@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
 import { availableBookingSlots } from "@/lib/booking/availability";
 import { getEnv } from "@/lib/cloudflare";
-import { createBookedCalendarEvents } from "@/lib/booking/create";
+import { bookingDailyLimitReached, createBookedCalendarEvents } from "@/lib/booking/create";
 import { sendBookingConfirmation } from "@/lib/booking/confirmation";
-import { allowBookingAttempt } from "@/lib/auth/rate-limit";
+import { allowBookingAttempt, allowBookingLookup } from "@/lib/auth/rate-limit";
 import { pickGuestLocale } from "@/lib/booking/confirmation-utils";
 import type { PublicBookingRouteContext, PublicBookingSubmission } from "./types";
 import { loadPublicBookingEvent, parseBookingGuestEmails } from "./utils";
 
 export async function GET(request: Request, { params }: PublicBookingRouteContext) {
+	// Each lookup reads 60 days of the host's calendar, so anonymous callers get a budget too.
+	if (!(await allowBookingLookup(getEnv(), request))) return NextResponse.json({ error: "Too many requests. Try again in a minute." }, { status: 429 });
 	const { eventId } = await params;
 	const found = await loadPublicBookingEvent(eventId, new URL(request.url).searchParams.get("username"));
 	if (!found) return NextResponse.json({ error: "Booking event not found" }, { status: 404 });
@@ -28,6 +30,7 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const guestEmails = parseBookingGuestEmails(body?.guestEmails, email);
 	const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
 	if (!guestEmails || notes.length > 2000 || (body?.notes !== undefined && typeof body.notes !== "string")) return NextResponse.json({ error: "Check the guest emails and meeting notes." }, { status: 400 });
+	if (await bookingDailyLimitReached(getEnv(), found.event.hostIds)) return NextResponse.json({ error: "This booking page takes no more bookings today. Try again tomorrow." }, { status: 429 });
 	const slots = await availableBookingSlots(getEnv(), found.event, 60);
 	const slot = slots.find((item) => item.startsAt === body.startsAt);
 	if (!slot) return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });

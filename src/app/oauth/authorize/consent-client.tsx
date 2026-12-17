@@ -7,6 +7,7 @@ import { useLanguage } from "@/components/language-provider";
 import { MCP_KEY_SCOPES } from "@/components/settings/api-keys-settings-utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SelectAllCheckbox } from "@/components/ui/select-all-checkbox";
 
 type ConsentProps = {
 	params: Record<string, string>;
@@ -69,6 +70,7 @@ export function ConsentClient({ params, problem, signedIn, clientName, redirectH
 			<form className="space-y-5" onSubmit={(event) => { event.preventDefault(); void decide("allow"); }}>
 				<fieldset className="space-y-1">
 					<legend className="text-sm font-medium">{t("apiKeys.allowedMailboxes")}</legend>
+					{mailboxes.length > 1 && <SelectAllCheckbox ids={mailboxes.map((mailbox) => mailbox.id)} selected={mailboxIds} onChange={setMailboxIds} label={t("drive.selectAll")} className="py-1" />}
 					{mailboxes.length === 0 ? <p className="text-sm text-neutral-500">{t("apiKeys.noMailboxes")}</p> : mailboxes.map((mailbox) => (
 						<label key={mailbox.id} className="flex items-center gap-3 py-1 text-sm">
 							<Checkbox checked={mailboxIds.includes(mailbox.id)} onChange={(event) => setMailboxIds((current) => event.target.checked ? [...current, mailbox.id] : current.filter((id) => id !== mailbox.id))} />

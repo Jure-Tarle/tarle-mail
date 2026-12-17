@@ -1,5 +1,5 @@
-import { and, eq, gt, lt } from "drizzle-orm";
-import type { AppDatabase } from "@/db";
+import { and, eq, gt, lt, notExists, sql } from "drizzle-orm";
+import { type AppDatabase, getDb } from "@/db";
 import { apiKeys, mcpKeyMailboxes, oauthClients, oauthCodes, oauthTokens } from "@/db/schema";
 import { generateApiKey, hashApiKey, scopesToJson, timingSafeEqualText } from "@/lib/api-keys";
 import type { SessionUser } from "@/lib/auth/types";
@@ -274,4 +274,20 @@ export async function findAccessTokenKeyId(db: AppDatabase, token: string): Prom
 		.where(and(eq(oauthTokens.tokenHash, tokenHash), eq(oauthTokens.kind, "access"), gt(oauthTokens.expiresAt, new Date())))
 		.limit(1);
 	return row?.apiKeyId ?? null;
+}
+
+const UNUSED_CLIENT_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Daily cleanup: drops expired codes and tokens (spent refresh tokens included) and every client registration
+ * older than a day that holds no token, so open registration cannot grow the database without bound.
+ */
+export async function pruneOAuthState(bindings: Pick<CloudflareEnv, "DB">, now: Date): Promise<void> {
+	const db = getDb(bindings);
+	await db.delete(oauthCodes).where(lt(oauthCodes.expiresAt, now));
+	await db.delete(oauthTokens).where(lt(oauthTokens.expiresAt, now));
+	await db.delete(oauthClients).where(and(
+		lt(oauthClients.createdAt, new Date(now.getTime() - UNUSED_CLIENT_TTL_MS)),
+		notExists(db.select({ one: sql`1` }).from(oauthTokens).where(eq(oauthTokens.clientId, oauthClients.id))),
+	));
 }

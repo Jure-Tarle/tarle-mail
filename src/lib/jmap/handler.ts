@@ -45,7 +45,10 @@ export async function handleJmapRequest(request: Request, env: CloudflareEnv): P
 		if (length > LIMITS.maxSizeRequest) return problemResponse("limit", 400, "Request too large", { limit: "maxSizeRequest" });
 		let body: unknown;
 		try {
-			body = await request.json();
+			// Content-Length can be missing (chunked upload), so the size is also checked while reading.
+			const bytes = await readAtMost(request, LIMITS.maxSizeRequest);
+			if (!bytes) return problemResponse("limit", 400, "Request too large", { limit: "maxSizeRequest" });
+			body = JSON.parse(new TextDecoder().decode(bytes));
 		} catch {
 			return problemResponse("notJSON", 400, "Body is not valid JSON");
 		}
@@ -138,4 +141,29 @@ function eventSource(ctx: JmapContext, url: URL): Response {
 		},
 	});
 	return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", ...corsHeaders() } });
+}
+
+/** Reads the body up to `maxBytes`; null when it is longer. */
+async function readAtMost(request: Request, maxBytes: number): Promise<Uint8Array | null> {
+	if (!request.body) return new Uint8Array();
+	const reader = request.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	for (;;) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		total += value.byteLength;
+		if (total > maxBytes) {
+			await reader.cancel();
+			return null;
+		}
+		chunks.push(value);
+	}
+	const bytes = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		bytes.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return bytes;
 }

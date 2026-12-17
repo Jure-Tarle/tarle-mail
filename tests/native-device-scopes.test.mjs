@@ -40,7 +40,7 @@ await build({
 				const stubs = {
 					"next/server": "export const NextResponse = { json: (data, init) => Response.json(data, init) };",
 					"@/lib/cloudflare": "export function getEnv() { return globalThis.nativeDeviceScopesEnv; }",
-					"@/lib/auth/rate-limit": "export async function allowDeviceLoginAttempt() { return true; }",
+					"@/lib/auth/rate-limit": "export async function allowDeviceLoginAttempt() { return true; } export async function allowDeviceAccountAttempt() { return true; }",
 					"@/lib/auth/activity": "export async function recordAuthActivity() {}",
 					"@/lib/auth/mfa": "export async function verifySecondFactor(env, user, code) { return code === '123456'; }",
 				};
@@ -136,7 +136,9 @@ test("the challenge step takes the scopes again and applies the same rules", asy
 	assert.equal(first.key, undefined);
 	const wrong = await post({ challengeToken: first.challengeToken, code: "000000", deviceName: "Test phone", scopes: ["settings"] });
 	assert.equal(wrong.status, 401);
-	const done = await (await post({ challengeToken: first.challengeToken, code: "123456", deviceName: "Test phone", scopes: ["contacts", "admin:users", "drive"] })).json();
+	// A wrong code ends the challenge (one guess each), so the app starts over with the password.
+	const retry = await (await login("admin@one.test", ["settings"])).json();
+	const done = await (await post({ challengeToken: retry.challengeToken, code: "123456", deviceName: "Test phone", scopes: ["contacts", "admin:users", "drive"] })).json();
 	assert.deepEqual(done.scopes, ["jmap", "contacts", "drive"]);
 	assert.deepEqual(storedScopes(database, done.keyId), ["jmap", "contacts", "drive"]);
 	const legacy = await (await login("admin@one.test", undefined)).json();

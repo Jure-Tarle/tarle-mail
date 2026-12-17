@@ -24,7 +24,7 @@ await build({
 
 const { ACCESS_BYPASS_GROUPS, isAccessBypassPath } = await import(pathToFileURL(join(outDir, "bypass.mjs")).href);
 const script = join(root, "scripts", "setup-access.mjs");
-const { BYPASS_GROUPS, buildPlan, destinationsFor, parseArgs } = await import(pathToFileURL(script).href);
+const { BYPASS_GROUPS, buildPlan, destinationsFor, parseArgs, planUpdates } = await import(pathToFileURL(script).href);
 
 test("bypass matcher accepts the externally called paths", () => {
 	for (const path of [
@@ -253,4 +253,59 @@ test("a real run without credentials stops before any request", () => {
 	const result = spawnSync(process.execPath, [script, "--domain", domain, "--email", "a@b.de"], { encoding: "utf8", env: { PATH: process.env.PATH } });
 	assert.equal(result.status, 1);
 	assert.match(result.stderr, /CF_ACCOUNT_ID and CLOUDFLARE_TOKEN or CF_ACCESS_API_TOKEN/);
+});
+
+test("a re-run finds apps created by hand under other names and keeps their names and policies", () => {
+	const plan = buildPlan({ domain: "mail.example.com", email: "owner@example.com" });
+	const dest = (...uris) => uris.map((uri) => ({ type: "public", uri }));
+	const existing = [
+		{ id: "other", name: "Other site", domain: "other.example.com", destinations: dest("other.example.com") },
+		{ id: "login", name: "Mail – Login", domain: "mail.example.com", destinations: dest("mail.example.com"), policies: [{ id: "pol-owner", name: "Owner only", decision: "allow", precedence: 1 }] },
+		{ id: "public", name: "Mail – public paths", domain: "mail.example.com/api/inbound", destinations: dest("mail.example.com/api/inbound", "mail.example.com/mcp"), policies: [{ id: "pol-bypass", name: "Public (Bypass)", decision: "bypass", precedence: 1 }] },
+	];
+	const [login, bypass] = planUpdates(plan, existing);
+	assert.equal(login.existing.id, "login", "the hand-made login app was not found, so a duplicate would be created");
+	assert.equal(bypass.existing.id, "public");
+	assert.equal(login.payload.name, "Mail – Login", "a re-run renames the owner's app");
+	assert.equal(bypass.payload.name, "Mail – public paths");
+	assert.deepEqual(login.payload.policies, [{ id: "pol-owner", precedence: 1 }], "the owner's own sign-in policy must stay as it is");
+	assert.deepEqual(bypass.payload.policies, [{ id: "pol-bypass", precedence: 1 }]);
+	assert.deepEqual(bypass.payload.destinations, plan[1].destinations, "the bypass app gets the full path list");
+});
+
+test("a re-run updates apps the script created and creates the missing ones", () => {
+	const plan = buildPlan({ domain: "mail.example.com", email: "owner@example.com" });
+	const own = { id: "login", name: plan[0].name, domain: "mail.example.com", destinations: [{ type: "public", uri: "mail.example.com" }], policies: [{ id: "pol-1", name: "Owner", decision: "allow" }] };
+	const [login, bypass] = planUpdates(plan, [own]);
+	assert.equal(login.existing.id, "login");
+	assert.equal(login.payload.policies[0].id, "pol-1");
+	assert.equal(login.payload.policies[0].include[0].email.email, "owner@example.com", "the script's own policy is updated");
+	assert.equal(bypass.existing, undefined);
+	assert.equal(bypass.payload, plan[1]);
+});
+
+test("a re-run stops when two apps claim the same destinations", () => {
+	const plan = buildPlan({ domain: "mail.example.com", email: "owner@example.com" });
+	const twin = (id) => ({ id, name: id, domain: "mail.example.com", destinations: [{ type: "public", uri: "mail.example.com" }], policies: [] });
+	assert.throws(() => planUpdates(plan, [twin("a"), twin("b")]), /more than one/);
+});
+
+test("an update keeps destinations and session settings the owner added by hand, so no host loses Access", () => {
+	const plan = buildPlan({ domain: "mail.example.com", email: "owner@example.com" });
+	const own = {
+		id: "login",
+		name: "Everything",
+		domain: "mail.example.com",
+		destinations: [{ type: "public", uri: "mail.example.com" }, { type: "public", uri: "admin.example.com" }],
+		session_duration: "720h",
+		app_launcher_visible: true,
+		policies: [{ id: "pol-1", name: "Owner only", decision: "allow", precedence: 1 }],
+	};
+	const [login] = planUpdates(plan, [own]);
+	assert.equal(login.existing.id, "login");
+	const sent = login.payload.destinations.map((destination) => destination.uri);
+	assert.ok(sent.includes("admin.example.com"), "the PUT would drop admin.example.com from Access and make it public");
+	assert.ok(sent.includes("mail.example.com"));
+	assert.equal(login.payload.session_duration, "720h");
+	assert.equal(login.payload.app_launcher_visible, true);
 });

@@ -26,6 +26,16 @@ export async function getLoginChallengeUserId(env: CloudflareEnv, token: string)
 	return row?.userId ?? null;
 }
 
+/** How many unexpired challenges the user has; each one is a chance to guess a second-factor code. */
+export async function countOpenLoginChallenges(env: CloudflareEnv, userId: string): Promise<number> {
+	const db = getDb(env);
+	const rows = await db
+		.select({ id: loginChallenges.id })
+		.from(loginChallenges)
+		.where(and(eq(loginChallenges.userId, userId), gt(loginChallenges.expiresAt, new Date())));
+	return rows.length;
+}
+
 /** Returns false when another request already redeemed this challenge. */
 export async function consumeLoginChallenge(env: CloudflareEnv, token: string): Promise<boolean> {
 	const db = getDb(env);
