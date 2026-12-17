@@ -2789,5 +2789,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Kết nối {client}",
+	"oauth.description": "{client} muốn truy cập thư của bạn. Hãy chọn những gì nó được phép làm; sau đó bạn sẽ quay lại {host}.",
+	"oauth.note": "Việc gửi luôn cần bạn xác nhận tại đây. Bạn có thể thu hồi quyền truy cập bất cứ lúc nào trong Cài đặt → Khóa API.",
+	"oauth.allow": "Cho phép",
+	"oauth.deny": "Từ chối",
+	"oauth.signInTitle": "Hãy đăng nhập trước",
+	"oauth.signInDescription": "Đăng nhập trên trình duyệt này, rồi tải lại trang để tiếp tục.",
+	"oauth.reload": "Tải lại",
+	"oauth.invalid": "Yêu cầu kết nối này không hợp lệ",
+	"oauth.error": "Không thể hoàn tất kết nối. Vui lòng thử lại."
 }

@@ -2867,5 +2867,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "ربط {client}",
+	"oauth.description": "يطلب {client} الوصول إلى بريدك. اختر ما يُسمح له به؛ وبعدها تعود إلى {host}.",
+	"oauth.note": "يتطلب الإرسال دائمًا تأكيدك هنا. يمكنك إلغاء الوصول في أي وقت من الإعدادات ← مفاتيح API.",
+	"oauth.allow": "سماح",
+	"oauth.deny": "رفض",
+	"oauth.signInTitle": "سجّل الدخول أولًا",
+	"oauth.signInDescription": "سجّل الدخول في هذا المتصفح، ثم أعد تحميل هذه الصفحة للمتابعة.",
+	"oauth.reload": "إعادة التحميل",
+	"oauth.invalid": "طلب الربط هذا غير صالح",
+	"oauth.error": "تعذّر إكمال الربط. يُرجى المحاولة مرة أخرى."
 }

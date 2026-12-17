@@ -33,6 +33,15 @@ export const BYPASS_GROUPS = [
 		],
 	},
 	{
+		id: "mcp-oauth",
+		rules: [
+			{ match: "prefix", path: "/.well-known/oauth-protected-resource" },
+			{ match: "exact", path: "/.well-known/oauth-authorization-server" },
+			{ match: "exact", path: "/oauth/register" },
+			{ match: "exact", path: "/oauth/token" },
+		],
+	},
+	{
 		id: "pwa-assets",
 		rules: [
 			{ match: "prefix", path: "/_next/static" },

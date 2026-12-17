@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "اتصال {client}",
+	"oauth.description": "{client} می‌خواهد به ایمیل شما دسترسی داشته باشد. انتخاب کنید چه کارهایی مجاز است؛ سپس به {host} بازمی‌گردید.",
+	"oauth.note": "ارسال همیشه به تأیید شما در اینجا نیاز دارد. می‌توانید هر زمان از تنظیمات ← کلیدهای API دسترسی را لغو کنید.",
+	"oauth.allow": "اجازه دادن",
+	"oauth.deny": "رد کردن",
+	"oauth.signInTitle": "ابتدا وارد شوید",
+	"oauth.signInDescription": "در این مرورگر وارد شوید، سپس این صفحه را دوباره بارگیری کنید تا ادامه دهید.",
+	"oauth.reload": "بارگیری دوباره",
+	"oauth.invalid": "این درخواست اتصال معتبر نیست",
+	"oauth.error": "اتصال کامل نشد. لطفاً دوباره تلاش کنید."
 }

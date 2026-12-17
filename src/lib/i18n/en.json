@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Connect {client}",
+	"oauth.description": "{client} wants access to your mail. Choose what it may do; afterwards you return to {host}.",
+	"oauth.note": "Sending always needs your confirmation here. You can revoke the access at any time under Settings → API keys.",
+	"oauth.allow": "Allow",
+	"oauth.deny": "Deny",
+	"oauth.signInTitle": "Sign in first",
+	"oauth.signInDescription": "Sign in in this browser, then reload this page to continue.",
+	"oauth.reload": "Reload",
+	"oauth.invalid": "This connection request is not valid",
+	"oauth.error": "The connection could not be completed. Please try again."
 }

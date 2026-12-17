@@ -2822,5 +2822,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Collega {client}",
+	"oauth.description": "{client} vuole accedere alla tua posta. Scegli cosa può fare; poi tornerai a {host}.",
+	"oauth.note": "L'invio richiede sempre la tua conferma qui. Puoi revocare l'accesso in qualsiasi momento in Impostazioni → Chiavi API.",
+	"oauth.allow": "Consenti",
+	"oauth.deny": "Rifiuta",
+	"oauth.signInTitle": "Accedi prima",
+	"oauth.signInDescription": "Accedi in questo browser, poi ricarica questa pagina per continuare.",
+	"oauth.reload": "Ricarica",
+	"oauth.invalid": "Questa richiesta di connessione non è valida",
+	"oauth.error": "Impossibile completare la connessione. Riprova."
 }

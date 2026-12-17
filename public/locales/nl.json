@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} koppelen",
+	"oauth.description": "{client} wil toegang tot je e-mail. Kies wat het mag doen; daarna ga je terug naar {host}.",
+	"oauth.note": "Verzenden vraagt hier altijd jouw bevestiging. Je kunt de toegang altijd intrekken via Instellingen → API-sleutels.",
+	"oauth.allow": "Toestaan",
+	"oauth.deny": "Weigeren",
+	"oauth.signInTitle": "Eerst inloggen",
+	"oauth.signInDescription": "Log in deze browser in en laad deze pagina daarna opnieuw om verder te gaan.",
+	"oauth.reload": "Opnieuw laden",
+	"oauth.invalid": "Dit koppelingsverzoek is ongeldig",
+	"oauth.error": "De koppeling kon niet worden voltooid. Probeer het opnieuw."
 }

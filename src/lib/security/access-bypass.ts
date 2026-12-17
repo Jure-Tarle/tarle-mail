@@ -56,6 +56,11 @@ export const ACCESS_BYPASS_GROUPS: AccessBypassGroup[] = [
 		rules: [prefix("/api/v1"), prefix("/api/calendar/events"), prefix("/mcp"), prefix("/jmap"), exact("/.well-known/jmap"), exact("/.well-known/apple-app-site-association"), prefix("/api/mobile"), exact("/api/auth/device")],
 	},
 	{
+		id: "mcp-oauth",
+		reason: "MCP clients (Claude) read the OAuth metadata, register and exchange codes for tokens from their own servers. The consent page /oauth/authorize stays behind Access.",
+		rules: [prefix("/.well-known/oauth-protected-resource"), exact("/.well-known/oauth-authorization-server"), exact("/oauth/register"), exact("/oauth/token")],
+	},
+	{
 		id: "pwa-assets",
 		reason: "Static assets and the install manifest, fetched without credentials by browsers and the OS, and needed by the public pages above: build output, icons, service worker, translations, branding icon.",
 		rules: [

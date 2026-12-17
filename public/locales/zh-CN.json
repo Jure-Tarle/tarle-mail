@@ -2789,5 +2789,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "连接 {client}",
+	"oauth.description": "{client} 请求访问你的邮件。请选择允许它执行的操作；之后你将返回 {host}。",
+	"oauth.note": "发送始终需要你在此确认。你可以随时在“设置 → API 密钥”中撤销访问权限。",
+	"oauth.allow": "允许",
+	"oauth.deny": "拒绝",
+	"oauth.signInTitle": "请先登录",
+	"oauth.signInDescription": "请在此浏览器中登录，然后重新加载此页面以继续。",
+	"oauth.reload": "重新加载",
+	"oauth.invalid": "此连接请求无效",
+	"oauth.error": "无法完成连接，请重试。"
 }

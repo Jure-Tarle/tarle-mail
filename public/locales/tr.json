@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} bağla",
+	"oauth.description": "{client} e-postalarınıza erişmek istiyor. Neler yapabileceğini seçin; ardından {host} adresine döneceksiniz.",
+	"oauth.note": "Gönderme her zaman burada onayınızı gerektirir. Erişimi istediğiniz zaman Ayarlar → API anahtarları bölümünden iptal edebilirsiniz.",
+	"oauth.allow": "İzin ver",
+	"oauth.deny": "Reddet",
+	"oauth.signInTitle": "Önce oturum açın",
+	"oauth.signInDescription": "Bu tarayıcıda oturum açın, ardından devam etmek için bu sayfayı yeniden yükleyin.",
+	"oauth.reload": "Yeniden yükle",
+	"oauth.invalid": "Bu bağlantı isteği geçerli değil",
+	"oauth.error": "Bağlantı tamamlanamadı. Lütfen tekrar deneyin."
 }

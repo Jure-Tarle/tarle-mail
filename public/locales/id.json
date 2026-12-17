@@ -2789,5 +2789,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Hubungkan {client}",
+	"oauth.description": "{client} ingin mengakses email Anda. Pilih apa yang boleh dilakukannya; setelah itu Anda kembali ke {host}.",
+	"oauth.note": "Mengirim selalu memerlukan konfirmasi Anda di sini. Anda dapat mencabut akses kapan saja di Pengaturan → Kunci API.",
+	"oauth.allow": "Izinkan",
+	"oauth.deny": "Tolak",
+	"oauth.signInTitle": "Masuk terlebih dahulu",
+	"oauth.signInDescription": "Masuk di browser ini, lalu muat ulang halaman ini untuk melanjutkan.",
+	"oauth.reload": "Muat ulang",
+	"oauth.invalid": "Permintaan koneksi ini tidak valid",
+	"oauth.error": "Koneksi tidak dapat diselesaikan. Silakan coba lagi."
 }

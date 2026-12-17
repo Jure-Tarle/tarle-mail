@@ -2803,5 +2803,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} 연결",
+	"oauth.description": "{client}이(가) 메일에 접근하려고 합니다. 허용할 작업을 선택하세요. 그다음 {host}(으)로 돌아갑니다.",
+	"oauth.note": "보내기에는 항상 여기에서 확인이 필요합니다. 설정 → API 키에서 언제든지 접근을 취소할 수 있습니다.",
+	"oauth.allow": "허용",
+	"oauth.deny": "거부",
+	"oauth.signInTitle": "먼저 로그인하세요",
+	"oauth.signInDescription": "이 브라우저에서 로그인한 다음 이 페이지를 새로 고쳐 계속하세요.",
+	"oauth.reload": "새로 고침",
+	"oauth.invalid": "이 연결 요청은 유효하지 않습니다",
+	"oauth.error": "연결을 완료하지 못했습니다. 다시 시도하세요."
 }

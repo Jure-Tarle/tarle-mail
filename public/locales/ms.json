@@ -2803,5 +2803,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Sambungkan {client}",
+	"oauth.description": "{client} mahu mengakses e-mel anda. Pilih perkara yang boleh dilakukannya; selepas itu anda kembali ke {host}.",
+	"oauth.note": "Penghantaran sentiasa memerlukan pengesahan anda di sini. Anda boleh membatalkan akses pada bila-bila masa di Tetapan → Kunci API.",
+	"oauth.allow": "Benarkan",
+	"oauth.deny": "Tolak",
+	"oauth.signInTitle": "Log masuk dahulu",
+	"oauth.signInDescription": "Log masuk dalam pelayar ini, kemudian muat semula halaman ini untuk meneruskan.",
+	"oauth.reload": "Muat semula",
+	"oauth.invalid": "Permintaan sambungan ini tidak sah",
+	"oauth.error": "Sambungan tidak dapat diselesaikan. Sila cuba lagi."
 }

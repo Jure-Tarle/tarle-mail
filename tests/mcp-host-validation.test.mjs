@@ -63,3 +63,11 @@ test("APP_URL unset: any host is accepted and the reconstructed origin is used",
 	assert.equal(response.status, 200);
 	assert.equal(globalThis.mcpCalls[0].origin, "http://127.0.0.1:3000");
 });
+
+test("an unauthenticated request learns where to sign in (RFC 9728 resource metadata)", async () => {
+	setup({ APP_URL: "https://mail.example.com" });
+	globalThis.mcpPrincipal = null;
+	const response = await POST(request("http://127.0.0.1:3000/mcp", { "x-forwarded-host": "mail.example.com" }));
+	assert.equal(response.status, 401);
+	assert.equal(response.headers.get("WWW-Authenticate"), 'Bearer resource_metadata="https://mail.example.com/.well-known/oauth-protected-resource"');
+});

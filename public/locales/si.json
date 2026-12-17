@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} සම්බන්ධ කරන්න",
+	"oauth.description": "{client} ඔබගේ තැපෑලට ප්‍රවේශය ඉල්ලයි. එයට කළ හැකි දේ තෝරන්න; ඉන්පසු ඔබ {host} වෙත ආපසු යයි.",
+	"oauth.note": "යැවීමට සැමවිටම මෙහි ඔබගේ තහවුරු කිරීම අවශ්‍යයි. සැකසීම් → API යතුරු තුළ ඕනෑම වේලාවක ප්‍රවේශය අවලංගු කළ හැක.",
+	"oauth.allow": "ඉඩ දෙන්න",
+	"oauth.deny": "ප්‍රතික්ෂේප කරන්න",
+	"oauth.signInTitle": "පළමුව පුරනය වන්න",
+	"oauth.signInDescription": "මෙම බ්‍රවුසරයේ පුරනය වී, ඉදිරියට යාමට මෙම පිටුව නැවත පූරණය කරන්න.",
+	"oauth.reload": "නැවත පූරණය",
+	"oauth.invalid": "මෙම සම්බන්ධතා ඉල්ලීම වලංගු නොවේ",
+	"oauth.error": "සම්බන්ධතාවය සම්පූර්ණ කළ නොහැකි විය. නැවත උත්සාහ කරන්න."
 }

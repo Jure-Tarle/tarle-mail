@@ -2837,5 +2837,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Połącz {client}",
+	"oauth.description": "{client} chce uzyskać dostęp do Twojej poczty. Wybierz, co może robić; potem wrócisz do {host}.",
+	"oauth.note": "Wysyłanie zawsze wymaga tutaj Twojego potwierdzenia. Dostęp możesz w każdej chwili cofnąć w Ustawienia → Klucze API.",
+	"oauth.allow": "Zezwól",
+	"oauth.deny": "Odmów",
+	"oauth.signInTitle": "Najpierw się zaloguj",
+	"oauth.signInDescription": "Zaloguj się w tej przeglądarce, a następnie odśwież tę stronę, aby kontynuować.",
+	"oauth.reload": "Odśwież",
+	"oauth.invalid": "To żądanie połączenia jest nieprawidłowe",
+	"oauth.error": "Nie udało się nawiązać połączenia. Spróbuj ponownie."
 }

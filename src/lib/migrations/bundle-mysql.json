@@ -401,6 +401,22 @@
       "statements": [
         "UPDATE `users` SET `remote_content_mode` = 'allow' WHERE `remote_content_mode` = 'ask';"
       ]
+    },
+    {
+      "name": "0020_mcp_oauth.sql",
+      "statements": [
+        "CREATE TABLE `oauth_clients` (\n\t`id` varchar(191) NOT NULL,\n\t`name` varchar(191) NOT NULL,\n\t`redirect_uris` longtext NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `oauth_clients_id` PRIMARY KEY(`id`)\n);",
+        "CREATE TABLE `oauth_codes` (\n\t`code_hash` varchar(191) NOT NULL,\n\t`client_id` varchar(191) NOT NULL,\n\t`user_id` varchar(191) NOT NULL,\n\t`redirect_uri` longtext NOT NULL,\n\t`code_challenge` varchar(191) NOT NULL,\n\t`scopes` longtext NOT NULL,\n\t`mailbox_ids` longtext NOT NULL,\n\t`expires_at` bigint NOT NULL,\n\tCONSTRAINT `oauth_codes_code_hash` PRIMARY KEY(`code_hash`)\n);",
+        "CREATE TABLE `oauth_tokens` (\n\t`token_hash` varchar(191) NOT NULL,\n\t`kind` varchar(191) NOT NULL,\n\t`api_key_id` varchar(191) NOT NULL,\n\t`client_id` varchar(191) NOT NULL,\n\t`expires_at` bigint NOT NULL,\n\tCONSTRAINT `oauth_tokens_token_hash` PRIMARY KEY(`token_hash`)\n);",
+        "CREATE INDEX `oauth_codes_client_idx` ON `oauth_codes` (`client_id`);",
+        "CREATE INDEX `oauth_codes_user_idx` ON `oauth_codes` (`user_id`);",
+        "CREATE INDEX `oauth_tokens_api_key_idx` ON `oauth_tokens` (`api_key_id`);",
+        "CREATE INDEX `oauth_tokens_client_idx` ON `oauth_tokens` (`client_id`);",
+        "ALTER TABLE `oauth_codes` ADD CONSTRAINT `oauth_codes_client_id_oauth_clients_id_fk` FOREIGN KEY (`client_id`) REFERENCES `oauth_clients`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE `oauth_codes` ADD CONSTRAINT `oauth_codes_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE `oauth_tokens` ADD CONSTRAINT `oauth_tokens_api_key_id_api_keys_id_fk` FOREIGN KEY (`api_key_id`) REFERENCES `api_keys`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE `oauth_tokens` ADD CONSTRAINT `oauth_tokens_client_id_oauth_clients_id_fk` FOREIGN KEY (`client_id`) REFERENCES `oauth_clients`(`id`) ON DELETE cascade ON UPDATE no action;"
+      ]
     }
   ]
 }

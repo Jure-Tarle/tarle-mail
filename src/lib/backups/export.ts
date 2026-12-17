@@ -56,6 +56,11 @@ export const INTERNAL_TABLES = [
 	"auth_step_ups",
 	// Native admin tokens are bearer secrets bound to device keys, which a restore replaces.
 	"native_admin_tokens",
+	// OAuth clients, codes and tokens for MCP are bearer secrets and registrations a client repeats;
+	// the MCP keys they belong to are restored and can be connected again.
+	"oauth_clients",
+	"oauth_codes",
+	"oauth_tokens",
 ];
 
 /**

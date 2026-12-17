@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} இணைக்கவும்",
+	"oauth.description": "{client} உங்கள் அஞ்சலை அணுக விரும்புகிறது. அது என்ன செய்யலாம் என்பதைத் தேர்ந்தெடுக்கவும்; பின்னர் நீங்கள் {host}-க்குத் திரும்புவீர்கள்.",
+	"oauth.note": "அனுப்புவதற்கு எப்போதும் இங்கே உங்கள் உறுதிப்படுத்தல் தேவை. அமைப்புகள் → API விசைகள் இல் எப்போது வேண்டுமானாலும் அணுகலைத் திரும்பப் பெறலாம்.",
+	"oauth.allow": "அனுமதி",
+	"oauth.deny": "மறு",
+	"oauth.signInTitle": "முதலில் உள்நுழையவும்",
+	"oauth.signInDescription": "இந்த உலாவியில் உள்நுழைந்து, தொடர இந்தப் பக்கத்தை மீண்டும் ஏற்றவும்.",
+	"oauth.reload": "மீண்டும் ஏற்று",
+	"oauth.invalid": "இந்த இணைப்புக் கோரிக்கை செல்லுபடியாகாது",
+	"oauth.error": "இணைப்பை முடிக்க முடியவில்லை. மீண்டும் முயலவும்."
 }

@@ -2837,5 +2837,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Під'єднати {client}",
+	"oauth.description": "{client} хоче отримати доступ до вашої пошти. Виберіть, що йому дозволено; потім ви повернетеся на {host}.",
+	"oauth.note": "Надсилання завжди потребує вашого підтвердження тут. Доступ можна відкликати будь-коли в Налаштування → API-ключі.",
+	"oauth.allow": "Дозволити",
+	"oauth.deny": "Відхилити",
+	"oauth.signInTitle": "Спершу увійдіть",
+	"oauth.signInDescription": "Увійдіть у цьому браузері, а потім перезавантажте сторінку, щоб продовжити.",
+	"oauth.reload": "Перезавантажити",
+	"oauth.invalid": "Цей запит на під'єднання недійсний",
+	"oauth.error": "Не вдалося виконати під'єднання. Спробуйте ще раз."
 }

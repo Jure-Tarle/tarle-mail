@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} সংযুক্ত করুন",
+	"oauth.description": "{client} আপনার মেইলে প্রবেশাধিকার চায়। এটি কী করতে পারবে তা বেছে নিন; এরপর আপনি {host}-এ ফিরে যাবেন।",
+	"oauth.note": "পাঠানোর জন্য সবসময় এখানে আপনার নিশ্চিতকরণ লাগে। সেটিংস → API কী থেকে যেকোনো সময় প্রবেশাধিকার বাতিল করতে পারেন।",
+	"oauth.allow": "অনুমতি দিন",
+	"oauth.deny": "প্রত্যাখ্যান করুন",
+	"oauth.signInTitle": "আগে সাইন ইন করুন",
+	"oauth.signInDescription": "এই ব্রাউজারে সাইন ইন করুন, তারপর চালিয়ে যেতে এই পৃষ্ঠাটি আবার লোড করুন।",
+	"oauth.reload": "আবার লোড করুন",
+	"oauth.invalid": "এই সংযোগ অনুরোধটি বৈধ নয়",
+	"oauth.error": "সংযোগ সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।"
 }
