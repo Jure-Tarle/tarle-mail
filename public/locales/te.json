@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client}ని కనెక్ట్ చేయండి",
+	"oauth.description": "{client} మీ మెయిల్‌కు యాక్సెస్ కోరుతోంది. అది ఏమి చేయవచ్చో ఎంచుకోండి; తర్వాత మీరు {host}కు తిరిగి వెళ్తారు.",
+	"oauth.note": "పంపడానికి ఎల్లప్పుడూ ఇక్కడ మీ నిర్ధారణ అవసరం. సెట్టింగ్‌లు → API కీలు లో ఎప్పుడైనా యాక్సెస్‌ను ఉపసంహరించవచ్చు.",
+	"oauth.allow": "అనుమతించు",
+	"oauth.deny": "తిరస్కరించు",
+	"oauth.signInTitle": "ముందుగా సైన్ ఇన్ చేయండి",
+	"oauth.signInDescription": "ఈ బ్రౌజర్‌లో సైన్ ఇన్ చేసి, కొనసాగడానికి ఈ పేజీని మళ్లీ లోడ్ చేయండి.",
+	"oauth.reload": "మళ్లీ లోడ్ చేయి",
+	"oauth.invalid": "ఈ కనెక్షన్ అభ్యర్థన చెల్లదు",
+	"oauth.error": "కనెక్షన్ పూర్తి కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి."
 }

@@ -2822,5 +2822,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Conectar {client}",
+	"oauth.description": "{client} quiere acceder a tu correo. Elige lo que puede hacer; después volverás a {host}.",
+	"oauth.note": "Enviar siempre requiere tu confirmación aquí. Puedes revocar el acceso en cualquier momento en Ajustes → Claves de API.",
+	"oauth.allow": "Permitir",
+	"oauth.deny": "Denegar",
+	"oauth.signInTitle": "Inicia sesión primero",
+	"oauth.signInDescription": "Inicia sesión en este navegador y vuelve a cargar esta página para continuar.",
+	"oauth.reload": "Recargar",
+	"oauth.invalid": "Esta solicitud de conexión no es válida",
+	"oauth.error": "No se pudo completar la conexión. Inténtalo de nuevo."
 }

@@ -2837,5 +2837,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Подключить {client}",
+	"oauth.description": "{client} запрашивает доступ к вашей почте. Выберите, что ему разрешено; затем вы вернётесь на {host}.",
+	"oauth.note": "Отправка всегда требует вашего подтверждения здесь. Доступ можно отозвать в любой момент в разделе Настройки → API-ключи.",
+	"oauth.allow": "Разрешить",
+	"oauth.deny": "Отклонить",
+	"oauth.signInTitle": "Сначала войдите",
+	"oauth.signInDescription": "Войдите в этом браузере, затем перезагрузите страницу, чтобы продолжить.",
+	"oauth.reload": "Перезагрузить",
+	"oauth.invalid": "Этот запрос на подключение недействителен",
+	"oauth.error": "Не удалось выполнить подключение. Попробуйте ещё раз."
 }

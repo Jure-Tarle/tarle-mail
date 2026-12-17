@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Haɗa {client}",
+	"oauth.description": "{client} na son samun damar shiga saƙonninka. Zaɓi abin da zai iya yi; bayan haka za ka koma {host}.",
+	"oauth.note": "Aikawa koyaushe na buƙatar tabbatarwarka a nan. Za ka iya soke damar a kowane lokaci a Saituna → Maɓallan API.",
+	"oauth.allow": "Bari",
+	"oauth.deny": "Ƙi",
+	"oauth.signInTitle": "Shiga tukuna",
+	"oauth.signInDescription": "Shiga a wannan burauzar, sannan ka sake loda wannan shafin don ci gaba.",
+	"oauth.reload": "Sake lodawa",
+	"oauth.invalid": "Wannan buƙatar haɗi ba ta da inganci",
+	"oauth.error": "Ba a iya kammala haɗin ba. Da fatan za a sake gwadawa."
 }

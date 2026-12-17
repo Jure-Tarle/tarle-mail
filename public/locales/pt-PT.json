@@ -2822,5 +2822,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Ligar {client}",
+	"oauth.description": "{client} quer aceder ao seu e-mail. Escolha o que pode fazer; depois regressa a {host}.",
+	"oauth.note": "O envio precisa sempre da sua confirmação aqui. Pode revogar o acesso a qualquer momento em Definições → Chaves de API.",
+	"oauth.allow": "Permitir",
+	"oauth.deny": "Recusar",
+	"oauth.signInTitle": "Inicie sessão primeiro",
+	"oauth.signInDescription": "Inicie sessão neste navegador e depois recarregue esta página para continuar.",
+	"oauth.reload": "Recarregar",
+	"oauth.invalid": "Este pedido de ligação não é válido",
+	"oauth.error": "Não foi possível concluir a ligação. Tente novamente."
 }

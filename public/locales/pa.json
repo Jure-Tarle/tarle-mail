@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} ਜੋੜੋ",
+	"oauth.description": "{client} ਤੁਹਾਡੀ ਮੇਲ ਤੱਕ ਪਹੁੰਚ ਚਾਹੁੰਦਾ ਹੈ। ਚੁਣੋ ਕਿ ਇਹ ਕੀ ਕਰ ਸਕਦਾ ਹੈ; ਫਿਰ ਤੁਸੀਂ {host} 'ਤੇ ਵਾਪਸ ਜਾਓਗੇ।",
+	"oauth.note": "ਭੇਜਣ ਲਈ ਹਮੇਸ਼ਾ ਇੱਥੇ ਤੁਹਾਡੀ ਪੁਸ਼ਟੀ ਲੋੜੀਂਦੀ ਹੈ। ਤੁਸੀਂ ਸੈਟਿੰਗਾਂ → API ਕੁੰਜੀਆਂ ਵਿੱਚ ਕਦੇ ਵੀ ਪਹੁੰਚ ਰੱਦ ਕਰ ਸਕਦੇ ਹੋ।",
+	"oauth.allow": "ਇਜਾਜ਼ਤ ਦਿਓ",
+	"oauth.deny": "ਇਨਕਾਰ ਕਰੋ",
+	"oauth.signInTitle": "ਪਹਿਲਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
+	"oauth.signInDescription": "ਇਸ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਸਾਈਨ ਇਨ ਕਰੋ, ਫਿਰ ਜਾਰੀ ਰੱਖਣ ਲਈ ਇਹ ਪੰਨਾ ਮੁੜ ਲੋਡ ਕਰੋ।",
+	"oauth.reload": "ਮੁੜ ਲੋਡ ਕਰੋ",
+	"oauth.invalid": "ਇਹ ਕਨੈਕਸ਼ਨ ਬੇਨਤੀ ਵੈਧ ਨਹੀਂ ਹੈ",
+	"oauth.error": "ਕਨੈਕਸ਼ਨ ਪੂਰਾ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਕਿਰਪਾ ਕਰਕੇ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
 }

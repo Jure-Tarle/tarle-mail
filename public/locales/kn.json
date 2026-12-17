@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} ಸಂಪರ್ಕಿಸಿ",
+	"oauth.description": "{client} ನಿಮ್ಮ ಮೇಲ್‌ಗೆ ಪ್ರವೇಶ ಬಯಸುತ್ತದೆ. ಅದು ಏನು ಮಾಡಬಹುದು ಎಂದು ಆಯ್ಕೆಮಾಡಿ; ನಂತರ ನೀವು {host} ಗೆ ಮರಳುತ್ತೀರಿ.",
+	"oauth.note": "ಕಳುಹಿಸಲು ಯಾವಾಗಲೂ ಇಲ್ಲಿ ನಿಮ್ಮ ದೃಢೀಕರಣ ಬೇಕು. ಸೆಟ್ಟಿಂಗ್‌ಗಳು → API ಕೀಗಳು ನಲ್ಲಿ ಯಾವಾಗ ಬೇಕಾದರೂ ಪ್ರವೇಶವನ್ನು ಹಿಂಪಡೆಯಬಹುದು.",
+	"oauth.allow": "ಅನುಮತಿಸಿ",
+	"oauth.deny": "ನಿರಾಕರಿಸಿ",
+	"oauth.signInTitle": "ಮೊದಲು ಸೈನ್ ಇನ್ ಮಾಡಿ",
+	"oauth.signInDescription": "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಸೈನ್ ಇನ್ ಮಾಡಿ, ನಂತರ ಮುಂದುವರಿಯಲು ಈ ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.",
+	"oauth.reload": "ಮರುಲೋಡ್",
+	"oauth.invalid": "ಈ ಸಂಪರ್ಕ ವಿನಂತಿ ಮಾನ್ಯವಾಗಿಲ್ಲ",
+	"oauth.error": "ಸಂಪರ್ಕ ಪೂರ್ಣಗೊಳಿಸಲಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
 }

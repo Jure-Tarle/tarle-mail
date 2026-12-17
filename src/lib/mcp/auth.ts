@@ -5,6 +5,7 @@ import { parseScopes } from "@/lib/api-keys";
 import { findApiKeyForSecret } from "@/lib/api/find-api-key";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { ADMIN_API_KEY_SCOPES } from "@/lib/api/scopes";
+import { ACCESS_TOKEN_PREFIX, findAccessTokenKeyId } from "./oauth";
 import type { McpPrincipal } from "./types";
 
 const MCP_SCOPES = new Set(["mcp:read", "mcp:draft", "mcp:organize", "mcp:request-send", "mcp:calendar-read", "mcp:calendar-write"]);
@@ -14,9 +15,15 @@ export async function authenticateMcpRequest(env: CloudflareEnv, request: Reques
 	const authorization = request.headers.get("Authorization") ?? "";
 	if (!authorization.startsWith("Bearer ")) return null;
 	const key = authorization.slice(7).trim();
-	if (!key.startsWith("ep_") || key.length > 256) return null;
+	if (key.length > 256) return null;
 	const db = getDb(env);
-	const candidate = await findApiKeyForSecret(db, key, { kind: "mcp" });
+	let candidate: typeof apiKeys.$inferSelect | null = null;
+	if (key.startsWith("ep_")) candidate = await findApiKeyForSecret(db, key, { kind: "mcp" });
+	else if (key.startsWith(ACCESS_TOKEN_PREFIX)) {
+		// An OAuth access token stands for the MCP key its grant created; the checks below are the same.
+		const keyId = await findAccessTokenKeyId(db, key);
+		if (keyId) candidate = (await db.select().from(apiKeys).where(and(eq(apiKeys.id, keyId), eq(apiKeys.kind, "mcp"))).limit(1))[0] ?? null;
+	}
 	if (candidate) {
 		const allScopes = parseScopes(candidate.scopes);
 		const isMailKey = allScopes.length > 0 && allScopes.every((scope) => MCP_SCOPES.has(scope));

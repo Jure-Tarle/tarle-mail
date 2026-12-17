@@ -2789,5 +2789,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} を接続",
+	"oauth.description": "{client} がメールへのアクセスを求めています。許可する操作を選んでください。その後 {host} に戻ります。",
+	"oauth.note": "送信には必ずここでの確認が必要です。アクセスは「設定 → API キー」でいつでも取り消せます。",
+	"oauth.allow": "許可",
+	"oauth.deny": "拒否",
+	"oauth.signInTitle": "まずサインインしてください",
+	"oauth.signInDescription": "このブラウザでサインインしてから、このページを再読み込みして続行してください。",
+	"oauth.reload": "再読み込み",
+	"oauth.invalid": "この接続リクエストは無効です",
+	"oauth.error": "接続を完了できませんでした。もう一度お試しください。"
 }

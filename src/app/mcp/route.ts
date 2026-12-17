@@ -13,7 +13,8 @@ async function handle(request: Request) {
 	if (appUrl && forwardedHost !== appUrl.host && url.host !== appUrl.host) return new Response("Invalid host", { status: 403 });
 	const effectiveOrigin = appUrl && forwardedHost === appUrl.host ? appUrl.origin : url.origin;
 	const principal = await authenticateMcpRequest(env, request);
-	if (!principal) return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
+	// The resource metadata tells OAuth-capable clients (Claude connectors) where to sign in (RFC 9728 §5.1).
+	if (!principal) return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": `Bearer resource_metadata="${effectiveOrigin}/.well-known/oauth-protected-resource"` } });
 	if (!await allowAgentRequest(env, `mcp:${principal.keyId}`)) return new Response("Rate limit exceeded", { status: 429 });
 	const handler = createTarleMailMcpHandler(env, principal, effectiveOrigin, request.headers.get("Authorization") ?? "");
 	try { return await handler.fetch(request); }

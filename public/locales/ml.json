@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} ബന്ധിപ്പിക്കുക",
+	"oauth.description": "{client} നിങ്ങളുടെ മെയിലിലേക്ക് ആക്സസ് ആവശ്യപ്പെടുന്നു. അതിന് എന്തൊക്കെ ചെയ്യാമെന്ന് തിരഞ്ഞെടുക്കുക; തുടർന്ന് നിങ്ങൾ {host}-ലേക്ക് മടങ്ങും.",
+	"oauth.note": "അയയ്ക്കാൻ എപ്പോഴും ഇവിടെ നിങ്ങളുടെ സ്ഥിരീകരണം ആവശ്യമാണ്. ക്രമീകരണങ്ങൾ → API കീകൾ എന്നതിൽ എപ്പോൾ വേണമെങ്കിലും ആക്സസ് പിൻവലിക്കാം.",
+	"oauth.allow": "അനുവദിക്കുക",
+	"oauth.deny": "നിരസിക്കുക",
+	"oauth.signInTitle": "ആദ്യം സൈൻ ഇൻ ചെയ്യുക",
+	"oauth.signInDescription": "ഈ ബ്രൗസറിൽ സൈൻ ഇൻ ചെയ്ത ശേഷം തുടരാൻ ഈ പേജ് വീണ്ടും ലോഡ് ചെയ്യുക.",
+	"oauth.reload": "വീണ്ടും ലോഡ് ചെയ്യുക",
+	"oauth.invalid": "ഈ കണക്ഷൻ അഭ്യർത്ഥന സാധുവല്ല",
+	"oauth.error": "കണക്ഷൻ പൂർത്തിയാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക."
 }

@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Kürzer",
 	"compose.ai.quick.friendlier": "Freundlicher",
 	"compose.ai.quick.formal": "Förmlicher",
-	"compose.ai.quick.fix": "Rechtschreibung korrigieren"
+	"compose.ai.quick.fix": "Rechtschreibung korrigieren",
+	"oauth.title": "{client} verbinden",
+	"oauth.description": "{client} möchte auf Ihre E-Mails zugreifen. Wählen Sie aus, was es darf; danach geht es zurück zu {host}.",
+	"oauth.note": "Senden braucht immer Ihre Bestätigung hier. Sie können den Zugriff jederzeit unter Einstellungen → API-Schlüssel widerrufen.",
+	"oauth.allow": "Erlauben",
+	"oauth.deny": "Ablehnen",
+	"oauth.signInTitle": "Zuerst anmelden",
+	"oauth.signInDescription": "Melden Sie sich in diesem Browser an und laden Sie diese Seite dann neu, um fortzufahren.",
+	"oauth.reload": "Neu laden",
+	"oauth.invalid": "Diese Verbindungsanfrage ist ungültig",
+	"oauth.error": "Die Verbindung konnte nicht hergestellt werden. Bitte versuchen Sie es erneut."
 }

@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "Unganisha {client}",
+	"oauth.description": "{client} inataka kufikia barua pepe zako. Chagua inachoruhusiwa kufanya; kisha utarudi {host}.",
+	"oauth.note": "Kutuma kunahitaji uthibitisho wako hapa kila mara. Unaweza kubatilisha ufikiaji wakati wowote katika Mipangilio → Funguo za API.",
+	"oauth.allow": "Ruhusu",
+	"oauth.deny": "Kataa",
+	"oauth.signInTitle": "Ingia kwanza",
+	"oauth.signInDescription": "Ingia kwenye kivinjari hiki, kisha pakia upya ukurasa huu ili kuendelea.",
+	"oauth.reload": "Pakia upya",
+	"oauth.invalid": "Ombi hili la muunganisho si halali",
+	"oauth.error": "Muunganisho haukuweza kukamilika. Tafadhali jaribu tena."
 }

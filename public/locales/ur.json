@@ -2807,5 +2807,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "{client} منسلک کریں",
+	"oauth.description": "{client} آپ کی ای میل تک رسائی چاہتا ہے۔ منتخب کریں کہ یہ کیا کر سکتا ہے؛ اس کے بعد آپ {host} پر واپس جائیں گے۔",
+	"oauth.note": "بھیجنے کے لیے ہمیشہ یہاں آپ کی تصدیق درکار ہے۔ آپ ترتیبات ← API کیز میں کسی بھی وقت رسائی منسوخ کر سکتے ہیں۔",
+	"oauth.allow": "اجازت دیں",
+	"oauth.deny": "مسترد کریں",
+	"oauth.signInTitle": "پہلے سائن ان کریں",
+	"oauth.signInDescription": "اس براؤزر میں سائن ان کریں، پھر جاری رکھنے کے لیے یہ صفحہ دوبارہ لوڈ کریں۔",
+	"oauth.reload": "دوبارہ لوڈ کریں",
+	"oauth.invalid": "یہ کنکشن کی درخواست درست نہیں ہے",
+	"oauth.error": "کنکشن مکمل نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔"
 }

@@ -2803,5 +2803,15 @@
 	"compose.ai.quick.shorter": "Shorter",
 	"compose.ai.quick.friendlier": "Friendlier",
 	"compose.ai.quick.formal": "More formal",
-	"compose.ai.quick.fix": "Fix spelling"
+	"compose.ai.quick.fix": "Fix spelling",
+	"oauth.title": "เชื่อมต่อ {client}",
+	"oauth.description": "{client} ต้องการเข้าถึงอีเมลของคุณ เลือกสิ่งที่อนุญาตให้ทำ จากนั้นคุณจะกลับไปที่ {host}",
+	"oauth.note": "การส่งต้องได้รับการยืนยันจากคุณที่นี่เสมอ คุณเพิกถอนการเข้าถึงได้ทุกเมื่อในการตั้งค่า → คีย์ API",
+	"oauth.allow": "อนุญาต",
+	"oauth.deny": "ปฏิเสธ",
+	"oauth.signInTitle": "เข้าสู่ระบบก่อน",
+	"oauth.signInDescription": "เข้าสู่ระบบในเบราว์เซอร์นี้ แล้วโหลดหน้านี้ใหม่เพื่อดำเนินการต่อ",
+	"oauth.reload": "โหลดใหม่",
+	"oauth.invalid": "คำขอเชื่อมต่อนี้ไม่ถูกต้อง",
+	"oauth.error": "ไม่สามารถเชื่อมต่อให้เสร็จสมบูรณ์ได้ โปรดลองอีกครั้ง"
 }
