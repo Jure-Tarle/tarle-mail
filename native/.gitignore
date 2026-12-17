@@ -6,3 +6,4 @@ TarleMail.xcodeproj/
 .swiftpm/
 .contract.env
 .contract/
+.agent/

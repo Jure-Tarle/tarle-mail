@@ -1,0 +1,29 @@
+diff --git a/apps/macOS/TarleMailUITests/TarleMailUITestCase.swift b/apps/macOS/TarleMailUITests/TarleMailUITestCase.swift
+index dc37fd4..42a0a37 100644
+--- a/apps/macOS/TarleMailUITests/TarleMailUITestCase.swift
++++ b/apps/macOS/TarleMailUITests/TarleMailUITestCase.swift
+@@ -1,6 +1,8 @@
+ import XCTest
+ 
+ /// Base class: launches the app against the fake server of `-uiTesting` (Debug builds), in English so labels are stable.
++/// Every launch starts from scratch: `-ApplePersistenceIgnoreState` keeps the windows and the selection of the previous
++/// test (restored scenes, `@SceneStorage`) out of this one.
+ class TarleMailUITestCase: XCTestCase {
+     var app: XCUIApplication!
+ 
+@@ -12,9 +14,14 @@ class TarleMailUITestCase: XCTestCase {
+     @discardableResult
+     func launch(signedIn: Bool, language: String = "en") -> XCUIApplication {
+         let app = XCUIApplication()
+-        app.launchArguments = ["-uiTesting", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "de" ? "de_DE" : "en_US"]
++        app.launchArguments = ["-uiTesting", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(\(language))", "-AppleLocale", language == "de" ? "de_DE" : "en_US"]
+         if signedIn { app.launchArguments.append("-uiTestingSignedIn") }
+         app.launch()
++        // Another app (a terminal, an IDE) may hold the foreground; the tests click and type, so wait until this app has it.
++        for _ in 0..<10 where app.state != .runningForeground {
++            app.activate()
++            _ = app.wait(for: .runningForeground, timeout: 1)
++        }
+         self.app = app
+         return app
+     }
