@@ -10,11 +10,11 @@
 - macOS hosted tests: `xcodebuild test -project TarleMail.xcodeproj -scheme TarleMail-macOS -testPlan Unit -destination 'platform=macOS'`.
 - iOS: `-scheme TarleMail-iOS -testPlan Unit` for unit tests, `-testPlan E2E` for UI tests, destination `platform=iOS Simulator,OS=latest,name=iPhone 17e`.
 - Texts: `scripts/check-localization.sh` must pass (German and English for every key).
-- Live contract tests: `scripts/test-contract.sh` starts the local web server from `~/VSCode/mail-tarle-native` on port 3000, runs `--filter Contract`, stops it.
+- Live contract tests: `scripts/test-contract.sh` starts the web app from the monorepo root (one level above `native/`) on port 3000, runs `--filter Contract`, stops it.
 
 ## Boundaries
 
-- Work happens on branch `agent/2026-11-22-native-apps` (app) and `native-api` (web repo `~/VSCode/mail-tarle-native`). Never push, never touch `main`.
+- The apps live in `native/` of the tarle-mail monorepo; all commands here run from `native/`. Repo workflow (branches, pull requests, never `main`) is in the root `CLAUDE.md`. A change to the `/api/v1` routes and the app that uses it can land in one pull request.
 - Minimum OS is macOS 27 and iOS 27; no availability checks for older systems.
 - Test fakes and `-ui…` launch arguments stay inside `#if DEBUG`.
 - Never pass `CODE_SIGNING_ALLOWED=NO` to unit tests: the Keychain test then fails with -34018.

@@ -19,7 +19,7 @@ TM_CONTRACT_ENV=$PWD/.contract.env swift test --package-path shared/TarleMailKit
 scripts/contract-server.sh stop
 ```
 
-`start` startet im Web-Repo (`WEB_DIR`, Standard `~/VSCode/mail-tarle-native`, Branch `native-api` oder später `main`) `npm run dev` auf Port 3000. Das Skript:
+`start` startet in der Web-App (`WEB_DIR`, Standard: das Monorepo-Wurzelverzeichnis über `native/`) `npm run dev` auf Port 3000. Das Skript:
 
 1. wendet die D1-Migrationen auf einen Wegwerf-Zustand unter `.contract/state` an (`wrangler d1 migrations apply DB --local --persist-to`) und startet den Server mit `TARLE_MAIL_TEST_STATE_PATH` darauf; der eigene `.wrangler`-Zustand des Web-Repos bleibt unberührt,
 2. wartet auf Port 3000 (`CONTRACT_START_TIMEOUT`, Standard 300 s; der erste Start mit kalter Vite-Abhängigkeitsprüfung dauert mehrere Minuten, danach etwa 30 s),

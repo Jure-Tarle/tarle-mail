@@ -7,7 +7,7 @@
 #   scripts/contract-server.sh stop    stop the server we started (pidfile), nothing else
 #
 # Environment:
-#   WEB_DIR                   web repo with the /api/v1 routes (default ~/VSCode/mail-tarle-native)
+#   WEB_DIR                   web app with the /api/v1 routes (default: the monorepo root above native/)
 #   CONTRACT_PORT             default 3000 (the web dev script fixes it; the fixtures docs assume it)
 #   CONTRACT_START_TIMEOUT    seconds to wait for the port (default 300: a cold Vite dependency scan takes minutes)
 #   CONTRACT_PERSIST_DIR      the disposable D1/R2 state (default .contract/state); set it with CONTRACT_PORT when `seed`
@@ -23,7 +23,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WEB_DIR="${WEB_DIR:-$HOME/VSCode/mail-tarle-native}"
+WEB_DIR="${WEB_DIR:-$(cd "$ROOT/.." && pwd)}"
 PORT="${CONTRACT_PORT:-3000}"
 TIMEOUT="${CONTRACT_START_TIMEOUT:-300}"
 BASE_URL="http://localhost:$PORT"

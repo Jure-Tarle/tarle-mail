@@ -158,6 +158,7 @@ const lintConfig = {
     "dist/**",
     "data/**",
     "deploy/**/node_modules/**",
+    "native/**",
     "cloudflare-env.d.ts",
     "next-env.d.ts"
   ],
