@@ -53,7 +53,7 @@ await build({
 					"next/server": "export const NextResponse = { json: (data, init) => Response.json(data, init) };",
 					"@/lib/cloudflare": "export function getEnv() { return globalThis.nativeB3aState.env; }",
 					"@/lib/auth/cookies": "export async function getCurrentUser() { return globalThis.nativeB3aState.webUser; }",
-					"@/lib/auth/rate-limit": "export async function allowDeviceLoginAttempt() { return true; }",
+					"@/lib/auth/rate-limit": "export async function allowDeviceLoginAttempt() { return true; } export async function allowDeviceAccountAttempt() { return true; }",
 					"@/lib/auth/activity": "export async function recordAuthActivity() {}",
 					"@/lib/auth/mfa": "export async function verifySecondFactor() { return false; }",
 				};

@@ -6,6 +6,8 @@ import { readJsonBody } from "@/lib/http/request";
 import { canDeliverTo, registerPushDevice, unregisterPushDevice } from "@/lib/push/native";
 import { isRelayHandle } from "@/lib/push/relay";
 import { isValidDevicePublicKey } from "@/lib/push/native-crypto";
+import { getDb } from "@/db";
+import { listAccessibleMailboxIds } from "@/lib/mailboxes/access";
 
 const registrationSchema = z.object({
 	platform: z.literal("apns"),
@@ -33,6 +35,13 @@ export async function PUT(request: Request) {
 	const env = getEnv();
 	const { auth, error } = await authenticate(env, request);
 	if (error) return error;
+	// Push goes out for every mailbox of the user, with previews; a key limited to some mailboxes would see the rest.
+	// App passwords always carry a list, so a list that names every mailbox the user can read counts as "all".
+	if (auth.mailboxIds) {
+		const allowed = new Set(auth.mailboxIds);
+		const accessible = await listAccessibleMailboxIds(getDb(env), auth.user);
+		if (!accessible.every((id) => allowed.has(id))) return NextResponse.json({ error: "Push needs a key for all mailboxes" }, { status: 403 });
+	}
 	const parsed = registrationSchema.safeParse(await readJsonBody(request, 8 * 1024).catch(() => null));
 	if (!parsed.success) return NextResponse.json({ error: "Invalid registration" }, { status: 400 });
 	if (parsed.data.publicKey && !isValidDevicePublicKey(parsed.data.publicKey)) {

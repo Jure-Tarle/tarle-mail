@@ -177,7 +177,21 @@ export function planUpdates(plan, apps) {
 			: kept.length
 				? kept.map((policy) => ({ id: policy.id, precedence: policy.precedence ?? 1 }))
 				: payload.policies;
-		return { payload: { ...payload, name: existing.name, policies: nextPolicies }, existing };
+		// A PUT replaces the whole app: keep every destination and session setting the owner already has, so an
+		// update never takes a host or path out of Access (or out of the bypass list) behind the owner's back.
+		const planned = new Set(payload.destinations.map((destination) => destination.uri));
+		const destinations = [...payload.destinations, ...(existing.destinations ?? []).filter((destination) => !planned.has(destination.uri))];
+		return {
+			payload: {
+				...payload,
+				name: existing.name,
+				destinations,
+				session_duration: existing.session_duration ?? payload.session_duration,
+				app_launcher_visible: existing.app_launcher_visible ?? payload.app_launcher_visible,
+				policies: nextPolicies,
+			},
+			existing,
+		};
 	});
 }
 

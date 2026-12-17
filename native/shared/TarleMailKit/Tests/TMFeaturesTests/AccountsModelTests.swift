@@ -140,8 +140,12 @@ struct AccountsModelTests {
         s.auth.respond("POST", "/api/auth/device", status: 401, body: #"{"error":"That code did not match"}"#)
         await s.model.submitCode("000000")
         #expect(s.model.problem == .codeMismatch)
-        #expect(s.model.step == .code(server: URL(string: "https://mail.example.test")!))
+        // One code per challenge: a wrong code goes back to the password for a fresh challenge.
+        #expect(s.model.step == .credentials(server: URL(string: "https://mail.example.test")!))
 
+        s.auth.respond("POST", "/api/auth/device", status: 200, body: #"{"ok":true,"mfaRequired":true,"challengeToken":"c2"}"#)
+        await s.model.submitCredentials(email: "jure@example.com", password: "x")
+        #expect(s.model.step == .code(server: URL(string: "https://mail.example.test")!))
         s.auth.respond("POST", "/api/auth/device", status: 200, body: deviceSuccess)
         await s.model.submitCode(" 123456 ")
         #expect(s.model.step == .finished(AccountID(rawValue: "u1")))

@@ -1,5 +1,5 @@
 import { getDb } from "@/db";
-import { allowAgentRequest } from "@/lib/agent/rate-limit";
+import { allowOAuthRegistration } from "@/lib/auth/rate-limit";
 import { getEnv } from "@/lib/cloudflare";
 import { registerClient } from "@/lib/mcp/oauth";
 import { oauthErrorResponse, oauthJson, oauthPreflight } from "@/lib/mcp/oauth-http";
@@ -7,8 +7,7 @@ import { oauthErrorResponse, oauthJson, oauthPreflight } from "@/lib/mcp/oauth-h
 /** RFC 7591 dynamic client registration for MCP clients. Registering grants nothing until a user consents. */
 export async function POST(request: Request) {
 	const env = getEnv();
-	const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
-	if (!(await allowAgentRequest(env, `oauth-register:${address}`))) return oauthJson({ error: "slow_down", error_description: "Too many registrations." }, 429);
+	if (!(await allowOAuthRegistration(env, request))) return oauthJson({ error: "slow_down", error_description: "Too many registrations." }, 429);
 	try {
 		const client = await registerClient(getDb(env), await request.json().catch(() => null));
 		return oauthJson({

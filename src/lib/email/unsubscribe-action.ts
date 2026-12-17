@@ -1,8 +1,8 @@
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { domains, mailboxes, messages } from "@/db/schema";
-import { escapeLike, insensitiveLike } from "@/db/sql";
+import { escapeLike } from "@/db/sql";
 import { allowUnsubscribeRequest, postOneClickUnsubscribe } from "@/app/api/messages/[messageId]/unsubscribe/utils";
 import type { MailtoUnsubscribeTarget, UnsubscribePayload } from "@/app/api/messages/[messageId]/unsubscribe/types";
 import { isMailboxInKeyScope } from "@/lib/api/native-mailbox-scope";
@@ -44,7 +44,11 @@ async function sendUnsubscribeEmail(env: CloudflareEnv, mailboxId: string, targe
 function senderTrashCondition(mailboxId: string, senderAddress: string) {
 	return and(
 		eq(messages.mailboxId, mailboxId),
-		insensitiveLike(messages.fromAddr, `%${escapeLike(senderAddress)}%`),
+		// The exact address, bare or in angle brackets; a substring would also take "boss-news@…" or "news@….evil".
+		or(
+			sql`lower(trim(${messages.fromAddr})) = ${senderAddress}`,
+			sql`lower(${messages.fromAddr}) like ${`%<${escapeLike(senderAddress)}>`} escape '!'`,
+		),
 		eq(messages.starred, false),
 		isNull(messages.folderId),
 		ne(messages.status, "trash"),

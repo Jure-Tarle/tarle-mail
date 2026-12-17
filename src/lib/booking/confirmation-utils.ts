@@ -101,9 +101,10 @@ export function parseConfirmationTemplateInput(value: unknown): BookingConfirmat
 
 /** The guest confirmation: the event's own subject and body where set, the default template otherwise. */
 export function buildBookingConfirmation(content: BookingConfirmationContent, locale = FALLBACK_LOCALE, template?: BookingConfirmationTemplate | null): { subject: string; text: string } {
-	// The booker is anonymous: keep their name on one line so it cannot add lines to the message or subject.
+	// The booker is anonymous and the mail leaves from the host's own address: keep their name on one line, and
+	// drop anything that looks like a link or a domain, so the form cannot be used to mail phishing text.
 	const values = {
-		guestName: content.guestName.replace(/\s+/g, " ").trim(),
+		guestName: content.guestName.replace(/\S*(?::\/\/|www\.)\S*|\S+\.[a-z]{2,}\S*/gi, "").replace(/\s+/g, " ").trim(),
 		eventName: content.eventName,
 		hostName: content.hostName,
 		when: formatBookingWhen(content.startsAt, content.endsAt, content.timeZone, locale),

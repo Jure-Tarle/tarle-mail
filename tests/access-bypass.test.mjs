@@ -289,3 +289,23 @@ test("a re-run stops when two apps claim the same destinations", () => {
 	const twin = (id) => ({ id, name: id, domain: "mail.example.com", destinations: [{ type: "public", uri: "mail.example.com" }], policies: [] });
 	assert.throws(() => planUpdates(plan, [twin("a"), twin("b")]), /more than one/);
 });
+
+test("an update keeps destinations and session settings the owner added by hand, so no host loses Access", () => {
+	const plan = buildPlan({ domain: "mail.example.com", email: "owner@example.com" });
+	const own = {
+		id: "login",
+		name: "Everything",
+		domain: "mail.example.com",
+		destinations: [{ type: "public", uri: "mail.example.com" }, { type: "public", uri: "admin.example.com" }],
+		session_duration: "720h",
+		app_launcher_visible: true,
+		policies: [{ id: "pol-1", name: "Owner only", decision: "allow", precedence: 1 }],
+	};
+	const [login] = planUpdates(plan, [own]);
+	assert.equal(login.existing.id, "login");
+	const sent = login.payload.destinations.map((destination) => destination.uri);
+	assert.ok(sent.includes("admin.example.com"), "the PUT would drop admin.example.com from Access and make it public");
+	assert.ok(sent.includes("mail.example.com"));
+	assert.equal(login.payload.session_duration, "720h");
+	assert.equal(login.payload.app_launcher_visible, true);
+});

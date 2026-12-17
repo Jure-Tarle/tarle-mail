@@ -7,6 +7,7 @@ import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { readJsonBody } from "@/lib/http/request";
 import { newId } from "@/lib/ids";
 import { webhookSchema, webhookUpdateSchema } from "@/lib/validators";
+import { pageLimit } from "@/lib/http/page-limit";
 
 /**
  * Webhook management behind `/api/webhooks/**` and `/api/v1/admin/system/webhooks/**`. The routes
@@ -192,7 +193,7 @@ export async function listWebhookDeliveries(env: CloudflareEnv, userId: string, 
 	if (!hook) return notFound();
 
 	const url = new URL(request.url);
-	const limit = Math.min(Number(url.searchParams.get("limit") ?? 25), 100);
+	const limit = pageLimit(url.searchParams.get("limit"), 25, 100);
 	const status = url.searchParams.get("status");
 
 	const rows = await getDb(env)

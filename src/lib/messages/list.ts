@@ -17,6 +17,7 @@ import type { SessionUser } from "@/lib/auth/types";
 import { getOpenCounts } from "@/lib/tracking/open-tracking";
 import { summarizeNotesForRows } from "@/lib/notes/service";
 import { isMissingTableError } from "@/lib/database-errors";
+import { pageLimit, pageOffset } from "@/lib/http/page-limit";
 
 /**
  * The message list behind `GET /api/messages` and the native `GET /api/v1/messages` and
@@ -40,8 +41,8 @@ export async function listMessages(
 	const starred = params.get("starred");
 	const snoozed = params.get("snoozed");
 	const scheduled = params.get("scheduled");
-	const limit = Math.min(Number(params.get("limit") ?? 50), 100);
-	const offset = Math.max(Number(params.get("offset") ?? 0), 0);
+	const limit = pageLimit(params.get("limit"), 50, 100);
+	const offset = pageOffset(params.get("offset"));
 	// Conversation view: one row per thread, represented by its newest message
 	// that matches the filter. Drafts are never grouped.
 	const groupByThread = params.get("group") === "thread" && status !== "draft";

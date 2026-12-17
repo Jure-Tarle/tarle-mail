@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { emailChangesSince, threadChangesSince } from "./changes";
-import { messages } from "@/db/schema";
+import { folders, messages } from "@/db/schema";
 import { newId } from "@/lib/ids";
 import { buildSnippet, parseRawMime } from "@/lib/email/parse";
 import { getAuthorizedSenderAddress } from "@/lib/email/sender";
@@ -310,6 +310,14 @@ export const emailSet: JmapMethodHandler = async (ctx, args) => {
 		if (move && "error" in move) {
 			notUpdated[id] = move.error;
 			continue;
+		}
+		if (move?.folderId) {
+			// The id names the message's own mailbox, so the folder must belong to it too.
+			const [owned] = await ctx.db.select({ id: folders.id }).from(folders).where(and(eq(folders.id, move.folderId), eq(folders.mailboxId, row.mailboxId))).limit(1);
+			if (!owned) {
+				notUpdated[id] = { type: "invalidProperties", properties: ["mailboxIds"], description: "Unknown mailbox" };
+				continue;
+			}
 		}
 		const flags = keywordsFromPatch(patch);
 		const set: Partial<MessageRow> = {};

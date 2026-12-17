@@ -21,6 +21,7 @@ await build({
 			export * as resourceMetadata from "./src/app/.well-known/oauth-protected-resource/route.ts";
 			export * as serverMetadata from "./src/app/.well-known/oauth-authorization-server/route.ts";
 			export { authenticateMcpRequest } from "./src/lib/mcp/auth.ts";
+			export { pruneOAuthState } from "./src/lib/mcp/oauth.ts";
 			export { createSession } from "./src/lib/auth/session.ts";
 			export { clearApiKeyVerificationCache } from "./src/lib/api/find-api-key.ts";
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
@@ -284,4 +285,25 @@ test("the token endpoint takes only form bodies and known grant types", async (t
 	assert.equal((await json.json()).error, "invalid_request");
 	assert.equal((await (await tokenRequest({ grant_type: "client_credentials" })).json()).error, "unsupported_grant_type");
 	assert.equal((await (await tokenRequest({ grant_type: "authorization_code", code: "tmc_nope" })).json()).error, "invalid_grant");
+});
+
+test("the daily cleanup drops unused registrations and spent or expired codes and tokens, never a live grant", async (t) => {
+	const f = await fixture(t);
+	const { clientId: liveClient, verifier, code } = await grantCode(f);
+	const tokens = await (await tokenRequest({ grant_type: "authorization_code", code, client_id: liveClient, redirect_uri: CALLBACK, code_verifier: verifier })).json();
+	await grantCode(f); // a second client with a pending code that expires unused
+	const { body: unused } = await registerClient();
+	const { body: fresh } = await registerClient();
+	const now = new Date();
+	const twoDaysAgo = Math.floor((now.getTime() - 2 * 86_400_000) / 1000);
+	f.sql.prepare("UPDATE oauth_clients SET created_at = ? WHERE id != ?").run(twoDaysAgo, fresh.client_id);
+	f.sql.prepare("UPDATE oauth_codes SET expires_at = 1").run();
+
+	await m.pruneOAuthState(f.env, now);
+
+	const clients = f.sql.prepare("SELECT id FROM oauth_clients").all().map((row) => row.id).sort();
+	assert.deepEqual(clients, [liveClient, fresh.client_id].sort(), "unused old registrations stay forever");
+	assert.ok(!clients.includes(unused.client_id));
+	assert.equal(f.sql.prepare("SELECT count(*) AS n FROM oauth_codes").get().n, 0, "expired codes are kept");
+	assert.ok(await mcpPrincipal(f.env, tokens.access_token), "the cleanup broke a live grant");
 });

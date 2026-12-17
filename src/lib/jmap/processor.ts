@@ -126,6 +126,7 @@ export async function processRequest(ctx: JmapContext, request: JmapRequest): Pr
 		}
 		try {
 			const args = resolveCreatedIds(resolveReferences(rawArgs ?? {}, responses), ctx.createdIds);
+			assertCallLimits(name, args);
 			if (args.accountId !== undefined && args.accountId !== ctx.accountId && name !== "Core/echo") {
 				responses.push(["error", { type: "accountNotFound" }, callId]);
 				continue;
@@ -182,6 +183,17 @@ export function validateRequest(body: unknown): JmapRequest {
 	if (request.methodCalls.length > LIMITS.maxCallsInRequest) throw new JmapError("limit", "Too many method calls", { limit: "maxCallsInRequest" });
 	for (const call of request.methodCalls) {
 		if (!Array.isArray(call) || call.length !== 3 || typeof call[0] !== "string" || typeof call[2] !== "string") throw new JmapError("notRequest");
+		assertCallLimits(call[0], call[1] && typeof call[1] === "object" ? (call[1] as Record<string, unknown>) : {});
 	}
 	return request as JmapRequest;
+}
+
+/**
+ * The limits the session advertises, so one call cannot fan out into thousands of writes. Checked on the
+ * request as sent and again after back-references are resolved, since "#destroy" can name a query's results.
+ */
+export function assertCallLimits(name: string, args: Record<string, unknown>): void {
+	const size = (value: unknown) => (Array.isArray(value) ? value.length : value && typeof value === "object" ? Object.keys(value).length : 0);
+	if (name.endsWith("/set") && size(args.create) + size(args.update) + size(args.destroy) > LIMITS.maxObjectsInSet) throw new JmapError("limit", "Too many objects in one set", { limit: "maxObjectsInSet" });
+	if (name.endsWith("/get") && size(args.ids) > LIMITS.maxObjectsInGet) throw new JmapError("limit", "Too many ids in one get", { limit: "maxObjectsInGet" });
 }

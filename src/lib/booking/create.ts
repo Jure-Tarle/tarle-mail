@@ -9,6 +9,20 @@ const COLUMNS = [
 	"excluded_occurrences", "time_zone", "starts_at", "ends_at", "created_at", "updated_at",
 ];
 
+/** At most this many public bookings per host and day: the form is anonymous and each booking mails a stranger. */
+export const MAX_BOOKINGS_PER_HOST_PER_DAY = 20;
+
+/** Whether any host of the event already took the daily maximum of public bookings in the last 24 hours. */
+export async function bookingDailyLimitReached(env: CloudflareEnv, hostIds: string[], now = new Date()): Promise<boolean> {
+	if (!hostIds.length) return false;
+	const since = Math.floor(now.getTime() / 1000) - 24 * 60 * 60;
+	const rows = await getDb(env).all<{ n: number }>(sql`select count(*) as n from ${calendarEvents}
+		where ${sql.identifier("user_id")} in (${sql.join(hostIds.map((id) => sql`${id}`), sql`, `)})
+		and ${sql.identifier("created_at")} >= ${since} and ${sql.identifier("description")} like 'Booked by %'
+		group by ${sql.identifier("user_id")} order by n desc limit 1`);
+	return (rows[0]?.n ?? 0) >= MAX_BOOKINGS_PER_HOST_PER_DAY;
+}
+
 /**
  * Inserts one calendar event per host, but only when none of the hosts is busy, in a single statement so two
  * guests cannot take the same slot. Returns whether every host was booked.
