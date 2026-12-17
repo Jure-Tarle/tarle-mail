@@ -1,0 +1,257 @@
+name: TarleMail
+options:
+  bundleIdPrefix: com.tarle.mail
+  deploymentTarget:
+    macOS: "27.0"
+    iOS: "27.0"
+  createIntermediateGroups: true
+configs:
+  Debug: debug
+  Release: release
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Release: Config/Release.xcconfig
+packages:
+  TarleMailKit:
+    path: shared/TarleMailKit
+targets:
+  TarleMail-macOS:
+    type: application
+    platform: macOS
+    sources:
+      - path: apps/macOS/TarleMail
+        excludes:
+          - "*.entitlements"
+      - path: apps/Shared/AppIcon.icon
+      - path: apps/Shared/Assistant
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).mac
+        PRODUCT_NAME: TarleMail
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_CFBundleDisplayName: Tarle Mail
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Tarle Mail uses the microphone when you dictate to the assistant. The recording is transcribed on your server and not kept.
+        CODE_SIGN_ENTITLEMENTS: apps/macOS/TarleMail/TarleMail.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+    dependencies:
+      - package: TarleMailKit
+        product: TMModel
+      - package: TarleMailKit
+        product: TMNetworking
+      - package: TarleMailKit
+        product: TMAuth
+      - package: TarleMailKit
+        product: TMJMAP
+      - package: TarleMailKit
+        product: TMServerAPI
+      - package: TarleMailKit
+        product: TMStore
+      - package: TarleMailKit
+        product: TMSync
+      - package: TarleMailKit
+        product: TMMailContent
+      - package: TarleMailKit
+        product: TMPush
+      - package: TarleMailKit
+        product: TMFeatures
+      - package: TarleMailKit
+        product: TMDesign
+  TarleMailTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: apps/macOS/TarleMailTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).mac.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/TarleMail.app/Contents/MacOS/TarleMail
+        BUNDLE_LOADER: $(TEST_HOST)
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: TarleMail-macOS
+  TarleMailUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: apps/macOS/TarleMailUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).mac.uitests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: TarleMail-macOS
+  TarleMail-iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: apps/iOS/TarleMail
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: apps/iOS/Shared
+      - path: apps/iOS/PushShared
+      - path: apps/Shared/AppIcon.icon
+      - path: apps/Shared/Assistant
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        INFOPLIST_FILE: apps/iOS/TarleMail/Info.plist
+        INFOPLIST_KEY_NSFaceIDUsageDescription: Tarle Mail uses Face ID to unlock the app when you turn on the app lock.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Tarle Mail uses the microphone when you dictate to the assistant or to Write with AI. The recording is transcribed on your server and not kept.
+        INFOPLIST_KEY_NSCameraUsageDescription: Tarle Mail uses the camera to attach photos and scanned documents to a message and to upload photos to Drive.
+        CODE_SIGN_ENTITLEMENTS: apps/iOS/TarleMail/TarleMail.entitlements
+        PRODUCT_NAME: TarleMail
+        GENERATE_INFOPLIST_FILE: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_CFBundleDisplayName: Tarle Mail
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - package: TarleMailKit
+        product: TMModel
+      - package: TarleMailKit
+        product: TMNetworking
+      - package: TarleMailKit
+        product: TMAuth
+      - package: TarleMailKit
+        product: TMJMAP
+      - package: TarleMailKit
+        product: TMServerAPI
+      - package: TarleMailKit
+        product: TMStore
+      - package: TarleMailKit
+        product: TMSync
+      - package: TarleMailKit
+        product: TMMailContent
+      - package: TarleMailKit
+        product: TMPush
+      - package: TarleMailKit
+        product: TMFeatures
+      - package: TarleMailKit
+        product: TMDesign
+      - target: TarleMail-iOS-ShareExtension
+      - target: TarleMail-iOS-NotificationService
+  TarleMail-iOS-NotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: apps/iOS/NotificationService
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: apps/iOS/PushShared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios.notification
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
+        PRODUCT_NAME: TarleMailNotificationService
+        INFOPLIST_FILE: apps/iOS/NotificationService/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tarle Mail
+        CODE_SIGN_ENTITLEMENTS: apps/iOS/NotificationService/NotificationService.entitlements
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+    dependencies:
+      - package: TarleMailKit
+        product: TMPush
+  TarleMail-iOS-ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: apps/iOS/ShareExtension
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: apps/iOS/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios.share
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
+        PRODUCT_NAME: TarleMailShare
+        INFOPLIST_FILE: apps/iOS/ShareExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tarle Mail
+        CODE_SIGN_ENTITLEMENTS: apps/iOS/ShareExtension/ShareExtension.entitlements
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+  TarleMail-iOS-Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: apps/iOS/TarleMailTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/TarleMail.app/TarleMail
+        BUNDLE_LOADER: $(TEST_HOST)
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: TarleMail-iOS
+  TarleMail-iOS-UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: apps/iOS/TarleMailUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TM_BUNDLE_PREFIX).ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: TarleMail-iOS
+    dependencies:
+      - target: TarleMail-iOS
+schemes:
+  TarleMail-macOS:
+    build:
+      targets:
+        TarleMail-macOS: all
+        TarleMailTests: [test]
+        TarleMailUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      # Unit: the hosted tests (no UI, no network), the default of `xcodebuild test`. E2E: the XCUITests, which take over
+      # the screen. Both plans pin English texts (the Mac's own language must not change them).
+      testPlans:
+        - path: apps/macOS/Unit.xctestplan
+          defaultPlan: true
+        - path: apps/macOS/E2E.xctestplan
+  TarleMail-macOS-UITests:
+    build:
+      targets:
+        TarleMail-macOS: all
+    test:
+      config: Debug
+      targets:
+        - TarleMailUITests
+  TarleMail-iOS:
+    build:
+      targets:
+        TarleMail-iOS: all
+        TarleMail-iOS-Tests: [test]
+        TarleMail-iOS-UITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      # Unit: the hosted tests, the default of `xcodebuild test`. E2E: the XCUITests. Both plans pin English texts (the
+      # simulator's own language must not change them).
+      testPlans:
+        - path: apps/iOS/Unit.xctestplan
+          defaultPlan: true
+        - path: apps/iOS/E2E.xctestplan

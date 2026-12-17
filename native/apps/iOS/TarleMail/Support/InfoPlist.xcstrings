@@ -1,0 +1,60 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "comment": "Camera permission prompt",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarle Mail verwendet die Kamera, um Fotos und gescannte Dokumente an eine Nachricht anzuhängen und Fotos in Drive hochzuladen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarle Mail uses the camera to attach photos and scanned documents to a message and to upload photos to Drive."
+          }
+        }
+      }
+    },
+    "NSFaceIDUsageDescription": {
+      "comment": "Face ID permission prompt",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarle Mail verwendet Face ID, um die App zu entsperren, wenn du die App-Sperre einschaltest."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarle Mail uses Face ID to unlock the app when you turn on the app lock."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "comment": "Microphone permission prompt",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarle Mail verwendet das Mikrofon, wenn du dem Assistenten oder „Mit KI schreiben“ diktierst. Die Aufnahme wird auf deinem Server in Text umgewandelt und nicht gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarle Mail uses the microphone when you dictate to the assistant or to Write with AI. The recording is transcribed on your server and not kept."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

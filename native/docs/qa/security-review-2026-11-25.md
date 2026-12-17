@@ -1,0 +1,30 @@
+# Security review, 25.11.2026 (repairs)
+
+Review of the diff `78df0d4..0e4a7de` of the branch `agent/2026-11-22-native-apps`: everything merged after the first review (`docs/qa/security-review-2026-11-24.md`), mainly the repairs after the first final verification. New surface: Share Extension hand-off to Drive, background part uploads, deep links for composing and Drive, the raw-source viewer, Drive links on send, the draft conflict choice, "Save to Drive", the conversation reader, iPad scene clean-up.
+
+**Verdict: CHANGES_REQUIRED.** Seven findings, all fixed in `df94454` (merged as `3872eaa`) and `97a3d95`. A focused re-review of the fixes (`0e4a7de..4cd4a59`, 29.11.2026) found no further vulnerability.
+
+## Findings
+
+| # | Severity | Finding | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | BLOCKING | The app trusted every `manifest.json` under the Share Extension folder. A crafted manifest with `"id": "../TarleMail"` made the app delete the app-group data root (all account databases, the outbox), and file names such as `../../x` attached or uploaded other app-group files. A shared file named `manifest.json` could become the item's manifest. | A manifest counts only if its folder name is a UUID equal to `manifest.id`; file names must be one safe path component (no `/`, `.`, `..`, leading dot or `manifest.json`); resolved paths, symbolic links included, must stay inside the item folder; `remove` ignores ids that are not UUIDs. The extension writes into `.incoming-<uuid>` and moves the folder into place after the manifest. Unfinished or manifest-less folders older than 24 h are removed. | `apps/iOS/Shared/SharedHandoff.swift` (`isValid(id:)`, `isSafe(fileName:)`, `files(of:in:)`, `commit`, `cleanUp`). Tests in `apps/iOS/TarleMailTests/SharedHandoffTests.swift`, among them `aManifestThatNamesAnotherFolderIsIgnoredAndRemovesNothingOutside`, `fileNamesThatLeaveTheItemFolderAreRejected`, `aLinkInsideTheItemFolderThatLeavesItIsNotFollowed`, `aSharedFileNamedLikeTheManifestIsRenamed`. |
+| 2 | IMPORTANT | "Send as Drive link" turned on a public link without expiry as soon as the option was chosen, and nothing took it back when the draft was discarded, the attachment removed or the option switched off. | The upload stays private; the link is created only when the message is sent or scheduled. Files this composer uploaded are deleted from Drive on discard, removal, switching off and closing without sending; taking a send back switches the link off. Autosaved drafts never contain the link. Both composers say that the link works for anyone who has it and does not expire. | `shared/TarleMailKit/Sources/TMFeatures/ComposerModel.swift`; 21 tests in `ComposerDriveLinkTests`, among them `theLinkIsCreatedWhenTheMessageIsSentNotBefore`, `closingTheComposerWithoutSendingDeletesTheUploadedFile`. |
+| 3 | IMPORTANT | Background part uploads hand the device key to the system upload service for the life of the task (up to 3 days); sign-out did not cancel tasks an earlier launch had started. | Task names carry the account (`<account>|<upload>#<part>`, no secret); sign-out cancels every task of that account in the background session before the files go. `docs/SECURITY.md` states the exception. | `apps/iOS/TarleMail/Drive/DriveBackgroundSession.swift` (`cancelTasks(ofAccount:)`), `apps/iOS/TarleMail/App/SignOutCleanup.swift`. Tests `taskNamesCarryTheAccountAndNoSecret`, `signOutCancelsThePartUploadsOfThatAccountAndLeavesTheOthers`. |
+| 4 | NON_BLOCKING | Sharing the original message left the full raw source in `tmp/` without file protection. | The file lives in the account's attachment cache with complete protection and is removed when the view closes. | `apps/iOS/TarleMail/Reader/OriginalMessageView.swift`. |
+| 5 | NON_BLOCKING | The last Drive folder of the Share Extension survived sign-out, and the importer gave items of a signed-out account to another account. | Sign-out forgets the folder of that account; items of an account that is not signed in stay where they are. | `apps/iOS/TarleMail/App/SignOutCleanup.swift`, `apps/iOS/TarleMail/Drive/SharedDriveImporter.swift`. Tests `signOutRemovesTheSharedItemsAndTheLastDriveFolderOfTheAccount`, `anItemForAnAccountThatIsNotSignedInGoesToNoOtherAccount`. |
+| 6 | NON_BLOCKING | A macOS message window kept showing its message after the account signed out. | The window observes the sessions and shows the signed-out state. | `apps/macOS/TarleMail/Shell/MessageWindow.swift`. Test `aMessageWindowLosesItsAccountWhenItSignsOut`. |
+| 7 | NON_BLOCKING | With the app lock on, a compose link, a shared item or a resumed draft could present a sheet above the lock screen. | Composer, Settings and the notification explanation (and the iPad composer window) wait while the app is locked. Follow-up `97a3d95`: the dismissal the lock causes is not written back, so an open composer is not lost when the app locks. | `apps/iOS/TarleMail/Shell/MainTabView.swift`, `apps/iOS/TarleMail/Compose/ComposeCoordinator.swift`. Tests `aComposeLinkWhileLockedShowsNoComposerBeforeTheUnlock`, `lockingWhileTheComposerIsOpenKeepsTheComposer`. Not checked on a device. |
+
+## Checklist plans/04 Q4 (change against the first review)
+
+| # | Item | Result |
+| --- | --- | --- |
+| 1 | No secrets or personal content in logs | PASS, unchanged |
+| 2 | No remote images without permission | PASS, unchanged (each message of a conversation keeps its own decision; the raw source loads nothing) |
+| 3 | No blind resend | PASS (a send waits for its Drive links and stops cleanly when one fails) |
+| 4 | Permission checks | PASS after fix 2 |
+| 5 | Deletion after sign-out, controlled storage | FAIL, fixed (findings 1, 3, 4, 5) |
+| 6 | Unusual names | FAIL in the share hand-off, fixed (finding 1); macOS "Save Attachments" and Drive staging names were already safe |
+
+Validation of the fixes on 29.11.2026: package tests 1105 passed, iOS unit tests 107 passed, macOS hosted tests 220 passed, iOS UI suite 60 tests without failure (the smoke test skipped there; it passed twice against a local server), localization check passed.
