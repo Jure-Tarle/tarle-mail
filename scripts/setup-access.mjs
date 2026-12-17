@@ -151,18 +151,43 @@ async function listApps(token, accountId) {
 	}
 }
 
-/** Reuses the ids of policies that already exist by name, so a re-run updates them instead of adding copies. */
-function withExistingPolicyIds(payload, existing) {
-	return { ...payload, policies: payload.policies.map((policy) => ({ ...policy, id: existing.policies?.find((candidate) => candidate.name === policy.name)?.id })) };
+const uris = (app) => new Set((app.destinations ?? []).map((destination) => destination.uri).concat(app.domain ?? []));
+
+/**
+ * Pairs each planned application with the one that already exists for it: by name, or else (an app set up by
+ * hand under another name) by a shared destination, so a re-run never adds a second app for the same paths.
+ * An existing app keeps its name. Its policies are updated when they are the script's own (same name); policies
+ * the owner made (another name, same decision) are kept untouched by reference, so the sign-in rule never changes.
+ */
+export function planUpdates(plan, apps) {
+	return plan.map((payload) => {
+		let existing = apps.find((app) => app.name === payload.name);
+		if (!existing) {
+			const wanted = uris(payload);
+			const matches = apps.filter((app) => [...uris(app)].some((uri) => wanted.has(uri)) && (payload.domain.includes("/") || uris(app).has(payload.domain)));
+			if (matches.length > 1) throw new Error(`more than one Access application covers ${payload.domain}: ${matches.map((app) => app.name).join(", ")}. Merge them by hand, then re-run.`);
+			existing = matches[0];
+		}
+		if (!existing) return { payload, existing };
+		const policies = existing.policies ?? [];
+		const ownPolicies = payload.policies.map((policy) => policies.find((candidate) => candidate.name === policy.name));
+		const kept = policies.filter((candidate) => payload.policies.some((policy) => policy.decision === candidate.decision));
+		const nextPolicies = ownPolicies.every(Boolean)
+			? payload.policies.map((policy, index) => ({ ...policy, id: ownPolicies[index].id }))
+			: kept.length
+				? kept.map((policy) => ({ id: policy.id, precedence: policy.precedence ?? 1 }))
+				: payload.policies;
+		return { payload: { ...payload, name: existing.name, policies: nextPolicies }, existing };
+	});
 }
 
 function printDryRun(accountId, plan) {
 	console.log("Dry run: no API calls are made. The script would call, in order:");
 	console.log(`GET /accounts/${accountId}/access/organizations   (team domain)`);
-	console.log(`GET /accounts/${accountId}/access/apps            (find existing applications by name)`);
+	console.log(`GET /accounts/${accountId}/access/apps            (find existing applications by name or by destination)`);
 	for (const payload of plan) {
 		console.log(`\n# ${payload.name}`);
-		console.log(`POST /accounts/${accountId}/access/apps   (PUT /accounts/${accountId}/access/apps/<id> when the name already exists)`);
+		console.log(`POST /accounts/${accountId}/access/apps   (PUT /accounts/${accountId}/access/apps/<id> when an app with this name or destination exists; it keeps its name and hand-made policies)`);
 		console.log(`  body ${JSON.stringify(payload)}`);
 	}
 }
@@ -183,13 +208,14 @@ async function run(args) {
 
 	const existing = await listApps(token, accountId);
 	let mainAud = "";
-	for (const payload of plan) {
-		const current = existing.find((app) => app.name === payload.name);
+	const updates = planUpdates(plan, existing);
+	for (const [index, { payload, existing: current }] of updates.entries()) {
 		const result = current
-			? await call(token, "PUT", `/accounts/${accountId}/access/apps/${current.id}`, withExistingPolicyIds(payload, current))
+			? await call(token, "PUT", `/accounts/${accountId}/access/apps/${current.id}`, payload)
 			: await call(token, "POST", `/accounts/${accountId}/access/apps`, payload);
-		console.log(`${current ? "Updated" : "Created"}: ${payload.name}`);
-		if (payload === plan[0]) mainAud = result.result.aud;
+		const keptPolicy = current && payload.policies.some((policy) => !policy.name);
+		console.log(`${current ? "Updated" : "Created"}: ${payload.name}${keptPolicy ? " (its own policies kept unchanged)" : ""}`);
+		if (index === 0) mainAud = result.result.aud;
 	}
 
 	let teamDomain = "<your team>.cloudflareaccess.com";
