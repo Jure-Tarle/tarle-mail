@@ -26,6 +26,20 @@ struct MailboxListModelTests {
         #expect(entry(model, "drafts")?.count == .total(1))
     }
 
+    /// A start that SwiftUI cancels while the app opens still lists the mailboxes.
+    @Test func aCancelledStartStillListsTheMailboxes() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        let model = MailboxListModel(session: f.session)
+        let start = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            await model.start()
+        }
+        await start.value
+        #expect(model.state == .loaded)
+        #expect(entry(model, "inboxes") != nil)
+        model.stop()
+    }
+
     @Test func snoozedAndScheduledNeedTheExtras() async throws {
         let f = try await Fixture.make(keyKind: .legacy, scopes: ["jmap"], profile: profileJSON(keyKind: "legacy", scopes: ["jmap"]))
         let model = MailboxListModel(session: f.session)

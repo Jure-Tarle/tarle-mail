@@ -41,6 +41,22 @@ struct MessageListModelTests {
         #expect(list.rows.first?.capabilities.canMarkRead == true)
     }
 
+    /// SwiftUI cancels a view's task when the view goes away for a moment while the app opens. The first read was then
+    /// cancelled and the list showed a failure with no mail until the user went back and opened the mailbox again.
+    @Test func aCancelledStartStillListsTheMail() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        try await seed(f)
+        let list = model(f, .allInboxes)
+        let start = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            await list.start()
+        }
+        await start.value
+        #expect(list.rows.map(\.id) == ["e1", "x1", "e2", "e3"])
+        #expect(list.state == .loaded)
+        list.stop()
+    }
+
     /// The filter button: only unread or only flagged messages, in one mailbox and in the unified views; off again
     /// lists everything.
     @Test func filtersToUnreadOrFlagged() async throws {

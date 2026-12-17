@@ -3,8 +3,9 @@ import TMDesign
 import TMFeatures
 import TMServerAPI
 
-/// "Write with AI": the user types or speaks what the mail should say (or how the draft should change); the
-/// assistant writes it, and nothing lands in the composer until the user taps Insert.
+/// "Write with AI", shaped like Gmail's "Help me write": the user says what the mail should say (or how the draft should
+/// change); the assistant writes it. The suggestion can be edited, refined with a button or an own instruction, and
+/// compared with the earlier versions. Nothing lands in the composer until the user taps Insert (or Replace).
 struct WriteWithAISheet: View {
     /// What the user wrote so far, without signature and quoted original. Empty: a new text is written.
     let draft: String
@@ -13,19 +14,23 @@ struct WriteWithAISheet: View {
     let context: String
     /// Said to Siri: written as soon as the sheet opens.
     let initialInstruction: String?
+    /// Opened by the "Refine Draft" swipe: the draft is polished at once.
+    let polishes: Bool
     let onInsert: (AgentComposition, AgentComposeMode) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var model: ComposeWriteModel
     @State private var dictation: DictationModel
     @State private var instruction = ""
+    @State private var refinement = ""
     @FocusState private var instructionFocused: Bool
 
     init(
         api: AgentAPI, mailboxID: String, draft: String, subject: String, context: String, instruction: String? = nil,
-        onInsert: @escaping (AgentComposition, AgentComposeMode) -> Void
+        polishes: Bool = false, onInsert: @escaping (AgentComposition, AgentComposeMode) -> Void
     ) {
         initialInstruction = instruction
+        self.polishes = polishes
         self.draft = draft
         self.subject = subject
         self.context = context
@@ -34,26 +39,35 @@ struct WriteWithAISheet: View {
         _dictation = State(initialValue: DictationModel(api: api))
     }
 
+    /// The instruction behind the "Refine Draft" swipe and the Polish suggestion.
+    static let polishInstruction =
+        "Polish this draft: fix spelling and grammar and make it clear and well structured. Keep the meaning, the tone and the language."
+
     private var revises: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var isBusy: Bool {
+    private var isWorking: Bool {
         if case .working = model.state { return true }
-        return dictation.state == .recording || dictation.state == .transcribing
+        return false
+    }
+    private var isBusy: Bool { isWorking || dictation.state == .recording || dictation.state == .transcribing }
+    private var showsResult: Bool {
+        if case .result = model.state { return true }
+        return isWorking && model.current != nil
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    switch model.state {
-                    case .result(let composition, _):
-                        resultView(composition)
-                    default:
+                    if showsResult, let current = model.current {
+                        resultView(current)
+                    } else {
                         promptView
                     }
                 }
                 .padding()
             }
-            .navigationTitle("Write with AI")
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(showsResult ? "Suggestion" : "Write with AI")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -65,7 +79,9 @@ struct WriteWithAISheet: View {
         .presentationDetents([.medium, .large])
         .interactiveDismissDisabled(isBusy)
         .task {
-            if let initialInstruction {
+            if polishes {
+                await model.write(Self.polishInstruction, draft: draft, subject: subject, context: context)
+            } else if let initialInstruction {
                 instruction = initialInstruction
                 await model.write(initialInstruction, draft: draft, subject: subject, context: context)
             } else {
@@ -81,26 +97,32 @@ struct WriteWithAISheet: View {
     // MARK: Prompt
 
     private var promptView: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(revises ? "Say how your text should change." : "Say what the mail should say. Type it or speak it.")
                 .font(TMTypography.secondary)
                 .foregroundStyle(.secondary)
-            TextField(
-                revises ? "For example: shorter and friendlier" : "For example: accept the invitation for Friday and ask about parking",
-                text: $instruction, axis: .vertical
-            )
-            .lineLimit(3...10)
-            .focused($instructionFocused)
-            .disabled(isBusy)
-            .padding(14)
-            .padding(.leading, 26)
-            .overlay(alignment: .topLeading) {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(Self.aiGradient)
-                    .padding(.top, 16)
-                    .padding(.leading, 14)
-                    .accessibilityHidden(true)
+            if !suggestions.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(suggestions, id: \.self) { suggestion in
+                            chip(Text(verbatim: suggestion)) { instruction = suggestion }
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
             }
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField(
+                    revises ? "For example: shorter and friendlier" : "For example: accept the invitation for Friday and ask about parking",
+                    text: $instruction, axis: .vertical
+                )
+                .lineLimit(2...8)
+                .focused($instructionFocused)
+                .disabled(isBusy)
+                .accessibilityIdentifier("write-ai-instruction")
+                dictationButton
+            }
+            .padding(14)
             .glassEffect(.regular, in: .rect(cornerRadius: 20, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -109,10 +131,23 @@ struct WriteWithAISheet: View {
                         lineWidth: instructionFocused ? 1.5 : 0.5)
             }
             .animation(.smooth(duration: 0.2), value: instructionFocused)
-            .accessibilityIdentifier("write-ai-instruction")
-            dictationButton
             status
+            if !model.versions.isEmpty {
+                Button("Back to Suggestion", systemImage: "arrow.uturn.forward") { model.show(model.index) }
+                    .font(TMTypography.secondary)
+            }
         }
+    }
+
+    /// Ready-made instructions, by what the user is doing.
+    private var suggestions: [String] {
+        if revises {
+            return [String(localized: "Polish"), String(localized: "Make it shorter"), String(localized: "Make it more formal")]
+        }
+        if !context.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return [String(localized: "Accept"), String(localized: "Decline politely"), String(localized: "Ask for more details")]
+        }
+        return []
     }
 
     /// The assistant's colours, as on the assistant's input field.
@@ -138,10 +173,12 @@ struct WriteWithAISheet: View {
                 default: Label("Speak Instead", systemImage: "mic.fill")
                 }
             }
-            .frame(maxWidth: .infinity)
+            .labelStyle(.iconOnly)
+            .font(.title3)
+            .frame(width: 32, height: 32)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
+        .buttonStyle(.plain)
+        .foregroundStyle(dictation.state == .recording ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
         .symbolEffect(.pulse, isActive: dictation.state == .recording)
         .disabled(dictation.state == .transcribing || isWorking)
         .accessibilityIdentifier("write-ai-dictate")
@@ -162,46 +199,111 @@ struct WriteWithAISheet: View {
         case (_, .working):
             HStack(spacing: 8) {
                 ProgressView()
-                Text(revises ? "Revising…" : "Writing…")
+                Text(model.current != nil || revises ? "Revising…" : "Writing…")
             }
             .font(TMTypography.secondary).foregroundStyle(.secondary)
+            .accessibilityIdentifier("write-ai-working")
         default:
             EmptyView()
         }
     }
 
-    private var isWorking: Bool {
-        if case .working = model.state { return true }
-        return false
-    }
-
     // MARK: Result
 
-    private func resultView(_ composition: AgentComposition) -> some View {
+    private func resultView(_ current: AgentComposition) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let subject = composition.subject {
-                LabeledContent("Subject", value: subject)
-                    .font(TMTypography.secondary)
-            }
-            Text(composition.body)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(.fill.tertiary, in: .rect(cornerRadius: 12))
+            if model.versions.count > 1 { versionStepper }
+            TextEditor(text: Binding(get: { model.current?.body ?? "" }, set: { model.edit($0) }))
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 200)
+                .padding(8)
+                .background(.fill.tertiary, in: .rect(cornerRadius: 14, style: .continuous))
+                .disabled(isWorking)
+                .opacity(isWorking ? 0.5 : 1)
+                .accessibilityLabel("Suggestion")
                 .accessibilityIdentifier("write-ai-result")
-            Button("Change Instruction", systemImage: "arrow.uturn.backward") { model.dismiss() }
-                .accessibilityIdentifier("write-ai-again")
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    chip(Text("Shorter")) { refine(String(localized: "Make it shorter")) }
+                    chip(Text("Longer")) { refine(String(localized: "Make it longer and more detailed")) }
+                    chip(Text("More Formal")) { refine(String(localized: "Make it more formal")) }
+                    chip(Text("Friendlier")) { refine(String(localized: "Make it friendlier")) }
+                    Button("New Instruction", systemImage: "arrow.counterclockwise") {
+                        instruction = ""
+                        model.backToInstruction()
+                        instructionFocused = true
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("write-ai-again")
+                }
+            }
+            .scrollIndicators(.hidden)
+            .disabled(isWorking)
+            HStack(spacing: 8) {
+                TextField("Refine, for example: mention that I bring wine", text: $refinement, axis: .vertical)
+                    .lineLimit(1...4)
+                    .submitLabel(.send)
+                    .onSubmit { refine(refinement) }
+                    .accessibilityIdentifier("write-ai-refine")
+                Button {
+                    refine(refinement)
+                } label: {
+                    Label("Refine", systemImage: "arrow.up.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .font(.title2)
+                }
+                .disabled(refinement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isWorking)
+                .accessibilityIdentifier("write-ai-refine-send")
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 6)
+            .padding(.vertical, 6)
+            .glassEffect(.regular, in: .capsule)
+            status
         }
+    }
+
+    private var versionStepper: some View {
+        HStack(spacing: 4) {
+            Spacer()
+            Button("Previous Version", systemImage: "chevron.left") { model.show(model.index - 1) }
+                .disabled(model.index == 0)
+            Text("Version \(model.index + 1) of \(model.versions.count)")
+                .font(TMTypography.secondary.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("write-ai-version")
+            Button("Next Version", systemImage: "chevron.right") { model.show(model.index + 1) }
+                .disabled(model.index == model.versions.count - 1)
+        }
+        .labelStyle(.iconOnly)
+        .disabled(isWorking)
+    }
+
+    private func chip(_ title: Text, action: @escaping () -> Void) -> some View {
+        Button(action: action) { title }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.small)
+    }
+
+    private func refine(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !isWorking else { return }
+        refinement = ""
+        Task { await model.refine(text, subject: subject, context: context) }
     }
 
     @ViewBuilder
     private var confirmButton: some View {
-        if case .result(_, let mode) = model.state {
-            Button("Insert") {
+        if showsResult {
+            Button(revises ? "Replace" : "Insert") {
                 guard let composition = model.accept() else { return }
-                onInsert(composition, mode)
+                onInsert(composition, revises ? .revise : .write)
                 close()
             }
+            .disabled(isWorking)
             .accessibilityIdentifier("write-ai-insert")
         } else {
             Button(revises ? "Revise" : "Write") {

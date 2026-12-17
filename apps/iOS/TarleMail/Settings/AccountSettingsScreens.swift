@@ -467,19 +467,43 @@ struct SwipeSettingsView: View {
 
     var body: some View {
         @Bindable var preferences = preferences
+        let single = preferences.swipeLayout == .single
         Form {
             Section {
-                ForEach(0..<LocalPreferences.leadingSlots, id: \.self) { index in
-                    picker(index == 0 ? "First Action" : "Second Action", selection: slot($preferences.leadingSwipes, index))
+                ForEach(LocalPreferences.SwipeLayout.allCases) { layout in
+                    Button {
+                        preferences.swipeLayout = layout
+                    } label: {
+                        HStack {
+                            Text(layout.title)
+                                .foregroundStyle(TMColor.primaryLabel)
+                            Spacer()
+                            if preferences.swipeLayout == layout {
+                                Image(systemName: "checkmark")
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(TMColor.accent)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(preferences.swipeLayout == layout ? .isSelected : [])
+                    .accessibilityIdentifier("swipe-layout-\(layout.rawValue)")
+                }
+            } footer: {
+                Text(single
+                    ? "Swiping a message runs the action of that side at once."
+                    : "A short swipe shows the actions, a long swipe runs the first one.")
+            }
+            Section {
+                ForEach(0..<(single ? 1 : LocalPreferences.leadingSlots), id: \.self) { index in
+                    picker(single ? "Action" : (index == 0 ? "First Action" : "Second Action"), selection: slot($preferences.leadingSwipes, index))
                 }
             } header: {
                 Text("Swipe Right")
-            } footer: {
-                Text("A long swipe runs the first action.")
             }
             Section {
-                ForEach(0..<LocalPreferences.trailingSlots, id: \.self) { index in
-                    picker(index == 0 ? "First Action" : (index == 1 ? "Second Action" : "Third Action"), selection: slot($preferences.trailingSwipes, index))
+                ForEach(0..<(single ? 1 : LocalPreferences.trailingSlots), id: \.self) { index in
+                    picker(single ? "Action" : (index == 0 ? "First Action" : (index == 1 ? "Second Action" : "Third Action")), selection: slot($preferences.trailingSwipes, index))
                 }
             } header: {
                 Text("Swipe Left")

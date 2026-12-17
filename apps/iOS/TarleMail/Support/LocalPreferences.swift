@@ -65,6 +65,21 @@ final class LocalPreferences {
         }
     }
 
+    /// Several actions per side (a short swipe shows them, a long one runs the first), or one action per side that a
+    /// swipe runs at once.
+    enum SwipeLayout: String, CaseIterable, Identifiable {
+        case several, single
+
+        var id: String { rawValue }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .several: "Several Actions"
+            case .single: "One Action per Side"
+            }
+        }
+    }
+
     static let leadingSlots = 2
     static let trailingSlots = 3
 
@@ -77,6 +92,7 @@ final class LocalPreferences {
         static let replyReminder = "tm.pref.replyReminder"
         static let leading = "tm.pref.swipe.leading"
         static let trailing = "tm.pref.swipe.trailing"
+        static let layout = "tm.pref.swipe.layout"
     }
 
     var markRead: MarkRead {
@@ -107,6 +123,12 @@ final class LocalPreferences {
     var trailingSwipes: [SwipeChoice] {
         didSet { defaults.set(trailingSwipes.map(\.rawValue), forKey: Key.trailing) }
     }
+    var swipeLayout: SwipeLayout {
+        didSet { defaults.set(swipeLayout.rawValue, forKey: Key.layout) }
+    }
+    /// The swipe slots in use: with one action per side only the first slot of each side counts.
+    var activeLeadingSwipes: [SwipeChoice] { swipeLayout == .single ? Array(leadingSwipes.prefix(1)) : leadingSwipes }
+    var activeTrailingSwipes: [SwipeChoice] { swipeLayout == .single ? Array(trailingSwipes.prefix(1)) : trailingSwipes }
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -120,11 +142,13 @@ final class LocalPreferences {
         replyReminder = defaults.string(forKey: Key.replyReminder).flatMap(ReplyReminder.init(storedName:)) ?? .off
         leadingSwipes = Self.slots(defaults, Key.leading, count: Self.leadingSlots, fallback: [.archive, .snooze])
         trailingSwipes = Self.slots(defaults, Key.trailing, count: Self.trailingSlots, fallback: [.toggleRead, .toggleFlag, .delete])
+        swipeLayout = defaults.string(forKey: Key.layout).flatMap(SwipeLayout.init(rawValue:)) ?? .several
     }
 
     func resetSwipes() {
         leadingSwipes = [.archive, .snooze]
         trailingSwipes = [.toggleRead, .toggleFlag, .delete]
+        swipeLayout = .several
     }
 
     private static func slots(_ defaults: UserDefaults, _ key: String, count: Int, fallback: [SwipeChoice]) -> [SwipeChoice] {

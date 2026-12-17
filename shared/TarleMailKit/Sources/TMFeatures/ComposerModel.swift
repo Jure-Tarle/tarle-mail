@@ -292,6 +292,8 @@ public final class ComposerModel {
         insertedHTMLSignature = signatureHTML
         insertedTextSignature = signatureText
         let lead = "<p><br></p>"
+        // A reply or forward opens with room to write: three empty lines above the signature and the original.
+        let replyLead = String(repeating: lead, count: 3)
         switch mode {
         case .new:
             htmlBody = lead + signatureHTML
@@ -304,13 +306,13 @@ public final class ComposerModel {
             let threading = ComposeBuilder.threading(for: detail)
             inReplyTo = threading.inReplyTo
             references = threading.references
-            htmlBody = lead + signatureHTML + ComposeBuilder.quoteHTML(for: detail, date: dateText)
-            textBody = "\n\n" + (signatureText.isEmpty ? "" : signatureText + "\n\n")
+            htmlBody = replyLead + signatureHTML + ComposeBuilder.quoteHTML(for: detail, date: dateText)
+            textBody = "\n\n\n\n" + (signatureText.isEmpty ? "" : signatureText + "\n\n")
                 + ComposeBuilder.quoteText(for: detail, date: dateText)
         case .forward(let detail):
             subject = ComposeBuilder.forwardSubject(detail.summary.subject)
-            htmlBody = lead + signatureHTML + ComposeBuilder.forwardHTML(for: detail, date: dateText)
-            textBody = "\n\n" + (signatureText.isEmpty ? "" : signatureText + "\n\n")
+            htmlBody = replyLead + signatureHTML + ComposeBuilder.forwardHTML(for: detail, date: dateText)
+            textBody = "\n\n\n\n" + (signatureText.isEmpty ? "" : signatureText + "\n\n")
                 + ComposeBuilder.forwardText(for: detail, date: dateText)
             attachments = detail.attachments.filter { !$0.isInline }.map {
                 ComposerAttachment(

@@ -256,6 +256,29 @@ struct ComposeWriteModelTests {
         #expect(model.state == .idle)
     }
 
+    @Test func refiningRevisesTheShownVersionAndKeepsTheEarlierOnes() async throws {
+        let http = FakeHTTP()
+        http.json("POST", "/api/v1/agent/compose", #"{"subject":"Lunch","body":"Gerne am Freitag."}"#)
+        let model = ComposeWriteModel(api: agentAPI(http), mailboxID: "mb1")
+        await model.write("Sag Anna zu", draft: "", subject: "", context: "Freitag?")
+        // The user edits the suggestion before refining it: the edit is what gets refined.
+        model.edit("Gerne am Freitag, ich bringe Wein mit.")
+        await model.refine("kürzer", subject: "", context: "Freitag?")
+        let body = try jsonBody(http.requests("POST", "/api/v1/agent/compose").last)
+        #expect(body["mode"] as? String == "revise")
+        #expect(body["body"] as? String == "Gerne am Freitag, ich bringe Wein mit.")
+        #expect(model.versions.map(\.body) == ["Gerne am Freitag, ich bringe Wein mit.", "Gerne am Freitag."])
+        #expect(model.index == 1)
+
+        model.show(0)
+        #expect(model.current?.body == "Gerne am Freitag, ich bringe Wein mit.")
+        model.show(5)
+        #expect(model.index == 0)
+        // Insert takes the version on screen, with the subject of the first one.
+        #expect(model.accept() == AgentComposition(subject: "Lunch", body: "Gerne am Freitag, ich bringe Wein mit."))
+        #expect(model.versions.isEmpty && model.state == .idle)
+    }
+
     @Test func anEmptyInstructionIsNotSent() async {
         let http = FakeHTTP()
         let model = ComposeWriteModel(api: agentAPI(http), mailboxID: "mb1")

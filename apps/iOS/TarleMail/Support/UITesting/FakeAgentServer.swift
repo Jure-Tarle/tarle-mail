@@ -86,9 +86,17 @@ final class FakeAgentServer: Sendable {
             return Self.json(200, ["settings": body])
         case (.post, "compose", 1):
             let revising = body["mode"] as? String == "revise"
+            let instruction = (body["instruction"] as? String ?? "").lowercased()
+            let revised =
+                if instruction.contains("short") || instruction.contains("kürz") { "Hi Grace, Friday works. See you then!" }
+                else if instruction.contains("formal") || instruction.contains("förml") {
+                    "Dear Ms Hopper,\n\nThank you for the invitation. Friday at noon suits me well. Could you let me know whether there is parking nearby?\n\nKind regards"
+                } else if instruction.contains("polish") {
+                    (body["body"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines) + "\n\nBest regards"
+                } else { "Hi Grace,\n\nFriday at noon works for me, and I will bring a bottle of wine. Is there parking nearby?\n\nSee you then" }
             return Self.json(200, [
                 "subject": revising ? NSNull() as Any : "Lunch on Friday",
-                "body": revising ? "Hi Grace, Friday works. See you then!" : "Hi Grace,\n\nFriday at noon works for me. Is there parking nearby?",
+                "body": revising ? revised : "Hi Grace,\n\nFriday at noon works for me. Is there parking nearby?",
             ])
         case (.post, "rewrite", 1):
             let text = body["text"] as? String ?? ""

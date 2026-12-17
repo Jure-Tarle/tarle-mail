@@ -117,15 +117,18 @@ public final class MailboxListModel {
     }
 
     /// Loads the sidebar and keeps it current until ``stop()``.
+    /// Called again while running (the view appeared again), it only reads the sidebar again. The read runs in a task
+    /// of its own: SwiftUI cancels a view's task when the view goes away for a moment, and a cancelled read left the
+    /// sidebar empty until a change came.
     public func start() async {
-        guard task == nil else { return }
+        guard task == nil else { return await Task { await self.reload() }.value }
         let changes = session.changes(of: [.mailboxes, .emails()])
         task = Task { [weak self] in
             for await _ in changes {
                 await self?.reload()
             }
         }
-        await reload()
+        await Task { await self.reload() }.value
     }
 
     public func stop() {
@@ -145,6 +148,8 @@ public final class MailboxListModel {
         let mailboxes: [Mailbox]
         do {
             mailboxes = try await session.services.store.mailboxes()
+        } catch is CancellationError {
+            return
         } catch {
             state = .failed(LoadFailure(error))
             return

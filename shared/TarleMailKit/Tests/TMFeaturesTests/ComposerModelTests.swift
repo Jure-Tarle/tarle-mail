@@ -212,6 +212,15 @@ struct ComposerModelTests {
         #expect(draft.identityId == jureIdentity.id)
     }
 
+    @Test func replyAndForwardStartWithThreeEmptyLinesToWriteIn() async throws {
+        let f = try await fixture()
+        for mode in [ComposeMode.reply(original()), .forward(original())] {
+            let model = await composer(f, mode)
+            #expect(model.htmlBody.hasPrefix("<p><br></p><p><br></p><p><br></p><div data-tm-signature"))
+            #expect(model.textBody.hasPrefix("\n\n\n\n-- \nJure"))
+        }
+    }
+
     @Test func replyAllKeepsTheOtherRecipientsAndPicksTheAddressedIdentity() async throws {
         let f = try await fixture()
         let detail = original(to: "team@example.com", cc: [EmailAddress(email: "carol@example.com"), EmailAddress(email: jureAddress)])

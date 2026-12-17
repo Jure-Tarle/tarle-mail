@@ -3,7 +3,8 @@ import Observation
 import TMServerAPI
 
 /// "Write with AI" in the composer (`POST /api/v1/agent/compose`): the user types or dictates what the mail should
-/// say. An empty draft is written new, a draft with text is revised. The result replaces nothing by itself.
+/// say. An empty draft is written new, a draft with text is revised. Each answer is kept as a version the user can edit,
+/// refine further or flip back to, as in Gmail's "Help me write". The result replaces nothing by itself.
 @Observable
 @MainActor
 public final class ComposeWriteModel {
@@ -20,10 +21,16 @@ public final class ComposeWriteModel {
     public nonisolated static let maxContext = 12_000
 
     public private(set) var state: State = .idle
+    /// The suggestions so far, oldest first; `index` is the one on screen.
+    public private(set) var versions: [AgentComposition] = []
+    public private(set) var index = 0
+
+    public var current: AgentComposition? { versions.indices.contains(index) ? versions[index] : nil }
 
     @ObservationIgnored private let api: AgentAPI
     @ObservationIgnored private let mailboxID: String
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var lastMode: AgentComposeMode = .write
 
     public init(api: AgentAPI, mailboxID: String) {
         self.api = api
@@ -48,7 +55,7 @@ public final class ComposeWriteModel {
                 let answer = try await api.compose(
                     mailboxID: mailboxID, mode: mode, instruction: instruction, body: body, subject: subject, context: quoted)
                 guard !Task.isCancelled else { return }
-                self?.state = .result(answer, mode: mode)
+                self?.add(answer, mode: mode)
             } catch is CancellationError {
             } catch {
                 guard !Task.isCancelled else { return }
@@ -59,16 +66,51 @@ public final class ComposeWriteModel {
         await work.value
     }
 
-    /// The text to put in the composer, and back to idle.
+    /// Revises the version on screen (with the user's edits) by `instruction`; the answer becomes a new version.
+    public func refine(_ instruction: String, subject: String, context: String) async {
+        guard let current else { return }
+        await write(instruction, draft: current.body, subject: subject, context: context)
+    }
+
+    /// The user changed the text of the version on screen.
+    public func edit(_ body: String) {
+        guard versions.indices.contains(index) else { return }
+        versions[index].body = body
+    }
+
+    /// Shows another version (also coming back from a new instruction); out-of-range numbers are ignored.
+    public func show(_ version: Int) {
+        guard versions.indices.contains(version) else { return }
+        index = version
+        if case .working = state { return }
+        state = .result(versions[version], mode: lastMode)
+    }
+
+    /// The version on screen to put in the composer, with the subject of the first written one; back to idle.
     public func accept() -> AgentComposition? {
-        guard case .result(let composition, _) = state else { return nil }
-        state = .idle
+        guard var composition = current else { return nil }
+        composition.subject = versions.lazy.compactMap(\.subject).first
+        dismiss()
         return composition
     }
 
-    public func dismiss() {
+    /// Back to the instruction, keeping the versions (a new instruction adds to them, like Gmail's "Recreate").
+    public func backToInstruction() {
         task?.cancel()
         task = nil
         state = .idle
+    }
+
+    public func dismiss() {
+        backToInstruction()
+        versions = []
+        index = 0
+    }
+
+    private func add(_ answer: AgentComposition, mode: AgentComposeMode) {
+        versions.append(answer)
+        index = versions.count - 1
+        lastMode = mode
+        state = .result(answer, mode: mode)
     }
 }

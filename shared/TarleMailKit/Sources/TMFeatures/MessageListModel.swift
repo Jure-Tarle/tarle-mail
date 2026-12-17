@@ -150,8 +150,9 @@ public final class MessageListModel {
     // MARK: Lifecycle
 
     /// Loads the first page and follows sync results and outbox failures until ``stop()``.
+    /// Called again while running (the view appeared again), it only reads the list again.
     public func start() async {
-        guard changesTask == nil else { return }
+        guard changesTask == nil else { return await readUncancelled() }
         let changes = session.changes(of: [.mailboxes, .emails()])
         let events = await session.services.outbox.events()
         changesTask = Task { [weak self] in
@@ -169,7 +170,14 @@ public final class MessageListModel {
         if case .mailbox(let id) = selection {
             await session.services.engine.setVisibleMailbox(id)
         }
-        await reload()
+        await readUncancelled()
+    }
+
+    /// Reads the list in a task of its own. SwiftUI cancels a view's task when the view goes away for a moment (as it
+    /// can while the app opens); a cancelled read failed, the list stayed without mail, and no change came to read it
+    /// again until the user opened the mailbox anew.
+    private func readUncancelled() async {
+        await Task { await self.reload() }.value
     }
 
     public func stop() {
@@ -253,6 +261,8 @@ public final class MessageListModel {
             lastAppliedReload = ticket
             threadSizes = sizes
             apply(fetched)
+        } catch is CancellationError {
+            // A cancelled read is no failure: the list keeps what it shows, and the next read fills it.
         } catch {
             fail(LoadFailure(error))
         }

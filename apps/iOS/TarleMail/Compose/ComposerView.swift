@@ -76,6 +76,7 @@ private struct ComposerForm: View {
     @State private var lastPersisted: Draft?
     @State private var rewriter: RewriteModel?
     @State private var writeRequest: WriteRequest?
+    @State private var aiSwipes = 0
     /// Where the passage being rewritten sits in the body, and what it said.
     @State private var rewriteTarget: RewriteTarget?
     @FocusState private var bodyFocused: Bool
@@ -131,6 +132,19 @@ private struct ComposerForm: View {
                     .padding(.horizontal, -5)
                     .accessibilityLabel("Message")
                     .accessibilityIdentifier("composer-body")
+                    .overlay(alignment: .topLeading) { if aiShortcut == .write { writeHint } }
+                    // As in Gmail: a swipe from left to right across the message writes (empty) or polishes the draft.
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 24).onEnded { value in
+                            let width = value.translation.width
+                            guard let aiShortcut, width > 110, abs(value.translation.height) < width * 0.4 else { return }
+                            aiSwipes += 1
+                            startWriting(instruction: nil, polishes: aiShortcut == .refine)
+                        })
+                    .sensoryFeedback(.success, trigger: aiSwipes)
+                    .accessibilityAction(named: aiShortcut == .refine ? Text("Refine Draft") : Text("Write with AI")) {
+                        startWriting(instruction: nil, polishes: aiShortcut == .refine)
+                    }
             }
             .padding(.horizontal)
         }
@@ -160,7 +174,7 @@ private struct ComposerForm: View {
         .sheet(item: $writeRequest) { request in
             WriteWithAISheet(
                 api: session.account.services.api.agent, mailboxID: request.mailboxID, draft: request.draft,
-                subject: model.subject, context: request.context, instruction: request.instruction
+                subject: model.subject, context: request.context, instruction: request.instruction, polishes: request.polishes
             ) { composition, _ in applyWritten(composition, replacing: request) }
         }
         .sheet(isPresented: $isPickingTemplate) {
@@ -488,14 +502,9 @@ private struct ComposerForm: View {
                 Spacer(minLength: 0)
                 barGroup {
                     if session.account.features.agent {
-                        Menu {
-                            Button(action: startWriting) {
-                                Label("Write with AI…", systemImage: "mic.badge.plus")
-                            }
-                            Divider()
-                            RewriteMenuContent { startRewrite($0, language: $1) }
-                        } label: {
-                            Label("Rewrite with AI", systemImage: "sparkles")
+                        // One tap opens Write with AI; the rewrite choices stay in More and in the sheet.
+                        Button(action: startWriting) {
+                            Label("Write with AI…", systemImage: "sparkles")
                                 .labelStyle(.iconOnly)
                                 .frame(width: 40, height: 40)
                         }
@@ -732,20 +741,44 @@ private struct ComposerForm: View {
 
     // MARK: Write with AI
 
+    /// The grey hint in the empty first line, gone as soon as the user types.
+    private var writeHint: some View {
+        Label("Swipe right to write with AI", systemImage: "sparkles")
+            .font(.body)
+            .foregroundStyle(.tertiary)
+            .padding(.top, 8)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
     /// Opens "Write with AI" for the part of the body the user wrote; signature and quoted original go along as context.
     private func startWriting() {
         startWriting(instruction: nil)
     }
 
-    /// `instruction` (from Siri) is written at once.
-    private func startWriting(instruction: String?) {
+    /// What a swipe across the message does: write while the user's part is empty, refine from 12 words on (as in
+    /// Gmail), nothing in between.
+    private var aiShortcut: AIShortcut? {
+        guard session.account.features.agent, model.selectedIdentityID?.mailboxId != nil, rewriter == nil, writeRequest == nil, didLoad else {
+            return nil
+        }
+        let plain = String(text.characters)
+        let own = plain.prefix(RewriteModel.ownLength(of: plain, openedWith: baseline?.text ?? ""))
+        let words = own.split(whereSeparator: \.isWhitespace).count
+        if words == 0 { return .write }
+        return words >= 12 ? .refine : nil
+    }
+
+    /// `instruction` (from Siri) is written at once; `polishes` (the "Refine Draft" swipe) polishes the draft at once.
+    private func startWriting(instruction: String?, polishes: Bool = false) {
         guard let mailboxID = model.selectedIdentityID?.mailboxId else { return }
         let plain = String(text.characters)
         let own = RewriteModel.ownLength(of: plain, openedWith: baseline?.text ?? "")
         let draft = String(plain.prefix(own))
         bodyFocused = false
         writeRequest = WriteRequest(
-            mailboxID: mailboxID, draft: draft, context: String(plain.dropFirst(own)), instruction: instruction)
+            mailboxID: mailboxID, draft: draft, context: String(plain.dropFirst(own)), instruction: instruction,
+            polishes: polishes)
     }
 
     /// Puts the written text in place of the user's part, if the body did not change meanwhile; fills an empty subject.
@@ -1200,6 +1233,8 @@ private struct TemplateSheet: View {
     }
 }
 
+private enum AIShortcut { case write, refine }
+
 /// What "Write with AI" works on: the user's part of the body and what follows it.
 private struct WriteRequest: Identifiable {
     let id = UUID()
@@ -1207,4 +1242,5 @@ private struct WriteRequest: Identifiable {
     let draft: String
     let context: String
     let instruction: String?
+    var polishes = false
 }

@@ -35,6 +35,22 @@ private enum RowAction: CaseIterable {
         }
     }
 
+    /// The short label under a swipe button, as Mail has it. The full title (``title(for:)``) stays for VoiceOver and
+    /// the menu: in German "Als gelesen markieren" made the button so wide that three of them covered the row, and the
+    /// swipe stopped at the edge of a long swipe.
+    func swipeTitle(for row: MessageRow) -> LocalizedStringKey {
+        switch self {
+        case .archive: "Archive"
+        case .toggleRead: row.isUnread ? "Read" : "Unread"
+        case .toggleFlag: row.isFlagged ? "Unflag" : "Flag"
+        case .snooze: "Snooze"
+        case .unsnooze: "Unsnooze"
+        case .markSpam: "Spam"
+        case .delete: "Delete"
+        case .replyWithAI: "AI Reply"
+        }
+    }
+
     func systemImage(for row: MessageRow) -> String {
         switch self {
         case .archive: "archivebox"
@@ -92,18 +108,20 @@ struct MessageRowActions: ViewModifier {
     private var offersAIReply: Bool { model.session.features.agent && !isSnoozedList }
     /// Unless the settings put "Reply with AI" in a swipe slot (a long swipe then runs it), it sits last on the leading
     /// swipe, so a long swipe keeps doing what the settings say.
+    /// With one action per side nothing is added: each side does exactly what the settings say.
     private var addsAIReplyToLeadingSwipe: Bool {
-        offersAIReply && !preferences.leadingSwipes.contains(.replyWithAI) && !preferences.trailingSwipes.contains(.replyWithAI)
+        offersAIReply && preferences.swipeLayout == .several
+            && !preferences.leadingSwipes.contains(.replyWithAI) && !preferences.trailingSwipes.contains(.replyWithAI)
     }
 
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                ForEach(swipes(preferences.leadingSwipes, unsnoozes: true), id: \.self) { swipeButton($0) }
+                ForEach(swipes(preferences.activeLeadingSwipes, unsnoozes: true), id: \.self) { swipeButton($0) }
                 if addsAIReplyToLeadingSwipe { aiReplyButton.tint(.purple) }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                ForEach(swipes(preferences.trailingSwipes, unsnoozes: false), id: \.self) { swipeButton($0) }
+                ForEach(swipes(preferences.activeTrailingSwipes, unsnoozes: false), id: \.self) { swipeButton($0) }
             }
             .contextMenu {
                 if offersAIReply { aiReplyButton }
@@ -153,8 +171,9 @@ struct MessageRowActions: ViewModifier {
         Button(role: action == .delete ? .destructive : nil) {
             run(action)
         } label: {
-            Label(action.title(for: row), systemImage: action.systemImage(for: row))
+            Label(action.swipeTitle(for: row), systemImage: action.systemImage(for: row))
         }
+        .accessibilityLabel(Text(action.title(for: row)))
         .tint(Self.tint(action))
         .accessibilityIdentifier("swipe-\(action.identifier)")
     }
@@ -163,8 +182,9 @@ struct MessageRowActions: ViewModifier {
         Button {
             onReplyWithAI(row)
         } label: {
-            Label("Reply with AI", systemImage: "sparkles")
+            Label("AI Reply", systemImage: "sparkles")
         }
+        .accessibilityLabel(Text("Reply with AI"))
         .accessibilityIdentifier("swipe-ai-reply")
     }
 

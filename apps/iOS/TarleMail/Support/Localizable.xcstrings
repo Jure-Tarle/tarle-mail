@@ -14666,16 +14666,6 @@
         }
       }
     },
-    "Change Instruction": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anweisung ändern"
-          }
-        }
-      }
-    },
     "For example: accept the invitation for Friday and ask about parking": {
       "localizations": {
         "de": {
@@ -14942,6 +14932,276 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zeigt, wer die E-Mail gesendet hat und ob die Absenderprüfungen bestanden sind"
+          }
+        }
+      }
+    },
+    "A short swipe shows the actions, a long swipe runs the first one.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurz wischen zeigt die Aktionen, lang wischen führt die erste aus."
+          }
+        }
+      }
+    },
+    "AI Reply": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "KI-Antwort"
+          }
+        }
+      }
+    },
+    "Accept": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusagen"
+          }
+        }
+      }
+    },
+    "Ask for more details": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach mehr Details fragen"
+          }
+        }
+      }
+    },
+    "Back to Suggestion": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zum Vorschlag"
+          }
+        }
+      }
+    },
+    "Decline politely": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höflich absagen"
+          }
+        }
+      }
+    },
+    "Longer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Länger"
+          }
+        }
+      }
+    },
+    "Make it friendlier": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mach es freundlicher"
+          }
+        }
+      }
+    },
+    "Make it longer and more detailed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mach es länger und ausführlicher"
+          }
+        }
+      }
+    },
+    "Make it more formal": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mach es förmlicher"
+          }
+        }
+      }
+    },
+    "Make it shorter": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mach es kürzer"
+          }
+        }
+      }
+    },
+    "New Instruction": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Anweisung"
+          }
+        }
+      }
+    },
+    "Next Version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächste Version"
+          }
+        }
+      }
+    },
+    "One Action per Side": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Aktion pro Seite"
+          }
+        }
+      }
+    },
+    "Polish": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verfeinern"
+          }
+        }
+      }
+    },
+    "Previous Version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorherige Version"
+          }
+        }
+      }
+    },
+    "Read": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelesen"
+          }
+        }
+      }
+    },
+    "Refine": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überarbeiten"
+          }
+        }
+      }
+    },
+    "Refine Draft": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entwurf verfeinern"
+          }
+        }
+      }
+    },
+    "Refine, for example: mention that I bring wine": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überarbeiten, z. B.: erwähne, dass ich Wein mitbringe"
+          }
+        }
+      }
+    },
+    "Several Actions": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehrere Aktionen"
+          }
+        }
+      }
+    },
+    "Shorter": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kürzer"
+          }
+        }
+      }
+    },
+    "Suggestion": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorschlag"
+          }
+        }
+      }
+    },
+    "Swiping a message runs the action of that side at once.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wischen über eine E-Mail führt die Aktion dieser Seite sofort aus."
+          }
+        }
+      }
+    },
+    "Unflag": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entmarkieren"
+          }
+        }
+      }
+    },
+    "Version %lld of %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %1$lld von %2$lld"
+          }
+        }
+      }
+    },
+    "Swipe right to write with AI": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach rechts wischen, um mit KI zu schreiben"
           }
         }
       }

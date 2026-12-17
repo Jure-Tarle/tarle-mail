@@ -234,6 +234,50 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(element(app, "message-e2").waitForNonExistence(timeout: 10), "the archived row is still listed")
     }
 
+    /// In German "Als gelesen markieren" made the first button so wide that the three buttons covered almost the whole
+    /// row: the swipe stopped at the edge of a long swipe, and the row stuck halfway. Short labels leave the row room.
+    func testSwipeButtonsLeaveTheRowRoomInGerman() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-uiTesting", "-uiDiscardScenes", "-uiSignedIn", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE",
+            "-uiVault", UUID().uuidString,
+        ]
+        app.launch()
+        openAllInboxes(app)
+        let row = element(app, "message-e1")
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        start.press(forDuration: 0.01, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)))
+        let read = element(app, "swipe-read")
+        XCTAssertTrue(read.waitForExistence(timeout: 5), "the swipe did not show its actions")
+        XCTAssertTrue(element(app, "swipe-flag").exists && element(app, "swipe-delete").exists, "the swipe does not show all three actions")
+        let leftmost = min(read.frame.minX, element(app, "swipe-flag").frame.minX, element(app, "swipe-delete").frame.minX)
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(leftmost, window.width * 0.4, "the swipe buttons cover most of the row")
+    }
+
+    /// Settings > Swipe Actions > One Action per Side: a swipe shows only the one action set for that side.
+    func testOneActionPerSideShowsOneSwipeAction() {
+        let app = launch(signedIn: true)
+        assertMailboxList(app)
+        openSettings(app)
+        element(app, "settings-swipes").tap()
+        let single = element(app, "swipe-layout-single")
+        XCTAssertTrue(single.waitForExistence(timeout: 10), "the swipe settings cannot switch to one action per side")
+        single.tap()
+        XCTAssertFalse(
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Second Action'")).firstMatch.exists,
+            "one action per side still offers a second action")
+        app.navigationBars.buttons.firstMatch.tap()
+        element(app, "settings-done").tap()
+        openAllInboxes(app)
+        let row = element(app, "message-e2")
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.swipeLeft()
+        XCTAssertTrue(element(app, "swipe-read").waitForExistence(timeout: 5), "the left swipe lost its action")
+        XCTAssertFalse(element(app, "swipe-flag").exists || element(app, "swipe-delete").exists, "the left swipe shows more than one action")
+    }
+
     // MARK: Conversation mode
 
     func testShowConversationsGroupsAThreadIntoOneRowWithACount() {
@@ -258,6 +302,13 @@ final class TarleMailUITests: XCTestCase {
         let app = launch(signedIn: true, deepLink: "tarlemail://account/acct-ada/mailbox/mb-personal~inbox/email/e2")
         XCTAssertTrue(element(app, "reader-subject").waitForExistence(timeout: 30))
         XCTAssertEqual(element(app, "reader-subject").label, "Kernel patch review")
+    }
+
+    /// Opening the app straight into a mailbox (a restored scene or a link) lists its mail without going back and in.
+    func testColdStartIntoAMailboxListsItsMail() {
+        let app = launch(signedIn: true, deepLink: "tarlemail://account/acct-ada/mailbox/mb-personal~inbox")
+        XCTAssertTrue(element(app, "message-e2").waitForExistence(timeout: 30), "the mailbox opened without its mail")
+        XCTAssertFalse(app.staticTexts["No messages"].exists)
     }
 
     // MARK: Hardware keyboard
@@ -733,6 +784,68 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(aiReply.waitForExistence(timeout: 5), "the reader menu has no Reply with AI")
         aiReply.tap()
         XCTAssertTrue(element(app, "write-ai-instruction").waitForExistence(timeout: 15), "the reply did not open in Write with AI")
+    }
+
+    /// Drags a finger from left to right across the upper part of the composer text.
+    private func swipeRightAcross(_ editor: XCUIElement) {
+        let start = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.05))
+        let end = editor.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.05))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0)
+    }
+
+    func testSwipeAcrossAnEmptyReplyWritesRefinesAndInserts() {
+        let app = launch(signedIn: true, agent: true)
+        openAllInboxes(app)
+        element(app, "message-e2").tap()
+        XCTAssertTrue(element(app, "reader-subject").waitForExistence(timeout: 20))
+        element(app, "reader-reply").tap()
+        let editor = app.textViews["composer-body"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15), "the reply did not open")
+        XCTAssertTrue((editor.value as? String ?? "").hasPrefix("\n\n\n"), "the reply does not start with three empty lines")
+        swipeRightAcross(editor)
+        let instruction = element(app, "write-ai-instruction")
+        XCTAssertTrue(instruction.waitForExistence(timeout: 10), "the swipe across the empty reply did not open Write with AI")
+        instruction.tap()
+        instruction.typeText("Say yes")
+        element(app, "write-ai-go").tap()
+        let result = element(app, "write-ai-result")
+        XCTAssertTrue(result.waitForExistence(timeout: 10), "no suggestion came back")
+        XCTAssertEqual(element(app, "write-ai-version").exists, false, "a single suggestion shows a version counter")
+
+        app.buttons["Shorter"].tap()
+        let version = element(app, "write-ai-version")
+        XCTAssertTrue(version.waitForExistence(timeout: 10), "refining did not keep the first version")
+        XCTAssertEqual(version.label, "Version 2 of 2")
+        XCTAssertEqual(result.value as? String, "Hi Grace, Friday works. See you then!")
+        app.buttons["Previous Version"].tap()
+        XCTAssertEqual(version.label, "Version 1 of 2")
+        app.buttons["Next Version"].tap()
+        keepScreenshot(app, "write-ai-version-2")
+
+        element(app, "write-ai-insert").tap()
+        XCTAssertTrue(instruction.waitForNonExistence(timeout: 5), "the sheet stayed open")
+        XCTAssertTrue(
+            (editor.value as? String ?? "").hasPrefix("Hi Grace, Friday works. See you then!"),
+            "the shown version was not inserted: \(editor.value ?? "")")
+    }
+
+    func testSwipeAcrossALongDraftOffersARefinedVersion() {
+        let app = launch(signedIn: true, agent: true)
+        assertMailboxList(app)
+        app.tapComposeButton()
+        let editor = app.textViews["composer-body"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 15), "the composer did not open")
+        editor.tap()
+        editor.typeText("hi grace friday at noon works for me and i would like to know if there is parking near the place")
+        swipeRightAcross(editor)
+        let result = element(app, "write-ai-result")
+        XCTAssertTrue(result.waitForExistence(timeout: 10), "the swipe across the draft did not refine it")
+        XCTAssertTrue((result.value as? String ?? "").hasSuffix("Best regards"), "the refined draft is not shown")
+        let replace = element(app, "write-ai-insert")
+        XCTAssertEqual(replace.label, "Replace")
+        replace.tap()
+        XCTAssertTrue(result.waitForNonExistence(timeout: 5), "the sheet stayed open")
+        XCTAssertTrue((editor.value as? String ?? "").contains("Best regards"), "the draft was not replaced: \(editor.value ?? "")")
     }
 
     func testSwipeSettingPutsReplyWithAIOnTheLongSwipe() {
