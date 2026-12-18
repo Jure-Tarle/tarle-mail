@@ -12,6 +12,8 @@ Queues, Workers AI. Live at mail.tarle.de behind Cloudflare Access.
 - Typecheck: `npx tsc --noEmit`. Lint: `npm run lint` (`vp lint`, warnings are pre-existing).
 - Unit tests: `node --test tests/*.test.mjs` (there is no `npm test`). E2E: `npm run test:e2e`
   (Playwright, `tests/e2e`).
+- The migration bundle `src/lib/migrations/bundle*.json` is generated and git-ignored: run
+  `npm run db:bundle` after pulling a new migration, or the bundle test fails.
 - The vite dev server cannot reach remote bindings (Workers AI); verify AI features with a throwaway
   worker under `wrangler dev --remote`.
 
