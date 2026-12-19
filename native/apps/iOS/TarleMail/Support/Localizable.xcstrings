@@ -3953,17 +3953,6 @@
         }
       }
     },
-    "Enter your password and the 6-digit code of your authenticator app, or a recovery code. The administration stays unlocked for 12 hours.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gib dein Passwort und den 6-stelligen Code deiner Authenticator-App oder einen Wiederherstellungscode ein. Die Verwaltung bleibt 12 Stunden entsperrt."
-          }
-        }
-      }
-    },
     "Enter your password.": {
       "extractionState": "manual",
       "localizations": {
@@ -4136,17 +4125,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erstes Öffnen"
-          }
-        }
-      }
-    },
-    "First Action": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erste Aktion"
           }
         }
       }
@@ -9013,17 +8991,6 @@
         }
       }
     },
-    "Second Action": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zweite Aktion"
-          }
-        }
-      }
-    },
     "Second factor": {
       "extractionState": "manual",
       "localizations": {
@@ -11110,17 +11077,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese beiden Einstellungen bleiben auf diesem Gerät."
-          }
-        }
-      }
-    },
-    "Third Action": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dritte Aktion"
           }
         }
       }
@@ -14936,16 +14892,6 @@
         }
       }
     },
-    "A short swipe shows the actions, a long swipe runs the first one.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kurz wischen zeigt die Aktionen, lang wischen führt die erste aus."
-          }
-        }
-      }
-    },
     "AI Reply": {
       "localizations": {
         "de": {
@@ -15066,16 +15012,6 @@
         }
       }
     },
-    "One Action per Side": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eine Aktion pro Seite"
-          }
-        }
-      }
-    },
     "Polish": {
       "localizations": {
         "de": {
@@ -15136,16 +15072,6 @@
         }
       }
     },
-    "Several Actions": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mehrere Aktionen"
-          }
-        }
-      }
-    },
     "Shorter": {
       "localizations": {
         "de": {
@@ -15162,16 +15088,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vorschlag"
-          }
-        }
-      }
-    },
-    "Swiping a message runs the action of that side at once.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wischen über eine E-Mail führt die Aktion dieser Seite sofort aus."
           }
         }
       }
@@ -15202,6 +15118,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nach rechts wischen, um mit KI zu schreiben"
+          }
+        }
+      }
+    },
+    "Swiping a message from left to right runs this action.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du über eine E-Mail von links nach rechts wischst, wird diese Aktion ausgeführt."
+          }
+        }
+      }
+    },
+    "Swiping a message from right to left runs this action.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du über eine E-Mail von rechts nach links wischst, wird diese Aktion ausgeführt."
+          }
+        }
+      }
+    },
+    "Enter Password Again": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwort erneut eingeben"
+          }
+        }
+      }
+    },
+    "Enter your password. Next you enter a code.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib dein Passwort ein. Danach gibst du einen Code ein."
+          }
+        }
+      }
+    },
+    "Enter the 6-digit code of your authenticator app, or a recovery code. The administration stays unlocked for 12 hours.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib den 6-stelligen Code deiner Authenticator-App oder einen Wiederherstellungscode ein. Die Verwaltung bleibt 12 Stunden entsperrt."
           }
         }
       }

@@ -467,46 +467,22 @@ struct SwipeSettingsView: View {
 
     var body: some View {
         @Bindable var preferences = preferences
-        let single = preferences.swipeLayout == .single
         Form {
             Section {
-                ForEach(LocalPreferences.SwipeLayout.allCases) { layout in
-                    Button {
-                        preferences.swipeLayout = layout
-                    } label: {
-                        HStack {
-                            Text(layout.title)
-                                .foregroundStyle(TMColor.primaryLabel)
-                            Spacer()
-                            if preferences.swipeLayout == layout {
-                                Image(systemName: "checkmark")
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(TMColor.accent)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityAddTraits(preferences.swipeLayout == layout ? .isSelected : [])
-                    .accessibilityIdentifier("swipe-layout-\(layout.rawValue)")
-                }
-            } footer: {
-                Text(single
-                    ? "Swiping a message runs the action of that side at once."
-                    : "A short swipe shows the actions, a long swipe runs the first one.")
-            }
-            Section {
-                ForEach(0..<(single ? 1 : LocalPreferences.leadingSlots), id: \.self) { index in
-                    picker(single ? "Action" : (index == 0 ? "First Action" : "Second Action"), selection: slot($preferences.leadingSwipes, index))
-                }
+                picker(selection: $preferences.leadingSwipe)
+                    .accessibilityIdentifier("swipe-leading")
             } header: {
                 Text("Swipe Right")
+            } footer: {
+                Text("Swiping a message from left to right runs this action.")
             }
             Section {
-                ForEach(0..<(single ? 1 : LocalPreferences.trailingSlots), id: \.self) { index in
-                    picker(single ? "Action" : (index == 0 ? "First Action" : (index == 1 ? "Second Action" : "Third Action")), selection: slot($preferences.trailingSwipes, index))
-                }
+                picker(selection: $preferences.trailingSwipe)
+                    .accessibilityIdentifier("swipe-trailing")
             } header: {
                 Text("Swipe Left")
+            } footer: {
+                Text("Swiping a message from right to left runs this action.")
             }
             Section {
                 Button("Reset to Defaults") { preferences.resetSwipes() }
@@ -519,16 +495,10 @@ struct SwipeSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func picker(_ title: LocalizedStringKey, selection: Binding<LocalPreferences.SwipeChoice>) -> some View {
-        Picker(title, selection: selection) {
+    private func picker(selection: Binding<LocalPreferences.SwipeChoice>) -> some View {
+        Picker("Action", selection: selection) {
             ForEach(LocalPreferences.SwipeChoice.allCases.filter { ($0 != .snooze || session.features.extras) && ($0 != .replyWithAI || session.features.agent) }) { Text($0.title).tag($0) }
         }
-    }
-
-    private func slot(_ choices: Binding<[LocalPreferences.SwipeChoice]>, _ index: Int) -> Binding<LocalPreferences.SwipeChoice> {
-        Binding(
-            get: { choices.wrappedValue.indices.contains(index) ? choices.wrappedValue[index] : .none },
-            set: { choices.wrappedValue[index] = $0 })
     }
 }
 

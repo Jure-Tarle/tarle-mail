@@ -65,24 +65,6 @@ final class LocalPreferences {
         }
     }
 
-    /// Several actions per side (a short swipe shows them, a long one runs the first), or one action per side that a
-    /// swipe runs at once.
-    enum SwipeLayout: String, CaseIterable, Identifiable {
-        case several, single
-
-        var id: String { rawValue }
-
-        var title: LocalizedStringKey {
-            switch self {
-            case .several: "Several Actions"
-            case .single: "One Action per Side"
-            }
-        }
-    }
-
-    static let leadingSlots = 2
-    static let trailingSlots = 3
-
     private enum Key {
         static let markRead = "tm.pref.markRead"
         static let previewLines = "tm.pref.previewLines"
@@ -90,9 +72,11 @@ final class LocalPreferences {
         static let showsConversations = "tm.pref.showsConversations"
         static let composeFormat = "tm.pref.composeFormat"
         static let replyReminder = "tm.pref.replyReminder"
-        static let leading = "tm.pref.swipe.leading"
-        static let trailing = "tm.pref.swipe.trailing"
-        static let layout = "tm.pref.swipe.layout"
+        static let leading = "tm.pref.swipe.right"
+        static let trailing = "tm.pref.swipe.left"
+        /// The keys of the earlier menus of several actions per side; their values are dropped, so everyone starts
+        /// with the new defaults.
+        static let retired = ["tm.pref.swipe.leading", "tm.pref.swipe.trailing", "tm.pref.swipe.layout"]
     }
 
     var markRead: MarkRead {
@@ -117,18 +101,17 @@ final class LocalPreferences {
     var replyReminder: ReplyReminder {
         didSet { defaults.set(replyReminder.storedName, forKey: Key.replyReminder) }
     }
-    var leadingSwipes: [SwipeChoice] {
-        didSet { defaults.set(leadingSwipes.map(\.rawValue), forKey: Key.leading) }
+    /// What a swipe from left to right does. One action per side: a menu of several made a long swipe stop halfway
+    /// and run the wrong action.
+    var leadingSwipe: SwipeChoice {
+        didSet { defaults.set(leadingSwipe.rawValue, forKey: Key.leading) }
     }
-    var trailingSwipes: [SwipeChoice] {
-        didSet { defaults.set(trailingSwipes.map(\.rawValue), forKey: Key.trailing) }
+    /// What a swipe from right to left does.
+    var trailingSwipe: SwipeChoice {
+        didSet { defaults.set(trailingSwipe.rawValue, forKey: Key.trailing) }
     }
-    var swipeLayout: SwipeLayout {
-        didSet { defaults.set(swipeLayout.rawValue, forKey: Key.layout) }
-    }
-    /// The swipe slots in use: with one action per side only the first slot of each side counts.
-    var activeLeadingSwipes: [SwipeChoice] { swipeLayout == .single ? Array(leadingSwipes.prefix(1)) : leadingSwipes }
-    var activeTrailingSwipes: [SwipeChoice] { swipeLayout == .single ? Array(trailingSwipes.prefix(1)) : trailingSwipes }
+    static let defaultLeadingSwipe = SwipeChoice.toggleRead
+    static let defaultTrailingSwipe = SwipeChoice.delete
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -140,20 +123,13 @@ final class LocalPreferences {
         showsConversations = defaults.bool(forKey: Key.showsConversations)
         composeFormat = defaults.string(forKey: Key.composeFormat).flatMap(ComposeFormat.init(rawValue:)) ?? .rich
         replyReminder = defaults.string(forKey: Key.replyReminder).flatMap(ReplyReminder.init(storedName:)) ?? .off
-        leadingSwipes = Self.slots(defaults, Key.leading, count: Self.leadingSlots, fallback: [.archive, .snooze])
-        trailingSwipes = Self.slots(defaults, Key.trailing, count: Self.trailingSlots, fallback: [.toggleRead, .toggleFlag, .delete])
-        swipeLayout = defaults.string(forKey: Key.layout).flatMap(SwipeLayout.init(rawValue:)) ?? .several
+        Key.retired.forEach(defaults.removeObject(forKey:))
+        leadingSwipe = defaults.string(forKey: Key.leading).flatMap(SwipeChoice.init(rawValue:)) ?? Self.defaultLeadingSwipe
+        trailingSwipe = defaults.string(forKey: Key.trailing).flatMap(SwipeChoice.init(rawValue:)) ?? Self.defaultTrailingSwipe
     }
 
     func resetSwipes() {
-        leadingSwipes = [.archive, .snooze]
-        trailingSwipes = [.toggleRead, .toggleFlag, .delete]
-        swipeLayout = .several
-    }
-
-    private static func slots(_ defaults: UserDefaults, _ key: String, count: Int, fallback: [SwipeChoice]) -> [SwipeChoice] {
-        guard let stored = defaults.stringArray(forKey: key) else { return fallback }
-        let choices = stored.compactMap(SwipeChoice.init(rawValue:))
-        return Array((choices + Array(repeating: .none, count: count)).prefix(count))
+        leadingSwipe = Self.defaultLeadingSwipe
+        trailingSwipe = Self.defaultTrailingSwipe
     }
 }

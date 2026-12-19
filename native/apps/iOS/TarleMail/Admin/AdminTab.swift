@@ -188,55 +188,26 @@ struct AccountUsernameField: View {
     }
 }
 
-/// Password and authenticator code for the 12-hour admin token. A rate limit shows the seconds left.
+/// Password and authenticator code for the 12-hour admin token, in two steps: first the password, then the code.
+/// On one form Password AutoFill took the code field for the username; with the code on a step of its own, the code
+/// field is left to the one-time code suggestion. Both go to the server together once the code is in. A rate limit
+/// shows the seconds left.
 struct AdminUnlockSheet: View {
     let workspace: AdminWorkspace
     @State private var password = ""
     @State private var code = ""
-    @FocusState private var field: Field?
+    @State private var step = Step.password
+    @FocusState private var field: Step?
 
-    private enum Field { case password, code }
+    private enum Step { case password, code }
 
     var body: some View {
         let unlock = workspace.unlock
         NavigationStack {
             Form {
-                if unlock.state == .relocked {
-                    Section {
-                        Label(
-                            "The administration was locked: the time ran out, or you signed in somewhere else.",
-                            systemImage: "lock.trianglebadge.exclamationmark"
-                        )
-                        .foregroundStyle(TMColor.warning)
-                        .accessibilityIdentifier("admin.unlock.relocked")
-                    }
-                }
-                Section {
-                    AccountUsernameField(email: workspace.session.account.email, identifier: "admin.unlock.account")
-                    SecureField("Password", text: $password)
-                        .textContentType(.password)
-                        .focused($field, equals: .password)
-                        .submitLabel(.next)
-                        .onSubmit { field = .code }
-                        .accessibilityIdentifier("admin.unlock.password")
-                    TextField("Code", text: $code)
-                        .textContentType(.oneTimeCode)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($field, equals: .code)
-                        .submitLabel(.go)
-                        .onSubmit { Task { await submit() } }
-                        .accessibilityIdentifier("admin.unlock.code")
-                } footer: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Enter your password and the 6-digit code of your authenticator app, or a recovery code. The administration stays unlocked for 12 hours.")
-                        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                            if let wait = unlock.retryRemaining(at: timeline.date) {
-                                Label("Try again in \(Int(wait.rounded(.up))) seconds.", systemImage: "hourglass")
-                                    .accessibilityIdentifier("admin.unlock.countdown")
-                            }
-                        }
-                    }
+                switch step {
+                case .password: passwordStep(unlock)
+                case .code: codeStep(unlock)
                 }
                 if unlock.problem != nil {
                     Section { AdminProblemLabel(problem: unlock.problem, identifier: "admin.unlock.problem") }
@@ -250,23 +221,99 @@ struct AdminUnlockSheet: View {
                         .accessibilityIdentifier("admin.unlock.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    // Re-read every second, so the button comes back when a rate limit has run out.
-                    TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                        HStack {
-                            if unlock.isUnlocking { ProgressView() }
-                            Button("Unlock") { Task { await submit() } }
-                                .disabled(password.isEmpty || code.isEmpty || unlock.isUnlocking || unlock.retryRemaining(at: timeline.date) != nil)
-                                .accessibilityIdentifier("admin.unlock.submit")
+                    switch step {
+                    case .password:
+                        Button("Next", action: showCodeStep)
+                            .disabled(password.isEmpty)
+                            .accessibilityIdentifier("admin.unlock.next")
+                    case .code:
+                        // Re-read every second, so the button comes back when a rate limit has run out.
+                        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                            HStack {
+                                if unlock.isUnlocking { ProgressView() }
+                                Button("Unlock") { Task { await submit() } }
+                                    .disabled(code.isEmpty || unlock.isUnlocking || unlock.retryRemaining(at: timeline.date) != nil)
+                                    .accessibilityIdentifier("admin.unlock.submit")
+                            }
                         }
                     }
                 }
             }
-            .onAppear { field = .password }
+            .onAppear { field = step }
+            .onChange(of: step) { _, step in field = step }
         }
         .presentationDetents([.large])
     }
 
+    @ViewBuilder
+    private func passwordStep(_ unlock: AdminUnlockModel) -> some View {
+        if unlock.state == .relocked {
+            Section {
+                Label(
+                    "The administration was locked: the time ran out, or you signed in somewhere else.",
+                    systemImage: "lock.trianglebadge.exclamationmark"
+                )
+                .foregroundStyle(TMColor.warning)
+                .accessibilityIdentifier("admin.unlock.relocked")
+            }
+        }
+        Section {
+            AccountUsernameField(email: workspace.session.account.email, identifier: "admin.unlock.account")
+            SecureField("Password", text: $password)
+                .textContentType(.password)
+                .focused($field, equals: .password)
+                .submitLabel(.next)
+                .onSubmit(showCodeStep)
+                .accessibilityIdentifier("admin.unlock.password")
+        } footer: {
+            Text("Enter your password. Next you enter a code.")
+        }
+    }
+
+    @ViewBuilder
+    private func codeStep(_ unlock: AdminUnlockModel) -> some View {
+        Section {
+            // As on the second step of the sign-in: the account as the username, so AutoFill leaves the code field
+            // to the verification code Passwords keeps for this account.
+            AccountUsernameField(email: workspace.session.account.email, identifier: "admin.unlock.account")
+            TextField("Code", text: $code)
+                .textContentType(.oneTimeCode)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($field, equals: .code)
+                .submitLabel(.go)
+                .onSubmit { Task { await submit() } }
+                .accessibilityIdentifier("admin.unlock.code")
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Enter the 6-digit code of your authenticator app, or a recovery code. The administration stays unlocked for 12 hours.")
+                TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                    if let wait = unlock.retryRemaining(at: timeline.date) {
+                        Label("Try again in \(Int(wait.rounded(.up))) seconds.", systemImage: "hourglass")
+                            .accessibilityIdentifier("admin.unlock.countdown")
+                    }
+                }
+            }
+        }
+        Section {
+            Button("Enter Password Again") {
+                code = ""
+                password = ""
+                unlock.clearProblem()
+                step = .password
+            }
+            .accessibilityIdentifier("admin.unlock.back")
+        }
+    }
+
+    private func showCodeStep() {
+        guard !password.isEmpty else { return }
+        workspace.unlock.clearProblem()
+        step = .code
+    }
+
     private func submit() async {
+        guard !code.isEmpty else { return }
         guard await workspace.performUnlock(password: password, code: code) else {
             code = ""
             field = .code
@@ -274,5 +321,6 @@ struct AdminUnlockSheet: View {
         }
         password = ""
         code = ""
+        step = .password
     }
 }

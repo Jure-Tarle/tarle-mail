@@ -222,60 +222,54 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(element(app, "message-e5").waitForNonExistence(timeout: 10), "the archived row is still listed")
     }
 
-    func testSwipeArchiveRemovesRow() {
+    func testSwipeLeftDeletesRow() {
         let app = launch(signedIn: true)
         openAllInboxes(app)
         let row = element(app, "message-e2")
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.swipeRight()
-        let archive = app.buttons["Archive"]
-        XCTAssertTrue(archive.waitForExistence(timeout: 5), "swipe did not reveal Archive")
-        archive.tap()
-        XCTAssertTrue(element(app, "message-e2").waitForNonExistence(timeout: 10), "the archived row is still listed")
+        row.swipeLeft()
+        let delete = element(app, "swipe-delete")
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "the left swipe did not reveal Delete")
+        delete.tap()
+        XCTAssertTrue(element(app, "message-e2").waitForNonExistence(timeout: 10), "the deleted row is still listed")
     }
 
-    /// In German "Als gelesen markieren" made the first button so wide that the three buttons covered almost the whole
-    /// row: the swipe stopped at the edge of a long swipe, and the row stuck halfway. Short labels leave the row room.
-    func testSwipeButtonsLeaveTheRowRoomInGerman() {
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-uiTesting", "-uiDiscardScenes", "-uiSignedIn", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE",
-            "-uiVault", UUID().uuidString,
-        ]
-        app.launch()
+    /// One action per side: a menu of three made a long swipe stop halfway and run the wrong action. By default a
+    /// swipe to the right marks read or unread, a swipe to the left deletes.
+    func testEachSwipeShowsOnlyItsOneAction() {
+        let app = launch(signedIn: true)
         openAllInboxes(app)
-        let row = element(app, "message-e1")
+        let row = element(app, "message-e2")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
-        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
-        start.press(forDuration: 0.01, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)))
-        let read = element(app, "swipe-read")
-        XCTAssertTrue(read.waitForExistence(timeout: 5), "the swipe did not show its actions")
-        XCTAssertTrue(element(app, "swipe-flag").exists && element(app, "swipe-delete").exists, "the swipe does not show all three actions")
-        let leftmost = min(read.frame.minX, element(app, "swipe-flag").frame.minX, element(app, "swipe-delete").frame.minX)
-        let window = app.windows.firstMatch.frame
-        XCTAssertGreaterThan(leftmost, window.width * 0.4, "the swipe buttons cover most of the row")
+        row.swipeRight()
+        XCTAssertTrue(element(app, "swipe-read").waitForExistence(timeout: 5), "the right swipe lost Read")
+        XCTAssertFalse(element(app, "swipe-archive").exists || element(app, "swipe-snooze").exists, "the right swipe shows more than one action")
+        app.tap()
+        row.swipeLeft()
+        XCTAssertTrue(element(app, "swipe-delete").waitForExistence(timeout: 5), "the left swipe lost Delete")
+        XCTAssertFalse(element(app, "swipe-read").exists || element(app, "swipe-flag").exists, "the left swipe shows more than one action")
     }
 
-    /// Settings > Swipe Actions > One Action per Side: a swipe shows only the one action set for that side.
-    func testOneActionPerSideShowsOneSwipeAction() {
+    /// Settings > Swipe Actions: the action chosen for a side is the one its swipe shows.
+    func testSwipeSettingChangesTheLeftSwipe() {
         let app = launch(signedIn: true)
         assertMailboxList(app)
         openSettings(app)
         element(app, "settings-swipes").tap()
-        let single = element(app, "swipe-layout-single")
-        XCTAssertTrue(single.waitForExistence(timeout: 10), "the swipe settings cannot switch to one action per side")
-        single.tap()
-        XCTAssertFalse(
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Second Action'")).firstMatch.exists,
-            "one action per side still offers a second action")
+        let left = element(app, "swipe-trailing")
+        XCTAssertTrue(left.waitForExistence(timeout: 10), "the swipe settings did not open")
+        left.tap()
+        let archive = menuEntry(app, "Archive")
+        XCTAssertTrue(archive.waitForExistence(timeout: 5), "Archive is not a swipe choice")
+        archive.tap()
         app.navigationBars.buttons.firstMatch.tap()
         element(app, "settings-done").tap()
         openAllInboxes(app)
         let row = element(app, "message-e2")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.swipeLeft()
-        XCTAssertTrue(element(app, "swipe-read").waitForExistence(timeout: 5), "the left swipe lost its action")
-        XCTAssertFalse(element(app, "swipe-flag").exists || element(app, "swipe-delete").exists, "the left swipe shows more than one action")
+        XCTAssertTrue(element(app, "swipe-archive").waitForExistence(timeout: 5), "the left swipe does not archive")
+        XCTAssertFalse(element(app, "swipe-delete").exists, "the left swipe still deletes")
     }
 
     // MARK: Conversation mode
@@ -657,7 +651,7 @@ final class TarleMailUITests: XCTestCase {
         unread.tap()
         let result = element(app, "message-e1")
         XCTAssertTrue(result.waitForExistence(timeout: 15), "an unread message is missing")
-        result.swipeLeft()
+        result.swipeRight()
         XCTAssertTrue(app.buttons["Mark as Read"].waitForExistence(timeout: 5), "a search result has no swipe actions")
         app.buttons["Mark as Read"].tap()
 
@@ -753,12 +747,12 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(element(app, "settings-general").waitForExistence(timeout: 10), "the settings sheet did not open")
     }
 
-    func testReplyWithAIBySwipeOpensTheReplyInWriteWithAI() {
+    func testReplyWithAIFromTheMenuOpensTheReplyInWriteWithAI() {
         let app = launch(signedIn: true, agent: true)
         openAllInboxes(app)
-        element(app, "message-e2").swipeRight()
+        element(app, "message-e2").press(forDuration: 1.2)
         let aiReply = app.buttons["Reply with AI"]
-        XCTAssertTrue(aiReply.waitForExistence(timeout: 5), "the swipe has no Reply with AI")
+        XCTAssertTrue(aiReply.waitForExistence(timeout: 5), "the menu has no Reply with AI")
         aiReply.tap()
         let instruction = element(app, "write-ai-instruction")
         XCTAssertTrue(instruction.waitForExistence(timeout: 15), "the reply did not open in Write with AI")
@@ -853,9 +847,9 @@ final class TarleMailUITests: XCTestCase {
         assertMailboxList(app)
         openSettings(app)
         element(app, "settings-swipes").tap()
-        let first = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'First Action'")).firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 10), "the swipe settings did not open")
-        first.tap()
+        let right = element(app, "swipe-leading")
+        XCTAssertTrue(right.waitForExistence(timeout: 10), "the swipe settings did not open")
+        right.tap()
         let choice = menuEntry(app, "Reply with AI")
         XCTAssertTrue(choice.waitForExistence(timeout: 5), "Reply with AI is not a swipe choice")
         choice.tap()
@@ -888,12 +882,12 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue((editor.value as? String ?? "").hasPrefix("Hi Grace,"), "the reply was not written")
     }
 
-    func testSnoozeBySwipeAppearsInSnoozedAndComesBack() {
+    func testSnoozeAppearsInSnoozedAndComesBackBySwipe() {
         let app = launch(signedIn: true)
         openAllInboxes(app)
-        element(app, "message-e2").swipeRight()
-        let snooze = app.buttons["Snooze"]
-        XCTAssertTrue(snooze.waitForExistence(timeout: 5), "the swipe has no Snooze")
+        element(app, "message-e2").press(forDuration: 1.2)
+        let snooze = element(app, "menu-snooze")
+        XCTAssertTrue(snooze.waitForExistence(timeout: 5), "the menu has no Snooze")
         snooze.tap()
         let tomorrow = element(app, "snooze-tomorrow")
         XCTAssertTrue(tomorrow.waitForExistence(timeout: 10), "the snooze sheet did not open")
@@ -902,7 +896,7 @@ final class TarleMailUITests: XCTestCase {
         backToMailboxList(app)
         openFavorite(app, "snoozed")
         XCTAssertTrue(element(app, "message-e2").waitForExistence(timeout: 20), "the snoozed message is not in Snoozed")
-        // The same swipe takes it back.
+        // A swipe to the right takes it back.
         element(app, "message-e2").swipeRight()
         let unsnooze = app.buttons["Unsnooze"]
         XCTAssertTrue(unsnooze.waitForExistence(timeout: 5), "the Snoozed list has no Unsnooze")
@@ -1000,9 +994,10 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertFalse(app.tab(.contacts, "Contacts").exists, "a mail-only account has a Contacts tab")
         XCTAssertFalse(element(app, "mailbox-favorite:snoozed").exists, "a mail-only account has a Snoozed list")
         openAllInboxes(app)
-        element(app, "message-e2").swipeRight()
-        XCTAssertTrue(app.buttons["Archive"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Snooze"].exists, "a mail-only account can snooze")
+        element(app, "message-e2").press(forDuration: 1.2)
+        XCTAssertTrue(element(app, "menu-archive").waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, "menu-snooze").exists, "a mail-only account can snooze")
+        app.tap()
         backToMailboxList(app)
         openSettings(app)
         scrollTo(element(app, "settings-security"), in: app)
@@ -1200,7 +1195,10 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertTrue(password.waitForExistence(timeout: 15), "the unlock sheet did not open")
         password.tap()
         password.typeText("correct-horse")
+        app.buttons["admin.unlock.next"].tap()
         let codeField = app.textFields["admin.unlock.code"]
+        XCTAssertTrue(codeField.waitForExistence(timeout: 5), "the code step did not follow the password")
+        XCTAssertFalse(app.secureTextFields["admin.unlock.password"].exists, "the code step still shows the password field")
         codeField.tap()
         codeField.typeText(code)
         app.buttons["admin.unlock.submit"].tap()
