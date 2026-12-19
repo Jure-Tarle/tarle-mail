@@ -282,7 +282,9 @@ final class AccessibilityLocalizationUITests: XCTestCase {
         try inspect(app, "8 administration unlock", audit: types)
         password.tap()
         password.typeText("correct-horse")
+        app.buttons["admin.unlock.next"].tap()
         let code = app.textFields["admin.unlock.code"]
+        require(code, "the code step")
         code.tap()
         code.typeText("123456")
         app.buttons["admin.unlock.submit"].tap()

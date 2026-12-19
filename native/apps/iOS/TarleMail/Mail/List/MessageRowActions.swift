@@ -89,7 +89,7 @@ private enum RowAction: CaseIterable {
     }
 }
 
-/// Swipe actions (as set in the settings; right: archive and snooze, left: read, flag and delete by default), a
+/// One swipe action per side (as set in the settings; to the right: read or unread, to the left: delete by default), a
 /// context menu with a preview, and the same actions for VoiceOver. An action the user's right does not allow is
 /// left out of the swipes and disabled in the menu. In the Snoozed list the only action is Unsnooze.
 struct MessageRowActions: ViewModifier {
@@ -106,22 +106,14 @@ struct MessageRowActions: ViewModifier {
     private var isSnoozedList: Bool { model.selection == .snoozed }
     private var hasExtras: Bool { model.session.features.extras }
     private var offersAIReply: Bool { model.session.features.agent && !isSnoozedList }
-    /// Unless the settings put "Reply with AI" in a swipe slot (a long swipe then runs it), it sits last on the leading
-    /// swipe, so a long swipe keeps doing what the settings say.
-    /// With one action per side nothing is added: each side does exactly what the settings say.
-    private var addsAIReplyToLeadingSwipe: Bool {
-        offersAIReply && preferences.swipeLayout == .several
-            && !preferences.leadingSwipes.contains(.replyWithAI) && !preferences.trailingSwipes.contains(.replyWithAI)
-    }
 
     func body(content: Content) -> some View {
         content
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                ForEach(swipes(preferences.activeLeadingSwipes, unsnoozes: true), id: \.self) { swipeButton($0) }
-                if addsAIReplyToLeadingSwipe { aiReplyButton.tint(.purple) }
+                if let action = swipe(preferences.leadingSwipe, unsnoozes: true) { swipeButton(action) }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                ForEach(swipes(preferences.activeTrailingSwipes, unsnoozes: false), id: \.self) { swipeButton($0) }
+                if let action = swipe(preferences.trailingSwipe, unsnoozes: false) { swipeButton(action) }
             }
             .contextMenu {
                 if offersAIReply { aiReplyButton }
@@ -152,14 +144,10 @@ struct MessageRowActions: ViewModifier {
             }
     }
 
-    /// The actions of the swipe slots that apply to this row, each once. The Snoozed list swipes right to unsnooze.
-    private func swipes(_ choices: [LocalPreferences.SwipeChoice], unsnoozes: Bool) -> [RowAction] {
-        if isSnoozedList { return unsnoozes && isAvailable(.unsnooze) ? [.unsnooze] : [] }
-        var result: [RowAction] = []
-        for action in choices.compactMap(RowAction.init) where isAvailable(action) && !result.contains(action) {
-            result.append(action)
-        }
-        return result
+    /// The action of a side, if it applies to this row. The Snoozed list swipes right to unsnooze.
+    private func swipe(_ choice: LocalPreferences.SwipeChoice, unsnoozes: Bool) -> RowAction? {
+        if isSnoozedList { return unsnoozes && isAvailable(.unsnooze) ? .unsnooze : nil }
+        return RowAction(choice).flatMap { isAvailable($0) ? $0 : nil }
     }
 
     private var menuActions: [RowAction] {
