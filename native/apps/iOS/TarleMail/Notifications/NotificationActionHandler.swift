@@ -35,14 +35,14 @@ struct NotificationActionHandler {
             switch action {
             case NotificationRoute.Action.markRead:
                 try await outbox.setKeywords(emailId: email.id, add: [.seen])
-            case NotificationRoute.Action.archive:
+            case NotificationRoute.Action.delete:
+                // As Delete in the list: the mail moves to the Trash (from the Trash it is gone for good).
                 guard let from = Self.sourceMailbox(of: email, hint: userInfo[NotificationRoute.Key.mailbox]) else {
                     return .notFound
                 }
                 let capabilities = await session.services.capabilities(ofMailbox: from)
-                guard capabilities.canMove else { return .notAllowed }
-                let archive = MailboxRef.role(mailboxId: MailboxRef.owner(of: from), role: .archive).encoded
-                try await outbox.move(emailId: email.id, from: from, to: archive)
+                guard capabilities.canDelete else { return .notAllowed }
+                try await outbox.delete(emailId: email.id)
             case NotificationRoute.Action.reply:
                 guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .done }
                 guard let draft = await Self.replyDraft(for: email, text: text, session: session) else { return .notFound }

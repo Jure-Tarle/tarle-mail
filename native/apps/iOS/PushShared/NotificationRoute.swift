@@ -7,7 +7,7 @@ enum NotificationRoute {
     static let category = "tm.mail"
 
     enum Action {
-        static let archive = "tm.mail.archive"
+        static let delete = "tm.mail.delete"
         static let markRead = "tm.mail.read"
         static let reply = "tm.mail.reply"
     }

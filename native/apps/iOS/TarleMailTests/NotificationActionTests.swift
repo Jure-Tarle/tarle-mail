@@ -22,12 +22,22 @@ struct NotificationActionTests {
         #expect(mail.message("e1")?.summary.keywords.contains(.seen) == true)
     }
 
-    @Test func archiveMovesTheMailToTheArchive() async throws {
+    /// As Delete in the list: the mail moves to the Trash, it is not destroyed at once.
+    @Test func deleteMovesTheMailToTheTrash() async throws {
         let (environment, _, mail) = try await signedInEnvironment()
         let outcome = await NotificationActionHandler(environment: environment).perform(
-            action: NotificationRoute.Action.archive, userInfo: info("e2"), text: nil)
+            action: NotificationRoute.Action.delete, userInfo: info("e2"), text: nil)
         #expect(outcome == .done)
-        #expect(mail.message("e2")?.summary.mailboxIds == ["mb-personal~archive"])
+        #expect(mail.message("e2")?.summary.mailboxIds == ["mb-personal~trash"])
+    }
+
+    /// Long-pressing a mail notification offers Reply, Mark as Read and Delete; Archive is gone.
+    @Test func theMailNotificationOffersDeleteInsteadOfArchive() {
+        let category = SystemNotificationCenter.mailCategory()
+        #expect(category.actions.map(\.identifier) == [
+            NotificationRoute.Action.reply, NotificationRoute.Action.markRead, NotificationRoute.Action.delete,
+        ])
+        #expect(category.actions.last?.options.contains(.destructive) == true)
     }
 
     @Test func replySendsATextAnswerThroughTheOutbox() async throws {
