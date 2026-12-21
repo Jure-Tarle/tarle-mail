@@ -224,6 +224,23 @@ struct MessageListModelTests {
         #expect(list.olderFailure == nil)
     }
 
+    /// Open a mail, go back: meanwhile the storage limits ran. The list keeps its mail and can load the rest again.
+    @Test func theStorageLimitsNeitherEmptyTheListNorEndIt() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        try await f.store.upsertEmails((0..<150).map { email("a\($0)", in: archiveId, at: Double($0), keywords: [.seen]) })
+        try await f.copyCacheToServer()
+        let list = model(f, .mailbox(archiveId), pageSize: 200)
+        await list.reload()
+        await list.loadOlder()
+        #expect(list.rows.count == 150 && !list.hasMore)
+
+        try await f.store.prune(mailboxId: archiveId, keepDays: 30, maxCount: 2_000)
+        await list.reload()
+        #expect(list.state == .loaded && list.rows.count == 100 && list.hasMore)
+        await list.loadOlder()
+        #expect(list.rows.count == 150)
+    }
+
     @Test func offlineLoadOlderKeepsTheRowsAndReportsIt() async throws {
         let f = try await Fixture.make(profile: profileJSON())
         try await f.store.upsertEmails((0..<5).map { email("a\($0)", in: archiveId, at: Double($0)) })

@@ -45,8 +45,10 @@ final class ConversationModel {
 
     // MARK: Loading
 
+    /// Reads in a task of its own: SwiftUI cancels a view's task when the view goes away for a moment, and the
+    /// cancelled read then showed as a failure.
     func load() async {
-        await reload()
+        await Task { await self.reload() }.value
     }
 
     /// Reads the thread from the cache again (after a sync pass or an action). An email the cache does not know, for
@@ -69,6 +71,8 @@ final class ConversationModel {
                 expanded = expandsAll ? Set(messages.map(\.id)) : Set([emailID] + [messages.last?.id].compactMap { $0 })
             }
             state = .loaded
+        } catch is CancellationError {
+            // No failure: the next read fills the conversation.
         } catch {
             if messages.isEmpty { state = .failed(LoadFailure(error)) }
         }

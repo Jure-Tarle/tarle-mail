@@ -51,6 +51,21 @@ struct ReaderModelTests {
         #expect(model.state == .loaded && f.backend.detailCalls == 1)
     }
 
+    /// SwiftUI cancels a view's task when the view goes away for a moment; the message then showed a failure.
+    @Test func aCancelledOpenStillLoadsTheMessage() async throws {
+        let f = try await Fixture.make(profile: profileJSON())
+        try await seed(f)
+        f.backend.setDetail(detail(email("e1", at: 100), text: "Hello"))
+        let model = reader(f)
+        let open = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            await model.open(emailId: "e1")
+        }
+        await open.value
+        #expect(model.state == .loaded)
+        #expect(try await f.store.body(emailId: "e1") != nil)
+    }
+
     @Test func plainTextBodyIsRenderedToo() async throws {
         let f = try await Fixture.make(profile: profileJSON())
         try await seed(f)

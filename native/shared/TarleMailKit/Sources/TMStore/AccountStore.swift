@@ -66,6 +66,10 @@ public struct RetentionPolicy: Hashable, Sendable {
         self.maxCount = maxCount
     }
 
+    /// The newest messages a mailbox keeps whatever their age (within `maxCount`): the first page of its list. Without
+    /// them a folder with only old mail was emptied after a sync, also while the user was reading in it.
+    public static let keepNewest = 100
+
     public static let macOS = RetentionPolicy(keepDays: 90, maxCount: 5_000)
     public static let iOS = RetentionPolicy(keepDays: 30, maxCount: 2_000)
 

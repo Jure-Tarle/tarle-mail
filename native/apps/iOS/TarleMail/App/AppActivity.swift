@@ -28,8 +28,8 @@ struct ForegroundTracker: Equatable {
 }
 
 /// What the app does around its life cycle (plans/02 I7.2, I7.4): live updates only in the foreground, a refresh task and
-/// a short sync for a silent push in the background, and the work after each sync (local notifications, badge, storage
-/// limits).
+/// a short sync for a silent push in the background, the work after each sync (local notifications, badge), and the
+/// storage limits in the background.
 @MainActor
 final class AppActivity {
     /// `<bundle id>.refresh`, also listed in the Info.plist's `BGTaskSchedulerPermittedIdentifiers`.
@@ -75,8 +75,12 @@ final class AppActivity {
     /// network only while it has something to send.
     func suspendLiveUpdates() async {
         scheduleRefresh()
-        for session in environment.sessions { await session.services.engine.pause() }
+        let work = BackgroundWork("tm.suspend")
+        defer { work.end() }
+        // The user may come back while this waits; an account paused after that would stay without updates.
+        for session in environment.sessions where !isForeground { await session.services.engine.pause() }
         await notifier.updateBadge()
+        for session in environment.sessions where !isForeground { await storage.enforce(session) }
     }
 
     /// Connects again and syncs. Safe on an engine that was never paused.
@@ -88,8 +92,8 @@ final class AppActivity {
 
     // MARK: After a sync
 
-    /// Follows the sync of every session: a pass that ended up to date may announce mail, set the badge and apply the
-    /// storage limits. Call it again when the sessions change.
+    /// Follows the sync of every session: a pass that ended up to date may announce mail, set the badge and, in the
+    /// background, apply the storage limits. Call it again when the sessions change.
     func observe(_ sessions: [AccountSession]) {
         let ids = Set(sessions.map(\.id))
         for (id, task) in observers where !ids.contains(id) {
@@ -110,7 +114,8 @@ final class AppActivity {
     private func synced(_ session: AccountSession) async {
         await notifier.sessionSynced(session)
         await notifier.updateBadge()
-        await storage.enforce(session)
+        // Never while the app is in use: the limits would drop the older mail the user has just scrolled to.
+        if !isForeground { await storage.enforce(session) }
         await prefetcher?.prefetch(session)
     }
 
@@ -138,9 +143,7 @@ final class AppActivity {
                 succeeded = false
             }
         }
-        if !isForeground {
-            for session in environment.sessions { await session.services.engine.pause() }
-        }
+        for session in environment.sessions where !isForeground { await session.services.engine.pause() }
         return succeeded
     }
 

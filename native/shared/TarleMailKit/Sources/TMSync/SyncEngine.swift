@@ -35,9 +35,6 @@ public actor SyncEngine: CacheReconciler {
         static let mailbox = "Mailbox"
         static let email = "Email"
         static let thread = "Thread"
-
-        /// The last email id of the server's list that ``SyncEngine/loadOlder(mailboxId:)`` has reached in a mailbox.
-        static func olderBoundary(_ mailboxId: String) -> String { "OlderBoundary:\(mailboxId)" }
     }
 
     public nonisolated let store: AccountStore
@@ -505,7 +502,7 @@ public actor SyncEngine: CacheReconciler {
     public func loadOlder(mailboxId: String) async throws -> Int {
         await lock()
         defer { unlock() }
-        let key = Key.olderBoundary(mailboxId)
+        let key = AccountStore.olderBoundaryKey(mailboxId)
         var boundary = try await store.syncState(for: key)
         var batch = SyncBatch()
         var emails: [String: EmailSummary] = [:]
