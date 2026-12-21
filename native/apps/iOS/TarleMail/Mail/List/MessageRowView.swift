@@ -9,6 +9,8 @@ struct MessageRowView: View {
     var showsRecipient = false
     /// Messages in the conversation of a grouped list row; 1 shows no count.
     var threadCount = 1
+    /// A small chevron after the time, as Mail shows it, for rows that open the message.
+    var showsChevron = false
     @Environment(LocalPreferences.self) private var preferences
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -90,6 +92,12 @@ struct MessageRowView: View {
                 Text(verbatim: email.receivedAt.rowTimestamp)
                     .font(TMTypography.timestamp)
                     .foregroundStyle(.tmSecondary)
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
             }
         }
     }

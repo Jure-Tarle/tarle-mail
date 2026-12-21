@@ -250,6 +250,19 @@ final class TarleMailUITests: XCTestCase {
         XCTAssertFalse(element(app, "swipe-read").exists || element(app, "swipe-flag").exists, "the left swipe shows more than one action")
     }
 
+    /// A row without swipe actions (a read-only shared mailbox) keeps the sideways drag: before, the list took it for
+    /// a tap and opened the message.
+    func testSwipeOnARowWithoutActionsDoesNotOpenIt() {
+        let app = launch(signedIn: true)
+        openAllInboxes(app)
+        let row = element(app, "message-e3")
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)))
+        XCTAssertFalse(element(app, "reader-subject").waitForExistence(timeout: 3), "a sideways swipe opened the message")
+        XCTAssertFalse(element(app, "swipe-delete").exists || element(app, "swipe-read").exists, "a read-only row shows a swipe action")
+    }
+
     /// Settings > Swipe Actions: the action chosen for a side is the one its swipe shows.
     func testSwipeSettingChangesTheLeftSwipe() {
         let app = launch(signedIn: true)

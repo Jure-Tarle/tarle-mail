@@ -197,10 +197,13 @@ struct MessageListView: View {
     @ViewBuilder
     private func rowView(_ row: MessageRow) -> some View {
         let content = MessageRowView(
-            email: row.email, showsRecipient: selection == .sent || selection == .drafts, threadCount: row.threadCount)
+            email: row.email, showsRecipient: selection == .sent || selection == .drafts, threadCount: row.threadCount,
+            showsChevron: style == .push)
         switch style {
         case .push:
+            // The list's own chevron would stay put while the row slides on a swipe; the row draws it by the time.
             NavigationLink(value: MailRoute.message(row.id)) { content }
+                .navigationLinkIndicatorVisibility(.hidden)
                 .tag(row.id)
                 .accessibilityIdentifier("message-\(row.id)")
         case .select:
