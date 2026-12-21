@@ -70,7 +70,7 @@ struct NotificationSettingsView: View {
         switch preferences.authorization {
         case .denied: "Notifications are turned off for Tarle Mail in the system settings."
         case .notDetermined: "The system asks for permission when you turn this on."
-        case .authorized: "Archive, Mark as Read and Reply are available from the notification."
+        case .authorized: "Reply, Mark as Read and Delete are available from the notification."
         }
     }
 

@@ -49,18 +49,24 @@ final class SystemNotificationCenter: NotificationCenterClient {
         try? await center.setBadgeCount(count)
     }
 
-    /// Archive, Mark as Read and Reply with a text field; registered once at launch. Every action changes the
-    /// account, so it asks for the passcode or Face ID first and cannot be used from a locked device.
+    /// Registered once at launch.
     func registerCategories() {
-        let archive = UNNotificationAction(
-            identifier: NotificationRoute.Action.archive, title: String(localized: "Archive"), options: [.authenticationRequired])
+        center.setNotificationCategories([Self.mailCategory()])
+    }
+
+    /// Reply with a text field, Mark as Read and Delete (shown in red); a long press on a mail notification shows
+    /// them. Every action changes the account, so it asks for the passcode or Face ID first and cannot be used from a
+    /// locked device.
+    static func mailCategory() -> UNNotificationCategory {
+        let delete = UNNotificationAction(
+            identifier: NotificationRoute.Action.delete, title: String(localized: "Delete"),
+            options: [.authenticationRequired, .destructive])
         let read = UNNotificationAction(
             identifier: NotificationRoute.Action.markRead, title: String(localized: "Mark as Read"), options: [.authenticationRequired])
         let reply = UNTextInputNotificationAction(
             identifier: NotificationRoute.Action.reply, title: String(localized: "Reply"), options: [.authenticationRequired],
             textInputButtonTitle: String(localized: "Send"), textInputPlaceholder: String(localized: "Your reply"))
-        let category = UNNotificationCategory(
-            identifier: NotificationRoute.category, actions: [reply, read, archive], intentIdentifiers: [], options: [])
-        center.setNotificationCategories([category])
+        return UNNotificationCategory(
+            identifier: NotificationRoute.category, actions: [reply, read, delete], intentIdentifiers: [], options: [])
     }
 }

@@ -1544,13 +1544,13 @@
         }
       }
     },
-    "Archive, Mark as Read and Reply are available from the notification.": {
+    "Reply, Mark as Read and Delete are available from the notification.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Archivieren, Als gelesen markieren und Antworten sind direkt in der Mitteilung möglich."
+            "value": "Antworten, Als gelesen markieren und Löschen sind direkt in der Mitteilung möglich."
           }
         }
       }
