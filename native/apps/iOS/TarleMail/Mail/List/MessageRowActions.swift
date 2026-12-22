@@ -89,9 +89,10 @@ private enum RowAction: CaseIterable {
     }
 }
 
-/// One swipe action per side (as set in the settings; to the right: read or unread, to the left: delete by default), a
-/// context menu with a preview, and the same actions for VoiceOver. An action the user's right does not allow is
-/// left out of the swipes and disabled in the menu. In the Snoozed list the only action is Unsnooze.
+/// One swipe action per side, drawn like Mail (``MailSwipeModifier``; as set in the settings, to the right: read or
+/// unread, to the left: delete by default), a context menu with a preview, and the same actions for VoiceOver. An
+/// action the user's right does not allow is left out of the swipes and disabled in the menu. In the Snoozed list the
+/// only action is Unsnooze.
 struct MessageRowActions: ViewModifier {
     let model: MessageListModel
     let row: MessageRow
@@ -109,12 +110,9 @@ struct MessageRowActions: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                if let action = swipe(preferences.leadingSwipe, unsnoozes: true) { swipeButton(action) }
-            }
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                if let action = swipe(preferences.trailingSwipe, unsnoozes: false) { swipeButton(action) }
-            }
+            .modifier(MailSwipeModifier(
+                leading: swipe(preferences.leadingSwipe, unsnoozes: true).map(swipeAction),
+                trailing: swipe(preferences.trailingSwipe, unsnoozes: false).map(swipeAction)))
             .contextMenu {
                 if offersAIReply { aiReplyButton }
                 ForEach(menuActions, id: \.self) { action in
@@ -154,16 +152,12 @@ struct MessageRowActions: ViewModifier {
         isSnoozedList ? [.unsnooze] : RowAction.allCases.filter { $0 != .unsnooze && $0 != .replyWithAI && ($0 != .snooze || hasExtras) }
     }
 
-    @ViewBuilder
-    private func swipeButton(_ action: RowAction) -> some View {
-        Button(role: action == .delete ? .destructive : nil) {
-            run(action)
-        } label: {
-            Label(action.swipeTitle(for: row), systemImage: action.systemImage(for: row))
-        }
-        .accessibilityLabel(Text(action.title(for: row)))
-        .tint(Self.tint(action))
-        .accessibilityIdentifier("swipe-\(action.identifier)")
+    private func swipeAction(_ action: RowAction) -> MailSwipeAction {
+        MailSwipeAction(
+            title: action.swipeTitle(for: row), accessibilityLabel: Text(action.title(for: row)),
+            systemImage: action.systemImage(for: row), tint: Self.tint(action), identifier: action.identifier,
+            removesRow: [.archive, .markSpam, .delete, .unsnooze].contains(action) && !(action == .delete && model.deleteIsPermanent(ids: [row.id])),
+            perform: { run(action) })
     }
 
     private var aiReplyButton: some View {
@@ -209,7 +203,8 @@ struct MessageRowActions: ViewModifier {
     private static func tint(_ action: RowAction) -> Color {
         switch action {
         case .archive: .green
-        case .toggleRead: TMColor.accent
+        // White on system blue, as in Mail; the accent turns light blue in dark mode.
+        case .toggleRead: .blue
         case .toggleFlag: .orange
         case .snooze, .unsnooze: .indigo
         case .markSpam, .delete: TMColor.danger
