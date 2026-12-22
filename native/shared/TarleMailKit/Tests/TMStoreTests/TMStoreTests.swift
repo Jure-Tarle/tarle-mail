@@ -39,7 +39,7 @@ func makeMailbox(_ id: String, role: SystemRole? = nil, sortOrder: Int = 0) -> M
                 try Schema.migrator.appliedIdentifiers(db)
             )
         }
-        #expect(applied == ["v1", "v2", "v3"])
+        #expect(applied == ["v1", "v2", "v3", "v4"])
         for table in [
             "mailbox", "email", "email_mailbox", "email_body", "attachment_meta", "thread", "identity", "sync_state",
             "outbox", "email_fts", "email_keyword",
@@ -275,10 +275,24 @@ func makeMailbox(_ id: String, role: SystemRole? = nil, sortOrder: Int = 0) -> M
             makeEmail("old", received: daysAgo(31)), makeEmail("ancient", received: daysAgo(400)),
         ])
         try await store.storeBody(EmailBody(emailId: "old", text: "oldtext", fetchedAt: now))
-        try await store.prune(mailboxId: "mb~inbox", keepDays: 30, maxCount: 100, now: now)
+        try await store.prune(mailboxId: "mb~inbox", keepDays: 30, maxCount: 100, keepNewest: 0, now: now)
         #expect(try await store.emails(inMailbox: "mb~inbox", limit: 100).map(\.id) == ["fresh", "edge"])
         #expect(try await store.search("oldtext").isEmpty)
         #expect(try await store.body(emailId: "old") == nil)
+    }
+
+    /// A folder whose mail is all old was emptied while it was open; the first page stays, whatever its age.
+    @Test func keepsTheNewestPageOfAFolderWithOnlyOldMail() async throws {
+        try await store.upsertEmails((0..<120).map { makeEmail("e\($0)", received: daysAgo(100 + Double($0))) })
+        let removed = try await store.prune(mailboxId: "mb~inbox", keepDays: 30, maxCount: 2_000, now: now)
+        #expect(removed == 20)
+        #expect(try await store.emails(inMailbox: "mb~inbox", limit: 200).map(\.id) == (0..<100).map { "e\($0)" })
+    }
+
+    @Test func thePageFloorDoesNotRaiseTheCountLimit() async throws {
+        try await store.upsertEmails((0..<10).map { makeEmail("e\($0)", received: daysAgo(100 + Double($0))) })
+        try await store.prune(mailboxId: "mb~inbox", keepDays: 30, maxCount: 4, now: now)
+        #expect(try await store.emails(inMailbox: "mb~inbox", limit: 200).count == 4)
     }
 
     @Test func leavesOtherMailboxesAndSharedEmailsAlone() async throws {
@@ -287,7 +301,7 @@ func makeMailbox(_ id: String, role: SystemRole? = nil, sortOrder: Int = 0) -> M
             makeEmail("old-shared", mailboxes: ["mb~inbox", "mb~sent"], received: daysAgo(100)),
             makeEmail("old-sent", mailboxes: ["mb~sent"], received: daysAgo(100)),
         ])
-        try await store.prune(mailboxId: "mb~inbox", keepDays: 30, maxCount: 100, now: now)
+        try await store.prune(mailboxId: "mb~inbox", keepDays: 30, maxCount: 100, keepNewest: 0, now: now)
         #expect(try await store.email(id: "old-inbox") == nil)
         #expect(try await store.email(id: "old-shared")?.mailboxIds == ["mb~sent"])
         #expect(try await store.email(id: "old-sent") != nil)

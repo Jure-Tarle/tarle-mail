@@ -156,11 +156,12 @@ import TMModel
 
         let store = try AccountStore(directory: directory)
         let applied = try await store.database.read { try Schema.migrator.appliedIdentifiers($0) }
-        #expect(applied == ["v1", "v2", "v3"])
+        #expect(applied == ["v1", "v2", "v3", "v4"])
         #expect(try await store.emails(inMailbox: "mb~inbox", limit: 10).map(\.id) == ["e3", "e2", "e1"])
         #expect(try await store.body(emailId: "e1")?.text == "body text")
         #expect(try await store.thread(id: "t1")?.subject == "Hello")
-        #expect(try await store.syncState(for: "Email") == "s9")
+        // v4 drops the sync states, so the next pass is a full one.
+        #expect(try await store.syncState(for: "Email") == nil)
         #expect(try await store.outbox().count == 1)
         #expect(try await store.mailboxes().map(\.id) == ["mb~inbox"])
 

@@ -45,6 +45,9 @@ struct StorageTests {
         let (_, session) = try await signedInApp()
         var clock = Date()
         let enforcer = RetentionEnforcer(defaults: try defaults(), interval: 900, now: { clock })
+        // The first page always stays, so the old mail has to come after it.
+        try await session.services.store.upsertEmails(
+            (0..<RetentionPolicy.keepNewest).map { mail("new\($0)", daysAgo: 0, now: clock) })
         try await session.services.store.upsertEmails([mail("ancient", daysAgo: 400, now: clock)])
         #expect(await enforcer.enforceIfDue(session) == 1)
         try await session.services.store.upsertEmails([mail("ancient2", daysAgo: 400, now: clock)])

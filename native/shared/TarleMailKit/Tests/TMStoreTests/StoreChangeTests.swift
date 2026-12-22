@@ -164,11 +164,11 @@ func recordChanges(
             makeEmail("other", mailboxes: ["mb~sent"], received: now),
         ])
         let none = try await recordChanges(of: store, regions: [.emails()]) {
-            try await store.prune(mailboxId: "mb~sent", keepDays: 30, maxCount: 10, now: now)
+            try await store.prune(mailboxId: "mb~sent", keepDays: 30, maxCount: 10, keepNewest: 0, now: now)
         }
         #expect(none.isEmpty, "nothing was removed")
         let changes = try await recordChanges(of: store, regions: [.emails()]) {
-            try await store.prune(mailboxId: "mb~inbox", keepDays: 30, maxCount: 10, now: now)
+            try await store.prune(mailboxId: "mb~inbox", keepDays: 30, maxCount: 10, keepNewest: 0, now: now)
         }
         #expect(changes == [StoreChange(regions: [.emails()], mailboxIds: ["mb~inbox"])])
     }

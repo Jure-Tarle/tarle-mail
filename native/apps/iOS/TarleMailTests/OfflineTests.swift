@@ -50,6 +50,16 @@ struct StoragePreferencesTests {
     }
 }
 
+/// Enough new mail in the personal inbox that an old message is not on its first page, which always stays cached.
+@MainActor
+private func fillFirstPage(of session: AccountSession) async throws {
+    try await session.services.store.upsertEmails((0..<RetentionPolicy.keepNewest).map {
+        EmailSummary(
+            id: "new\($0)", threadId: "t-new\($0)", mailboxIds: ["\(FakeMailData.personal)~inbox"], keywords: [.seen],
+            receivedAt: Date().addingTimeInterval(-Double($0)))
+    })
+}
+
 @MainActor
 @Suite("Storage manager", .serialized)
 struct StorageManagerTests {
@@ -62,6 +72,7 @@ struct StorageManagerTests {
     @Test func prunesMailBeyondTheAgeLimitFromTheCacheOnly() async throws {
         let (storage, preferences, session, mail) = try await rig()
         let store = session.services.store
+        try await fillFirstPage(of: session)
         // A mail older than the 30 days in the inbox.
         #expect(mail.mutate("e4") { $0.receivedAt = Date().addingTimeInterval(-40 * 86_400) })
         await session.refresh()
@@ -86,6 +97,7 @@ struct StorageManagerTests {
 
     @Test func theThrottleSkipsAPassThatRanJustNow() async throws {
         let (storage, _, session, mail) = try await rig()
+        try await fillFirstPage(of: session)
         _ = await storage.enforce(session, force: true)
         mail.mutate("e4") { $0.receivedAt = Date().addingTimeInterval(-40 * 86_400) }
         await session.refresh()
@@ -288,6 +300,29 @@ struct LiveUpdatesTests {
         #expect(await eventually { mail.liveConnections == 0 })
         await activity.scenePhaseChanged(scene: scene, phase: .active)
         #expect(await eventually { mail.liveConnections == 1 })
+    }
+
+    /// Reading an old message synced and pruned, and the mail the user had scrolled to was gone from the list.
+    @Test func theStorageLimitsWaitUntilTheAppIsInTheBackground() async throws {
+        let (environment, session, mail) = try await signedInEnvironment()
+        let store = session.services.store
+        try await fillFirstPage(of: session)
+        #expect(mail.mutate("e4") { $0.receivedAt = Date().addingTimeInterval(-40 * 86_400) })
+        let center = UITestNotificationCenter()
+        let preferences = NotificationPreferences(defaults: isolatedDefaults(), center: center)
+        let notifier = NewMailNotifier(
+            environment: environment, preferences: preferences, center: center, notified: NotifiedMessages(defaults: isolatedDefaults()),
+            defaults: isolatedDefaults(), isForeground: { false })
+        let storage = StorageManager(environment: environment, preferences: StoragePreferences(defaults: isolatedDefaults()))
+        let activity = AppActivity(environment: environment, notifier: notifier, storage: storage, notifications: preferences)
+        let scene = UUID()
+        await activity.scenePhaseChanged(scene: scene, phase: .active)
+
+        #expect(await activity.runBackgroundSync())
+        #expect(try await store.email(id: "e4") != nil)
+
+        await activity.scenePhaseChanged(scene: scene, phase: .background)
+        #expect(try await store.email(id: "e4") == nil)
     }
 }
 

@@ -130,6 +130,11 @@ enum Schema {
                 WHERE keyword.type = 'text';
                 """)
         }
+        migrator.registerMigration("v4") { db in
+            // The storage limits had emptied folders and left paging past the mail they dropped. Without sync states the
+            // next pass is a full one, which loads the first pages again, and paging starts over.
+            try db.execute(sql: "DELETE FROM sync_state")
+        }
         return migrator
     }
 }

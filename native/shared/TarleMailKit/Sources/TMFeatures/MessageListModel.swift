@@ -245,6 +245,7 @@ public final class MessageListModel {
             let groups = groupsConversations && serverView == nil
             mailboxes = try await session.services.store.mailboxes()
             let fetched: [EmailSummary]
+            var cacheShrank = false
             if let server = serverView {
                 fetched = try await loadServerPage(server, offset: 0, count: max(limit, rows.count))
             } else {
@@ -254,12 +255,16 @@ public final class MessageListModel {
                     sources: sources ?? [], keyword: selection == .flagged ? .flagged : nil, filter: filter, after: nil, limit: limit + 1)
                 hasMoreLocal = page.count > limit
                 fetched = Array(page.prefix(limit))
-                readTail = fetched.last.map { EmailCursor(receivedAt: $0.receivedAt, id: $0.id) }
+                let tail = fetched.last.map { EmailCursor(receivedAt: $0.receivedAt, id: $0.id) }
+                // The list ends at newer mail than before: older mail left the cache, and the server may still have it.
+                if let previous = readTail { cacheShrank = tail.map { $0.receivedAt > previous.receivedAt } ?? true }
+                readTail = tail
             }
             let sizes = groups ? await loadThreadSizes(of: fetched) : [:]
             guard ticket > lastAppliedReload else { return }
             lastAppliedReload = ticket
             threadSizes = sizes
+            if cacheShrank { serverExhausted = false }
             apply(fetched)
         } catch is CancellationError {
             // A cancelled read is no failure: the list keeps what it shows, and the next read fills it.

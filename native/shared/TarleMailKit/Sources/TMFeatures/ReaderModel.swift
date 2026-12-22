@@ -99,7 +99,13 @@ public final class ReaderModel {
 
     // MARK: Opening
 
+    /// Loads in a task of its own. SwiftUI cancels a view's task when the view goes away for a moment; the cancelled
+    /// read then showed as a failure of the message. ``close()`` or another ``open(emailId:)`` still ends the load.
     public func open(emailId: String) async {
+        await Task { await self.load(emailId: emailId) }.value
+    }
+
+    private func load(emailId: String) async {
         close()
         generation += 1
         let current = generation

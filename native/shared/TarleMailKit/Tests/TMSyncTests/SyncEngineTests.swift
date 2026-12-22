@@ -362,6 +362,21 @@ func expectSameCache(delta: AccountStore, full: AccountStore, server: FakeMailSe
         #expect(try await device.store.emails(inMailbox: inbox, limit: 20).map(\.id) == (0..<8).reversed().map { "e\($0)" })
     }
 
+    /// The storage limits drop old pages the user had scrolled to; scrolling down again must bring them back.
+    @Test func loadOlderBringsBackWhatTheStorageLimitsDropped() async throws {
+        let server = makeServer()
+        for i in 0..<250 { server.addEmail(email("p\(i)", at: Double(i))) }
+        let device = try Harness(server: server, pageSize: 100)
+        #expect(await device.engine.sync().isUpToDate)
+        while try await device.engine.loadOlder(mailboxId: inbox) > 0 {}
+        #expect(try await device.store.emailCount(inMailbox: inbox) == 250)
+
+        #expect(try await device.store.prune(mailboxId: inbox, keepDays: 30, maxCount: 2_000) == 150)
+        #expect(try await device.engine.loadOlder(mailboxId: inbox) == 100)
+        #expect(try await device.engine.loadOlder(mailboxId: inbox) == 50)
+        #expect(try await device.store.emailCount(inMailbox: inbox) == 250)
+    }
+
     @Test func loadOlderRestartsWhenThePageEndMovedAway() async throws {
         let server = makeServer()
         for i in 0..<8 { server.addEmail(email("m\(i)", at: Double(i))) }
